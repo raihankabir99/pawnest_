@@ -21,7 +21,7 @@ import {
 import { mergeCloudInquiries, updateInquiry } from './inquiries';
 import { mergeCloudOrders, updateOrder } from './orders';
 import { isSupabaseConfigured, supabase } from './supabase';
-import { uuid } from './ids';
+import { stableUuid } from './ids';
 
 type Row = Record<string, unknown>;
 
@@ -35,7 +35,7 @@ const bool = (value: unknown, fallback = false): boolean =>
   typeof value === 'boolean' ? value : fallback;
 
 const INQUIRY_STATUSES = new Set(['new', 'contacted', 'closed']);
-const INQUIRY_TYPES = new Set<InquiryType>(['bird', 'product', 'visit', 'general']);
+const INQUIRY_TYPES = new Set<InquiryType>(['bird', 'product', 'visit', 'habitat', 'general']);
 const ORDER_STATUSES = new Set<OrderStatus>([
   'draft',
   'sent_whatsapp',
@@ -109,6 +109,7 @@ function inquiryFromRow(row: Row): Inquiry {
     remoteId: str(row.id) || undefined,
     type: INQUIRY_TYPES.has(topic as InquiryType) ? (topic as InquiryType) : 'general',
     referenceId: str(row.item_ref) || undefined,
+    referenceCode: str(row.reference_code) || undefined,
     fullName: str(row.name),
     phone: str(row.phone),
     email: str(row.email) || undefined,
@@ -352,9 +353,10 @@ export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
       .eq('id', inquiry.remoteId);
     return !error;
   }
-  // A record taken offline earlier is inserted on the next staff refresh. The
-  // key is generated here so the insert needs no read-back.
-  const remoteId = uuid();
+  // Persist the remote key before attempting the insert. If the network drops
+  // after PostgreSQL commits, the next refresh retries with the same UUID.
+  const remoteId = inquiry.remoteId ?? stableUuid(inquiry.id);
+  if (!inquiry.remoteId) updateInquiry(inquiry.id, { remoteId });
   const { error } = await supabase
     .from('inquiries')
     .insert({
@@ -371,8 +373,11 @@ export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
       staff_notes: inquiry.staffNotes ?? null,
       source_page: inquiry.sourcePage ?? null,
     });
-  if (error) return false;
-  updateInquiry(inquiry.id, { remoteId });
+  if (error) {
+    const duplicateId = error.code === '23505'
+      && ` ${error.message} ${error.details ?? ''} `.includes('inquiries_pkey');
+    return duplicateId;
+  }
   return true;
 }
 
