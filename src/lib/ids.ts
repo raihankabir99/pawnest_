@@ -28,6 +28,11 @@ export function uuid(): string {
 
 /** Deterministic UUID for legacy local records that predate UUID client ids. */
 export function stableUuid(value: string): string {
+  // Make normalization idempotent so the endpoint and direct Supabase
+  // transports always use the exact same key for an already-normalized UUID.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    return value.toLowerCase();
+  }
   const input = value || 'pawnest-inquiry';
   const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35];
   const hashes = seeds.map((seed, index) => {
