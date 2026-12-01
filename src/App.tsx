@@ -1,0 +1,103 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import AnnouncementBar from './components/layout/AnnouncementBar';
+import Navbar from './components/layout/Navbar';
+import MobileMenu from './components/layout/MobileMenu';
+import CartDrawer from './components/layout/CartDrawer';
+import SearchDrawer from './components/layout/SearchDrawer';
+import Footer from './components/layout/Footer';
+import Toast from './components/ui/Toast';
+import VisitBar from './components/layout/VisitBar';
+import CompareDrawer from './components/birds/CompareDrawer';
+import ChatBot from './components/bot/ChatBot';
+import FlyingMascot from './components/bot/FlyingMascot';
+import { PageSkeleton } from './components/ui/Skeleton';
+import { loadMascotConfig } from './lib/botStore';
+import { installWhatsAppTracking } from './lib/analytics';
+import { initSubmissions } from './lib/submissions';
+
+// Route-level code splitting: each page ships its own chunk, so the first
+// paint only carries the shell, the hero and the shared UI.
+const Home = lazy(() => import('./pages/Home'));
+const Shop = lazy(() => import('./pages/Shop'));
+const ProductDetail = lazy(() => import('./pages/ProductDetail'));
+const Birds = lazy(() => import('./pages/Birds'));
+const BirdDetail = lazy(() => import('./pages/BirdDetail'));
+const Cart = lazy(() => import('./pages/Cart'));
+const Wishlist = lazy(() => import('./pages/Wishlist'));
+const About = lazy(() => import('./pages/About'));
+const Contact = lazy(() => import('./pages/Contact'));
+const CareJournal = lazy(() => import('./pages/CareJournal'));
+const CareArticle = lazy(() => import('./pages/CareArticle'));
+const Admin = lazy(() => import('./pages/Admin'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
+}
+
+export default function App() {
+  // The shipped mascot configuration is fetched once; the bird stays hidden
+  // until it settles, so no visitor sees a flash of the wrong behaviour.
+  useEffect(() => {
+    void loadMascotConfig();
+  }, []);
+
+  // One delegated listener covers every WhatsApp / phone link in the shop.
+  useEffect(() => installWhatsAppTracking(), []);
+
+  // Retries submissions queued while the kiosk was offline.
+  useEffect(() => {
+    initSubmissions();
+  }, []);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-ivory">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-emerald focus:px-4 focus:py-2 focus:text-[12px] focus:text-ivory"
+      >
+        Skip to content
+      </a>
+
+      <ScrollToTop />
+      <AnnouncementBar />
+      <Navbar />
+
+      <main id="main" className="flex-1">
+        <Suspense fallback={<PageSkeleton />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/shop" element={<Shop />} />
+            <Route path="/product/:id" element={<ProductDetail />} />
+            <Route path="/birds" element={<Birds />} />
+            <Route path="/birds/:id" element={<BirdDetail />} />
+            <Route path="/journal" element={<CareJournal />} />
+            <Route path="/journal/:slug" element={<CareArticle />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </main>
+
+      <Footer />
+
+      <MobileMenu />
+      <CartDrawer />
+      <SearchDrawer />
+      <CompareDrawer />
+      <Toast />
+      <VisitBar />
+      <FlyingMascot />
+      <ChatBot />
+    </div>
+  );
+}

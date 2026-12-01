@@ -1,0 +1,802 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    /* Mobile browsers must not inflate the type scale on rotate. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Removes the legacy double-tap zoom delay on every control. */
+  :where(a, button, [role='button'], input, select, textarea, summary) {
+    touch-action: manipulation;
+  }
+
+  body {
+    @apply bg-ivory text-ink antialiased;
+    text-rendering: optimizeLegibility;
+    font-synthesis-weight: none;
+    overflow-x: hidden;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  ::selection {
+    background: #e4d2a6;
+    color: #082a20;
+  }
+
+  :focus-visible {
+    outline: 2px solid #c5a059;
+    outline-offset: 3px;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.24em] text-stone;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-emerald px-6 py-3.5 text-[13px] font-semibold tracking-wide text-ivory transition duration-300 hover:bg-emerald-deep disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-gold px-6 py-3.5 text-[13px] font-semibold tracking-wide text-emerald-deep transition duration-300 hover:bg-gold-soft;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-emerald/25 px-6 py-3.5 text-[13px] font-semibold tracking-wide text-emerald transition duration-300 hover:border-emerald hover:bg-emerald hover:text-ivory;
+  }
+
+  .btn-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ivory/35 px-6 py-3.5 text-[13px] font-semibold tracking-wide text-ivory transition duration-300 hover:bg-ivory hover:text-emerald;
+  }
+
+  .btn-whatsapp {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#0B6E4F] px-6 py-3.5 text-[13px] font-semibold tracking-wide text-white transition duration-300 hover:bg-[#08553C];
+  }
+
+  .btn-icon {
+    @apply inline-flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-ivory/90 text-emerald transition duration-300 hover:border-emerald/40 hover:bg-white;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-hairline bg-white/70 px-3 py-1 text-[11px] font-medium text-stone;
+  }
+
+  .card-surface {
+    @apply rounded-[26px] border border-hairline bg-white;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-hairline bg-white px-4 py-3 text-sm text-ink placeholder:text-stone/60 focus:border-emerald focus:outline-none focus:ring-2 focus:ring-emerald/10;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-stone;
+  }
+
+  .nav-link {
+    @apply relative text-[13px] font-medium text-ink/80 transition-colors after:absolute after:-bottom-1.5 after:start-0 after:h-px after:w-0 after:bg-gold after:transition-all after:duration-300 hover:text-emerald hover:after:w-full;
+  }
+
+  .nav-link-active {
+    @apply text-emerald after:w-full;
+  }
+
+  .weave {
+    background-image: radial-gradient(circle at 1px 1px, rgba(197, 160, 89, 0.22) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+
+  .arch-mask {
+    border-radius: 999px 999px 26px 26px;
+  }
+}
+
+@layer utilities {
+  .hide-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Al Hofuf Oasis Salon — three lighting moods.
+ * Colours are applied through filters + soft scrims only, so every
+ * label stays on its own solid surface and keeps its WCAG contrast.
+ * ------------------------------------------------------------------ */
+.mood-stage {
+  position: relative;
+  isolation: isolate;
+}
+
+.mood-media {
+  transition: filter 900ms cubic-bezier(0.22, 1, 0.36, 1), transform 1200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: filter;
+}
+
+.mood-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 900ms ease, opacity 900ms ease;
+}
+
+.mood-stage[data-mood='morning'] .mood-media {
+  filter: brightness(1.07) saturate(1.05) contrast(1.02);
+}
+
+.mood-stage[data-mood='morning'] .mood-scrim {
+  background:
+    radial-gradient(70% 55% at 76% 16%, rgba(255, 255, 248, 0.38), transparent 62%),
+    linear-gradient(180deg, rgba(243, 239, 230, 0.04), rgba(243, 239, 230, 0.14));
+}
+
+.mood-stage[data-mood='golden'] .mood-media {
+  filter: brightness(1.03) saturate(1.18) contrast(1.05) sepia(0.12);
+}
+
+.mood-stage[data-mood='golden'] .mood-scrim {
+  background:
+    radial-gradient(72% 58% at 64% 20%, rgba(255, 208, 142, 0.45), transparent 60%),
+    linear-gradient(180deg, rgba(197, 160, 89, 0.06), rgba(184, 107, 75, 0.2));
+}
+
+.mood-stage[data-mood='evening'] .mood-media {
+  filter: brightness(0.76) saturate(0.94) contrast(1.06) hue-rotate(-4deg);
+}
+
+.mood-stage[data-mood='evening'] .mood-scrim {
+  background:
+    radial-gradient(65% 50% at 58% 42%, rgba(255, 206, 138, 0.18), transparent 64%),
+    linear-gradient(180deg, rgba(8, 42, 32, 0.32), rgba(5, 24, 20, 0.56));
+}
+
+/* The moods now advance automatically, so the panel is a passive readout that
+   re-mounts (keyed by mood) and fades in on every change. */
+.mood-label {
+  @apply rounded-2xl border border-hairline bg-white/80 px-4 py-3;
+  animation: mood-label-in 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mood-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(102%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.drawer-panel {
+  animation: drawer-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheet-panel {
+  animation: sheet-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Price + zone range inputs */
+input[type='range'].range-gold {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 999px;
+  background: #e2dbd0;
+  width: 100%;
+}
+
+input[type='range'].range-gold::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  background: #0e3b2e;
+  border: 2px solid #c5a059;
+  cursor: pointer;
+}
+
+input[type='range'].range-gold::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  background: #0e3b2e;
+  border: 2px solid #c5a059;
+  cursor: pointer;
+}
+
+/* Keyboard focus: the filter sheet sits on tinted surfaces, so its ring gets an
+   explicit high-contrast treatment instead of the browser default. */
+.sheet-panel :where(input, select, textarea, button, a, [tabindex]):focus-visible {
+  outline: 2px solid #0e3b2e;
+  outline-offset: 2px;
+}
+
+.sheet-panel :where(input[type='checkbox'], input[type='radio'], input[type='range']):focus-visible {
+  outline: 2px solid #c5a059;
+  outline-offset: 2px;
+}
+
+/* Each storefront route carries one fixed bottom action bar on small screens
+   (visit bar, product/bird actions, cart checkout, the compare tray). Reserve
+   its height so the footer's last row is never hidden behind it. */
+@media (max-width: 1023px) {
+  footer {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .mood-media,
+  .mood-scrim,
+  .mood-label,
+  .drawer-panel,
+  .sheet-panel {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Aseel — the flying concierge mascot.
+ * Shared bird parts first (the same SVG is used in the chat panel and the
+ * admin desk), then the mascot shell, speech bubble and peek pose.
+ * ------------------------------------------------------------------ */
+
+@keyframes bot-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1deg);
+  }
+}
+
+.bot-bird-bob {
+  animation: bot-bob 3.8s ease-in-out infinite;
+}
+
+@keyframes bot-wing-flap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-27deg);
+  }
+}
+
+.bot-wing {
+  transform-box: fill-box;
+  transform-origin: 88% 12%;
+  animation: bot-wing-flap var(--bot-flap, 1.8s) ease-in-out infinite;
+}
+
+@keyframes bot-eye-blink {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+
+.bot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-eye-blink 5.6s infinite;
+}
+
+.bot-eye-track {
+  transform: translate(var(--bot-look-x, 0px), var(--bot-look-y, 0px));
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bot-tail-sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+.bot-tail {
+  transform-box: fill-box;
+  transform-origin: 88% 10%;
+  animation: bot-tail-sway 4.4s ease-in-out infinite;
+}
+
+@keyframes bot-head-tilt {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+.bot-head {
+  transform-box: fill-box;
+  transform-origin: 72% 96%;
+  animation: bot-head-tilt 6.4s ease-in-out infinite;
+}
+
+@keyframes bot-twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.bot-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-twinkle 3.4s ease-in-out infinite;
+}
+
+/* Discrete poses — wings up/down, head tilt and a drawn blink. The mascot
+ * swaps frames with steps(), the way a tiny sprite sheet would, rather than
+ * tweening one drawing. Only the flying bird uses these; the chat avatar
+ * keeps its continuous idle animation. */
+@keyframes mascot-wing-frames {
+  from {
+    transform: rotate(-48deg);
+  }
+  to {
+    transform: rotate(-14deg);
+  }
+}
+
+.bot-poses[data-pose='rest'] .bot-wing {
+  animation: none;
+  transform: rotate(0deg);
+}
+
+.bot-poses[data-pose='perk'] .bot-wing {
+  animation: none;
+  transform: rotate(-24deg);
+}
+
+.bot-poses[data-pose='tilt'] .bot-wing {
+  animation: none;
+  transform: rotate(-8deg);
+}
+
+.bot-poses[data-pose='soar'] .bot-wing {
+  animation: mascot-wing-frames 0.26s steps(2, jump-none) infinite;
+}
+
+.bot-poses[data-pose='soar'] .bot-tail {
+  animation: bot-tail-sway 0.5s steps(2, jump-none) infinite;
+}
+
+.bot-poses[data-pose='rest'] .bot-tail {
+  animation: none;
+  transform: rotate(-3deg);
+}
+
+.bot-poses[data-pose='soar'] .bot-head,
+.bot-poses[data-pose='perk'] .bot-head {
+  animation: none;
+  transform: rotate(-3deg);
+}
+
+.bot-poses[data-pose='tilt'] .bot-head {
+  animation: none;
+  transform: rotate(6deg);
+}
+
+.bot-poses[data-blink='true'] .bot-eye {
+  animation: none;
+  transform: scaleY(0.06);
+}
+
+/* A product under the pointer gets a slightly more curious tilt. */
+.bot-poses[data-hover='true'] .bot-head {
+  animation: none;
+  transform: rotate(9deg);
+}
+
+.bot-poses[data-hover='true'] .bot-wing {
+  animation: none;
+  transform: rotate(-16deg);
+}
+
+/* Mascot shell */
+.mascot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 42;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+  transform: translate3d(calc(100vw + 40px), 32vh, 0);
+  will-change: transform;
+}
+
+.mascot-bird {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mascot-flip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--facing, -1)) rotate(var(--bank, 0deg));
+  transform-origin: 50% 70%;
+}
+
+.mascot-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 82%;
+  filter: drop-shadow(0 12px 16px rgba(8, 42, 32, 0.18));
+  transition: filter 300ms ease;
+}
+
+.mascot-bird:hover .mascot-sprite,
+.mascot-bird:focus-visible .mascot-sprite {
+  filter: drop-shadow(0 14px 22px rgba(197, 160, 89, 0.4));
+}
+
+/* First landing: one friendly perk, then never again this visit. */
+@keyframes mascot-first-perk {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  28% {
+    transform: translateY(-7px) rotate(-4deg) scale(1.05);
+  }
+  62% {
+    transform: translateY(-1px) rotate(3deg) scale(1.01);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+.mascot[data-perk='true'] .mascot-sprite {
+  animation: mascot-first-perk 0.92s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Admin desk live preview — bounded and decorative, never on public pages. */
+.mascot-preview {
+  position: relative;
+  height: 170px;
+  overflow: hidden;
+  border: 1px dashed #dcd3c4;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 120% at 12% 8%, rgba(197, 160, 89, 0.12), transparent 60%),
+    #faf8f5;
+}
+
+.mascot-preview-block {
+  position: absolute;
+  top: 34px;
+  left: 22%;
+  width: 56%;
+  height: 104px;
+  border: 1px solid #e6dfd3;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  z-index: 1;
+}
+
+.mascot-preview-label {
+  position: absolute;
+  bottom: 10px;
+  left: 6%;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9a8f7e;
+}
+
+.mascot-preview-bird {
+  position: absolute;
+  top: 30px;
+  z-index: 2;
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 12px 16px rgba(8, 42, 32, 0.18));
+  transition-property: left;
+  transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.mascot-preview-off {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(250, 248, 245, 0.88);
+  color: #7c7468;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mascot-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 44%;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(8, 42, 32, 0.24), transparent);
+  animation: mascot-shadow 3.8s ease-in-out infinite;
+}
+
+@keyframes mascot-shadow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateX(-50%) scale(0.92);
+  }
+  50% {
+    opacity: 0.28;
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+@keyframes mascot-takeoff {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(6px) scale(0.94);
+  }
+  100% {
+    transform: translateY(-6px) scale(1.02);
+  }
+}
+
+.mascot-takeoff {
+  animation: mascot-takeoff 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mascot-land {
+  0% {
+    transform: translateY(-10px) scale(0.94);
+  }
+  62% {
+    transform: translateY(3px) scale(1.03);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mascot-land {
+  animation: mascot-land 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mascot-hop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  30% {
+    transform: translateY(-8px) rotate(-5deg);
+  }
+  60% {
+    transform: translateY(-2px) rotate(4deg);
+  }
+}
+
+.mascot[data-mood='happy'] .mascot-sprite {
+  animation: mascot-hop 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mascot-excited {
+  0% {
+    transform: translateY(0) rotate(0) scale(1);
+  }
+  25% {
+    transform: translateY(-10px) rotate(-10deg) scale(1.06);
+  }
+  55% {
+    transform: translateY(-3px) rotate(8deg) scale(1.02);
+  }
+  100% {
+    transform: translateY(0) rotate(0) scale(1);
+  }
+}
+
+.mascot[data-mood='excited'] .mascot-sprite {
+  animation: mascot-excited 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mascot[data-mood='curious'] .bot-head {
+  animation-duration: 3s;
+}
+
+.mascot[data-peek='true'] .mascot-shadow {
+  opacity: 0;
+}
+
+/* Speech bubble */
+@keyframes mascot-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mascot-bubble {
+  position: absolute;
+  bottom: calc(100% - 8px);
+  width: max-content;
+  max-width: 196px;
+  padding: 8px 12px;
+  border: 1px solid #e2dbd0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 40px -24px rgba(8, 42, 32, 0.5);
+  color: #181a19;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  animation: mascot-bubble-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mascot-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  border-right: 1px solid #e2dbd0;
+  border-bottom: 1px solid #e2dbd0;
+  background: rgba(255, 255, 255, 0.96);
+  transform: rotate(45deg);
+}
+
+.mascot-bubble-right {
+  left: 58%;
+}
+
+.mascot-bubble-right::after {
+  left: 16px;
+}
+
+.mascot-bubble-left {
+  right: 58%;
+}
+
+.mascot-bubble-left::after {
+  right: 16px;
+}
+
+@media (max-width: 639px) {
+  .mascot {
+    width: 74px;
+    height: 74px;
+  }
+
+
+
+  .mascot-bubble {
+    max-width: 164px;
+    font-size: 10.5px;
+    padding: 7px 10px;
+  }
+}
+
+/* Narrow phones: a touch smaller so it clears the visit bar comfortably.
+   Kept after the 639px rule so it is not overridden by it. */
+@media (max-width: 380px) {
+  .mascot {
+    width: 70px;
+    height: 70px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .mascot-shadow,
+  .mascot-sprite,
+  .mascot-preview-bird,
+  .mascot-bubble,
+  .bot-bird-bob,
+  .bot-wing,
+  .bot-head,
+  .bot-tail,
+  .bot-eye,
+  .bot-twinkle {
+    animation: none !important;
+    transition: none !important;
+  }
+}

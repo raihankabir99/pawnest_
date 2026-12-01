@@ -1,0 +1,3 @@
+# Single-page app fallback for Cloudflare Pages.
+# 200 serves index.html in place; a 3xx here would redirect to itself and loop.
+/*    /index.html   200

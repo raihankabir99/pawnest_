@@ -1,0 +1,370 @@
+/**
+ * Submission boundary for inquiries, order drafts and opt-in capture.
+ *
+ * Three transports, tried in order, and none of them can cost the shop a lead:
+ *
+ *   1. `VITE_PAWNEST_SUBMIT_ENDPOINT` — the Edge Function or any intake URL.
+ *   2. Supabase anon `INSERT` with RLS, when the project is configured.
+ *   3. `fallback` — the record is already in the local cache (written by the
+ *      caller), so the UI keeps its WhatsApp handoff, which always works.
+ *
+ * Failures on a configured transport are queued in an outbox and retried when
+ * the browser comes back online or the next submission succeeds.
+ */
+import type { FollowUpRequest, Inquiry, StoredOrder } from '../types';
+import { STORAGE_KEYS, driver } from './persistence';
+import { uuid } from './ids';
+import { SUPABASE_URL, isSupabaseConfigured, supabase } from './supabase';
+
+export type SubmissionTransport = 'endpoint' | 'supabase' | 'fallback';
+
+export interface SubmissionResult {
+  transport: SubmissionTransport;
+  ok: boolean;
+  error?: string;
+  /** Server-generated primary key, when the backend returned one. */
+  remoteId?: string;
+  /** Human-readable reference echoed back by the intake function. */
+  reference?: string;
+}
+
+export type SubmissionKind =
+  | 'inquiry'
+  | 'order_draft'
+  | 'newsletter'
+  | 'follow_up'
+  | 'stock_sync';
+
+interface SubmissionConfig {
+  endpoint: string | null;
+  timeoutMs: number;
+}
+
+function readEnvEndpoint(): string | null {
+  try {
+    const value = import.meta.env.VITE_PAWNEST_SUBMIT_ENDPOINT as string | undefined;
+    return value && value.trim() ? value.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+let config: SubmissionConfig = {
+  endpoint: readEnvEndpoint(),
+  timeoutMs: 8000,
+};
+
+/* ------------------------------------------------------------------ *
+ * Validation — mirrored by the database checks and the Edge Function
+ * ------------------------------------------------------------------ */
+
+const SAUDI_MOBILE = /^(?:\+?9665|05)\d{8}$/;
+
+export function normalisePhone(phone: string): string {
+  const digits = phone.replace(/[^\d+]/g, '');
+  return digits.startsWith('+') ? `+${digits.replace(/\D/g, '')}` : digits;
+}
+
+export function isValidSaudiPhone(phone: string): boolean {
+  return SAUDI_MOBILE.test(normalisePhone(phone));
+}
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+}
+
+const clean = (value: string | undefined, max = 4000): string =>
+  (value ?? '').trim().slice(0, max);
+
+/* ------------------------------------------------------------------ *
+ * Outbox — retried when the connection returns
+ * ------------------------------------------------------------------ */
+
+interface OutboxEntry {
+  kind: SubmissionKind;
+  payload: unknown;
+  at: string;
+}
+
+function readOutbox(): OutboxEntry[] {
+  const stored = driver.read<OutboxEntry[]>(STORAGE_KEYS.outbox, []);
+  return Array.isArray(stored) ? stored : [];
+}
+
+function writeOutbox(entries: OutboxEntry[]): void {
+  driver.write(STORAGE_KEYS.outbox, entries.slice(-50));
+}
+
+function enqueue(kind: SubmissionKind, payload: unknown): void {
+  const key = JSON.stringify({ kind, payload });
+  const existing = readOutbox();
+  if (existing.some((entry) => JSON.stringify({ kind: entry.kind, payload: entry.payload }) === key)) {
+    return;
+  }
+  writeOutbox([...existing, { kind, payload, at: new Date().toISOString() }]);
+}
+
+async function flushOutbox(): Promise<void> {
+  const entries = readOutbox();
+  if (entries.length === 0) return;
+  const remaining: OutboxEntry[] = [];
+  for (const entry of entries) {
+    const result = await deliver(entry.kind, entry.payload);
+    if (!result.ok) remaining.push(entry);
+  }
+  writeOutbox(remaining);
+}
+
+function installOutboxFlush(): void {
+  if (typeof window === 'undefined') return;
+  if ((window as Window & { __pawnestOutbox?: boolean }).__pawnestOutbox) return;
+  (window as Window & { __pawnestOutbox?: boolean }).__pawnestOutbox = true;
+  window.addEventListener('online', () => {
+    void flushOutbox();
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Transports
+ * ------------------------------------------------------------------ */
+
+function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unknown> {
+  const id = uuid();
+  if (kind === 'inquiry') {
+    const inquiry = payload as Inquiry;
+    return {
+      id,
+      name: clean(inquiry.fullName, 120),
+      phone: normalisePhone(inquiry.phone),
+      email: inquiry.email ? clean(inquiry.email, 200) : null,
+      city: inquiry.city ? clean(inquiry.city, 80) : null,
+      topic: inquiry.topic ?? inquiry.type,
+      item_ref: inquiry.referenceId ? clean(inquiry.referenceId, 120) : null,
+      preferred_date: inquiry.preferredDate ?? null,
+      message: clean(inquiry.message),
+      status: 'new',
+      source_page: inquiry.sourcePage ? clean(inquiry.sourcePage, 200) : null,
+    };
+  }
+  if (kind === 'order_draft') {
+    const order = payload as StoredOrder;
+    return {
+      id,
+      reference_code: order.reference,
+      customer_name: clean(order.customer.fullName, 120),
+      customer_phone: normalisePhone(order.customer.phone),
+      delivery_zone: order.zoneName.en,
+      items_json: {
+        lines: order.lines,
+        deliveryFee: order.deliveryFee,
+        total: order.total,
+        zoneId: order.zoneId,
+        zoneName: order.zoneName,
+      },
+      subtotal: order.subtotal,
+      notes: order.customer.notes ? clean(order.customer.notes) : null,
+      // Customer paths only ever create a draft or record the handoff; staff
+      // confirmation is a separate, authenticated update.
+      status: order.status === 'sent_whatsapp' ? 'sent_whatsapp' : 'draft',
+      source_page: order.sourcePage ? clean(order.sourcePage, 200) : null,
+    };
+  }
+  if (kind === 'newsletter') {
+    const input = payload as { email: string; source_page?: string };
+    return {
+      id,
+      email: clean(input.email, 200).toLowerCase(),
+      source_page: input.source_page ? clean(input.source_page, 200) : null,
+    };
+  }
+  if (kind === 'follow_up') {
+    const followUp = payload as FollowUpRequest;
+    return {
+      id,
+      name: clean(followUp.name, 120),
+      phone: normalisePhone(followUp.phone),
+      channel: followUp.channel,
+      consent: followUp.consent,
+      reference_code: followUp.reference ? clean(followUp.reference, 40) : null,
+    };
+  }
+  const order = payload as StoredOrder;
+  return {
+    reference_code: order.reference,
+    lines: order.lines,
+  };
+}
+
+function tableFor(kind: SubmissionKind): string | null {
+  switch (kind) {
+    case 'inquiry':
+      return 'inquiries';
+    case 'order_draft':
+      return 'order_drafts';
+    case 'newsletter':
+      return 'newsletter_signups';
+    case 'follow_up':
+      return 'follow_up_requests';
+    default:
+      return null;
+  }
+}
+
+/**
+ * The intake URL: the configured endpoint, or — for the events that only the
+ * Edge Function handles (a confirmed order's stock hook) — the function that
+ * ships with the Supabase project.
+ */
+function endpointFor(kind: SubmissionKind): string | null {
+  if (config.endpoint) return config.endpoint;
+  if (kind === 'stock_sync' && SUPABASE_URL) {
+    return `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/paw-nest-intake`;
+  }
+  return null;
+}
+
+async function postEndpoint(
+  kind: SubmissionKind,
+  payload: unknown,
+): Promise<SubmissionResult | null> {
+  const endpoint = endpointFor(kind);
+  if (!endpoint) return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ type: kind, payload, submittedAt: new Date().toISOString() }),
+      signal: controller.signal,
+      keepalive: true,
+    });
+    if (!response.ok) {
+      return { transport: 'endpoint', ok: false, error: `HTTP ${response.status}` };
+    }
+    const body = (await response.json().catch(() => ({}))) as {
+      id?: string;
+      reference?: string;
+      data?: { id?: string; reference?: string };
+    };
+    return {
+      transport: 'endpoint',
+      ok: true,
+      remoteId: body.id ?? body.data?.id,
+      reference: body.reference ?? body.data?.reference,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Request failed';
+    return { transport: 'endpoint', ok: false, error: message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function insertSupabase(
+  kind: SubmissionKind,
+  payload: unknown,
+): Promise<SubmissionResult | null> {
+  const table = tableFor(kind);
+  if (!supabase || !table) return null;
+  const row = payloadFor(kind, payload);
+  try {
+    // No `.select()`: the anon role may INSERT but not read these tables, and a
+    // RETURNING clause would be denied by RLS. The key is generated here.
+    const { error } = await supabase.from(table).insert(row);
+    if (error) {
+      // A retried draft already stored under the same reference/id is a success.
+      if (error.code === '23505') {
+        return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
+      }
+      return { transport: 'supabase', ok: false, error: error.message };
+    }
+    return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Insert failed';
+    return { transport: 'supabase', ok: false, error: message };
+  }
+}
+
+async function deliver(kind: SubmissionKind, payload: unknown): Promise<SubmissionResult> {
+  const endpointResult = await postEndpoint(kind, payload);
+  if (endpointResult?.ok) return endpointResult;
+
+  const supabaseResult = await insertSupabase(kind, payload);
+  if (supabaseResult?.ok) return supabaseResult;
+
+  const configured = Boolean(config.endpoint) || isSupabaseConfigured;
+  const error = endpointResult?.error ?? supabaseResult?.error;
+
+  if (configured) {
+    if (tableFor(kind)) enqueue(kind, payload);
+    installOutboxFlush();
+    return { transport: 'fallback', ok: false, error };
+  }
+  return { transport: 'fallback', ok: false, error: 'No submission backend configured' };
+}
+
+/* ------------------------------------------------------------------ *
+ * Public API
+ * ------------------------------------------------------------------ */
+
+export async function submitInquiry(inquiry: Inquiry): Promise<SubmissionResult> {
+  if (inquiry.fullName.trim().length < 2) {
+    return { transport: 'fallback', ok: false, error: 'Name is too short' };
+  }
+  if (!isValidSaudiPhone(inquiry.phone)) {
+    return { transport: 'fallback', ok: false, error: 'Invalid phone number' };
+  }
+  if (inquiry.email && !isValidEmail(inquiry.email)) {
+    return { transport: 'fallback', ok: false, error: 'Invalid email address' };
+  }
+  return deliver('inquiry', inquiry);
+}
+
+export function submitOrderDraft(order: StoredOrder): Promise<SubmissionResult> {
+  return deliver('order_draft', order);
+}
+
+interface NewsletterRecord {
+  email: string;
+  createdAt: string;
+  sourcePage: string | null;
+}
+
+/** The footer promise says “saved on this device” — so it really is. */
+function cacheNewsletter(email: string, sourcePage?: string): void {
+  const normalised = email.trim().toLowerCase();
+  const existing = driver.read<NewsletterRecord[]>(STORAGE_KEYS.newsletters, []);
+  if (Array.isArray(existing) && existing.some((entry) => entry.email === normalised)) return;
+  const record: NewsletterRecord = {
+    email: normalised,
+    createdAt: new Date().toISOString(),
+    sourcePage: sourcePage ? sourcePage.slice(0, 200) : null,
+  };
+  driver.write(STORAGE_KEYS.newsletters, [record, ...(Array.isArray(existing) ? existing : [])].slice(0, 200));
+}
+
+export function submitNewsletter(email: string, sourcePage?: string): Promise<SubmissionResult> {
+  if (!isValidEmail(email)) {
+    return Promise.resolve({ transport: 'fallback', ok: false, error: 'Invalid email address' });
+  }
+  cacheNewsletter(email, sourcePage);
+  return deliver('newsletter', { email, source_page: sourcePage });
+}
+
+export function submitFollowUp(followUp: FollowUpRequest): Promise<SubmissionResult> {
+  return deliver('follow_up', followUp);
+}
+
+export function submitStockSync(order: StoredOrder): Promise<SubmissionResult> {
+  return deliver('stock_sync', order);
+}
+
+/** Flushes queued submissions; called once on boot from `App.tsx`. */
+export function initSubmissions(): void {
+  installOutboxFlush();
+  if (readOutbox().length > 0 && (config.endpoint || isSupabaseConfigured)) {
+    void flushOutbox();
+  }
+}

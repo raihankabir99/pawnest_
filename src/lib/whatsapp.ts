@@ -1,0 +1,98 @@
+/**
+ * PawNest showroom line and WhatsApp helpers.
+ *
+ * Numbers, email and map URL are re-exported from `showroom.ts` — the single
+ * source of truth — so a change there reaches the header, footer, forms, chat
+ * handoff and structured data at once.
+ */
+import { SHOWROOM } from './showroom';
+
+export const WHATSAPP_NUMBER = SHOWROOM.whatsapp.number;
+export const WHATSAPP_DISPLAY = SHOWROOM.whatsapp.display;
+export const SHOWROOM_PHONE = SHOWROOM.phone.e164;
+export const SHOWROOM_PHONE_DISPLAY = SHOWROOM.phone.local;
+export const SHOWROOM_EMAIL = SHOWROOM.email;
+export const SHOWROOM_MAPS = SHOWROOM.mapsUrl;
+
+export function waLink(message: string): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * A link to any Saudi mobile number, used by the desk to reply to the customer
+ * who left it. `05X…`, `+9665…` and `9665…` all resolve to the same digits.
+ */
+export function toWhatsAppNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('966')) return digits;
+  if (digits.startsWith('0')) return `966${digits.slice(1)}`;
+  if (digits.startsWith('5') && digits.length === 9) return `966${digits}`;
+  return digits;
+}
+
+export function waLinkTo(phone: string, message: string): string {
+  return `https://wa.me/${toWhatsAppNumber(phone)}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * The fallback handoff: what a specialist needs in order to answer without
+ * making the visitor retype the conversation. Kept short enough for a wa.me
+ * URL, but carries the question, the last few messages and the page.
+ */
+export function conciergeHandoff(question: string, transcript: string, path?: string): string {
+  const lines = [
+    'Hello PawNest — Aseel could not answer this and I would like a specialist to help.',
+    `My question: ${question.trim()}`,
+  ];
+  const recent = transcript.trim();
+  if (recent) lines.push(`Recent chat:\n${recent}`);
+  if (path) lines.push(`Page: ${path}`);
+  return lines.join('\n\n');
+}
+
+/** The message the desk sends back to a customer from the admin view. */
+export function staffReply(name: string, reference?: string): string {
+  return [
+    `Hello ${name || 'there'} — this is PawNest, replying to your ${reference ? `enquiry ${reference}` : 'enquiry'}.`,
+    'When would suit you for a visit or a call? Our showroom hours are:',
+  ].join('\n');
+}
+
+export const waMessages = {
+  general: () =>
+    'Hello, I would like a consultation on parrots and supplies from PawNest — Al Hofuf.',
+  product: (name: string, sku: string, price: string) =>
+    `Hello, I would like to order: ${name} (${sku}) at ${price}. Is it in stock and deliverable to my area?`,
+  bird: (name: string) =>
+    `Hello, I would like to ask about the ${name} listed for private inquiry. Could we arrange an introduction visit at the Al Hofuf showroom?`,
+  /**
+   * The bag handoff. The reference, name and mobile go at the top so the
+   * WhatsApp thread and the desk's order record quote the same number.
+   */
+  cart: (
+    summary: string,
+    details: { reference?: string; name?: string; phone?: string } = {},
+  ) => {
+    const header = [
+      details.reference ? `Reference: ${details.reference}` : '',
+      details.name ? `Name: ${details.name}` : '',
+      details.phone ? `Mobile: ${details.phone}` : '',
+    ].filter(Boolean);
+    return [
+      'Hello, I would like to complete this PawNest order.',
+      ...(header.length > 0 ? ['', ...header] : []),
+      '',
+      summary,
+      '',
+      'Please confirm delivery and payment method.',
+    ].join('\n');
+  },
+  bundles: (name: string) =>
+    `Hello, I would like to ask about the “${name}” bundle, its contents and delivery.`,
+  visit: () => 'Hello, I would like to book a private visit to the PawNest showroom in Al Hofuf.',
+  /** A form inquiry that could not be delivered to an endpoint. */
+  inquiry: (summary: string) =>
+    `Hello PawNest — I have sent a private inquiry and would like to confirm it here:\n\n${summary}\n\nPlease reply when you have a moment.`,
+  order: (reference: string, summary: string) =>
+    `Hello PawNest — I would like to confirm order ${reference}:\n\n${summary}\n\nPlease confirm stock, delivery and the payment method.`,
+};

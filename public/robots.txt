@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# Private and transactional routes carry no indexable content.
+Disallow: /admin
+Disallow: /cart
+Disallow: /wishlist

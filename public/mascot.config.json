@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "greet": true,
+  "chatter": true,
+  "peekaboo": true,
+  "sound": true,
+  "slideOnScroll": true,
+  "avoidContent": true,
+  "dwellSeconds": 2.6,
+  "slideSeconds": 1.5,
+  "peekAfterSeconds": 9,
+  "chatterSeconds": 55
+}

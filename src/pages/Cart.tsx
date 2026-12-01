@@ -1,0 +1,439 @@
+import { Link } from 'react-router-dom';
+import { ShoppingBag, Trash2 } from 'lucide-react';
+import { useMemo, useState, type MouseEvent } from 'react';
+import { useLocale } from '../context/LocaleContext';
+import { useStore } from '../context/StoreContext';
+import { deliveryZones } from '../data/content';
+import { productById } from '../data/products';
+import { formatSAR } from '../lib/format';
+import { waLink, waMessages } from '../lib/whatsapp';
+import { nextOrderReference, saveOrderDraft } from '../lib/orders';
+import { isValidSaudiPhone } from '../lib/submissions';
+import { requestFollowUp } from '../lib/commerce';
+import { useDocumentMeta } from '../lib/meta';
+import PageHero from '../components/ui/PageHero';
+import QuantityStepper from '../components/ui/QuantityStepper';
+import Arrow from '../components/ui/Arrow';
+import WhatsAppIcon from '../components/ui/WhatsAppIcon';
+
+export default function Cart() {
+  const { t, L, lang } = useLocale();
+  const { cart, cartSubtotal, setQuantity, removeFromCart, clearCart, notify } = useStore();
+  const [zoneId, setZoneId] = useState('');
+  const [orderRef, setOrderRef] = useState<string | null>(null);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [followUp, setFollowUp] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ zone?: string; name?: string; phone?: string }>({});
+
+  // Peeked, not saved: the reference travels in the WhatsApp text before the
+  // click, so the customer and the desk quote the same number. The click saves
+  // the draft with exactly this reference.
+  const previewReference = useMemo(() => nextOrderReference(), []);
+
+  useDocumentMeta({
+    title: { en: 'Cart · PawNest' },
+    description: { en: 'Review your PawNest selection and arrange the visit or delivery.' },
+    path: '/cart',
+    noindex: true,
+  });
+
+  const zone = deliveryZones.find((item) => item.id === zoneId);
+  const deliveryFee = useMemo(() => {
+    if (!zone) return 0;
+    return cartSubtotal >= zone.freeOver ? 0 : zone.fee;
+  }, [zone, cartSubtotal]);
+
+  const total = cartSubtotal + deliveryFee;
+
+  const summary = cart
+    .map((line) => {
+      const product = productById(line.productId);
+      if (!product) return '';
+      return `${line.quantity} × ${L(product.name)} — ${formatSAR(product.price * line.quantity)}`;
+    })
+    .filter(Boolean)
+    .join('\n');
+
+  /** The handoff text for a given reference — the anchor and the click agree. */
+  const whatsappMessageFor = (reference: string): string =>
+    waMessages.cart(
+      [
+        summary,
+        '',
+        `${t('common.subtotal')}: ${formatSAR(cartSubtotal)}`,
+        zone
+          ? `${t('common.delivery')} (${L(zone.name)}): ${deliveryFee === 0 ? t('common.free') : formatSAR(deliveryFee)}`
+          : '',
+        `${t('common.total')}: ${formatSAR(total)}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      { reference, name: customerName.trim(), phone: customerPhone.trim() },
+    );
+
+  const whatsappMessage = whatsappMessageFor(orderRef ?? previewReference);
+
+  /**
+   * The WhatsApp handoff is still an order intent: it carries the customer's
+   * name, mobile and reference so the thread and the desk record match, and it
+   * never opens with an unusable draft.
+   */
+  const handleHandoff = (event: MouseEvent<HTMLAnchorElement>) => {
+    const issues: { zone?: string; name?: string; phone?: string } = {};
+    if (!zone) issues.zone = 'Choose a delivery zone so the draft can be recorded.';
+    if (customerName.trim().length < 2) issues.name = 'Add the name for this order.';
+    if (!isValidSaudiPhone(customerPhone)) {
+      issues.phone = 'Add a valid Saudi mobile number, e.g. 05X XXX XXXX.';
+    }
+
+    if (Object.keys(issues).length > 0) {
+      event.preventDefault();
+      setFieldErrors(issues);
+      setFormError('Finish the highlighted fields so the showroom can match this chat to your order.');
+      const first = issues.zone ? 'delivery-zone' : issues.name ? 'order-name' : 'order-phone';
+      const target = document.getElementById(first);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    event.preventDefault();
+    setFieldErrors({});
+    setFormError('');
+
+    if (!zone) return;
+
+    // A second click reuses the saved draft instead of issuing a new reference.
+    let reference = orderRef ?? previewReference;
+    if (!orderRef) {
+      const draft = saveOrderDraft({
+        reference,
+        lines: cart,
+        subtotal: cartSubtotal,
+        deliveryFee,
+        total,
+        zoneId: zone.id,
+        zoneName: zone.name,
+        customer: {
+          fullName: customerName,
+          phone: customerPhone,
+          city: zone.name.en,
+        },
+        // The click opens WhatsApp, so the intent is already handed off.
+        status: 'sent_whatsapp',
+      });
+      reference = draft.reference;
+      setOrderRef(draft.reference);
+      if (followUp) {
+        requestFollowUp({
+          name: customerName.trim(),
+          phone: customerPhone.trim(),
+          consent: true,
+          channel: 'whatsapp',
+          reference: draft.reference,
+        });
+      }
+    }
+
+    window.open(waLink(whatsappMessageFor(reference)), '_blank', 'noopener,noreferrer');
+  };
+
+  return (
+    <>
+      <PageHero eyebrow={t('common.cart')} title={t('cartPage.title')} subtitle={t('cartPage.subtitle')} />
+
+      <div className="container-page py-8 sm:py-10">
+        {cart.length === 0 ? (
+          <div className="rounded-2xl border border-hairline bg-white py-16 text-center">
+            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-hairline bg-sand">
+              <ShoppingBag className="h-6 w-6 text-gold" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-[16px] font-bold text-ink">{t('cartPage.empty')}</h2>
+            <p className="mx-auto mt-1.5 max-w-sm text-[12px] leading-relaxed text-stone">{t('cartPage.emptyDesc')}</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Link to="/shop" className="btn-primary">{t('common.continueShopping')}</Link>
+              <Link to="/birds" className="btn-outline">{t('common.exploreBirds')}</Link>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+            <div>
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-[12px] text-stone">
+                  <strong className="font-semibold text-ink">{cart.length}</strong> {t('cartPage.itemsInBag')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearCart();
+                    notify(t('toast.cartCleared'));
+                  }}
+                  className="text-[10.5px] font-semibold text-stone underline underline-offset-4 transition hover:text-terracotta"
+                >
+                  {t('cartPage.clearBag')}
+                </button>
+              </div>
+
+              <ul className="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white">
+                {cart.map((line) => {
+                  const product = productById(line.productId);
+                  if (!product) return null;
+                  return (
+                    <li key={line.productId} className="flex gap-3.5 p-4">
+                      <Link to={`/product/${product.id}`} className="shrink-0">
+                        <img
+                          src={product.images[0]}
+                          alt={L(product.name)}
+                          loading="lazy"
+                          className="h-[104px] w-[86px] rounded-xl border border-hairline object-cover"
+                        />
+                      </Link>
+
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
+                              {product.brand}
+                            </p>
+                            <Link
+                              to={`/product/${product.id}`}
+                              className="mt-0.5 line-clamp-2 text-[12.5px] font-semibold text-ink transition hover:text-emerald"
+                            >
+                              {L(product.name)}
+                            </Link>
+                            <p className="mt-0.5 text-[10.5px] text-stone" dir="ltr">{product.sku}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              removeFromCart(product.id);
+                              notify(t('toast.removedFromCart'));
+                            }}
+                            className="shrink-0 text-stone transition hover:text-terracotta"
+                            aria-label={`${t('common.remove')} ${L(product.name)}`}
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+                          <QuantityStepper
+                            size="sm"
+                            value={line.quantity}
+                            onChange={(next) => setQuantity(product.id, next)}
+                          />
+                          <span className="text-[13px] font-bold tabular-nums text-emerald">
+                            {formatSAR(product.price * line.quantity)}
+                          </span>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <Link to="/shop" className="mt-4 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald">
+                <Arrow className="h-3.5 w-3.5 rotate-180" />
+                {t('common.continueShopping')}
+              </Link>
+            </div>
+
+            <aside>
+              <div className="rounded-2xl border border-hairline bg-white p-5 lg:sticky lg:top-24">
+                <h2 className="text-[14px] font-bold text-ink">{t('cartPage.summary')}</h2>
+
+                <div className="mt-4">
+                  <label htmlFor="delivery-zone" className="field-label">{t('cartPage.zone')}</label>
+                  <select
+                    id="delivery-zone"
+                    value={zoneId}
+                    onChange={(event) => {
+                      setZoneId(event.target.value);
+                      setFieldErrors((prev) => ({ ...prev, zone: undefined }));
+                      setFormError('');
+                    }}
+                    aria-invalid={Boolean(fieldErrors.zone)}
+                    aria-describedby={fieldErrors.zone ? 'zone-error' : undefined}
+                    className={`input-field text-[12px] ${fieldErrors.zone ? 'border-terracotta' : ''}`}
+                  >
+                    <option value="">{t('cartPage.zonePlaceholder')}</option>
+                    {deliveryZones.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {L(item.name)} — {L(item.eta)}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1.5 text-[10px] text-stone">
+                    {zone ? `${L(zone.eta)} · ${t('visit.freeOver')} ${formatSAR(zone.freeOver)}` : t('cartPage.selectZone')}
+                  </p>
+                  {fieldErrors.zone && (
+                    <p id="zone-error" role="alert" className="mt-1 text-[10.5px] text-terracotta">
+                      {fieldErrors.zone}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-4 space-y-2.5 border-t border-hairline pt-4">
+                  <div>
+                    <label htmlFor="order-name" className="field-label">
+                      Your name <span className="text-terracotta">*</span>
+                    </label>
+                    <input
+                      id="order-name"
+                      type="text"
+                      autoComplete="name"
+                      value={customerName}
+                      onChange={(event) => {
+                        setCustomerName(event.target.value);
+                        setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                        setFormError('');
+                      }}
+                      placeholder="Name on the order"
+                      aria-invalid={Boolean(fieldErrors.name)}
+                      aria-describedby={fieldErrors.name ? 'name-error' : undefined}
+                      className={`input-field text-[12px] ${fieldErrors.name ? 'border-terracotta' : ''}`}
+                    />
+                    {fieldErrors.name && (
+                      <p id="name-error" role="alert" className="mt-1 text-[10.5px] text-terracotta">
+                        {fieldErrors.name}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor="order-phone" className="field-label">
+                      Mobile number <span className="text-terracotta">*</span>
+                    </label>
+                    <input
+                      id="order-phone"
+                      type="tel"
+                      inputMode="tel"
+                      dir="ltr"
+                      autoComplete="tel"
+                      value={customerPhone}
+                      onChange={(event) => {
+                        setCustomerPhone(event.target.value);
+                        setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                        setFormError('');
+                      }}
+                      placeholder="05X XXX XXXX"
+                      aria-invalid={Boolean(fieldErrors.phone)}
+                      aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
+                      className={`input-field text-[12px] ${fieldErrors.phone ? 'border-terracotta' : ''}`}
+                    />
+                    {fieldErrors.phone && (
+                      <p id="phone-error" role="alert" className="mt-1 text-[10.5px] text-terracotta">
+                        {fieldErrors.phone}
+                      </p>
+                    )}
+                  </div>
+                  <label htmlFor="order-followup" className="flex items-start gap-2 text-[10px] leading-relaxed text-stone">
+                    <input
+                      id="order-followup"
+                      type="checkbox"
+                      checked={followUp}
+                      onChange={(event) => setFollowUp(event.target.checked)}
+                      className="mt-0.5 h-3.5 w-3.5 accent-emerald"
+                    />
+                    <span>Send me a WhatsApp follow-up about this order — one message, no marketing list.</span>
+                  </label>
+                </div>
+
+                <dl className="mt-4 space-y-2.5 border-t border-hairline pt-4 text-[12px]">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-stone">{t('common.subtotal')}</dt>
+                    <dd className="font-semibold tabular-nums text-ink">{formatSAR(cartSubtotal)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-stone">{t('common.delivery')}</dt>
+                    <dd className="font-semibold tabular-nums text-ink">
+                      {!zone ? '—' : deliveryFee === 0 ? t('common.free') : formatSAR(deliveryFee)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-hairline pt-3 text-[15px]">
+                    <dt className="font-bold text-ink">{t('common.total')}</dt>
+                    <dd className="font-bold tabular-nums text-emerald">{formatSAR(total)}</dd>
+                  </div>
+                  <p className="text-[10px] text-stone">{t('cartPage.deliveryNote')}</p>
+                </dl>
+
+                {formError && (
+                  <p
+                    id="order-form-error"
+                    role="alert"
+                    className="mt-3 text-[10.5px] leading-relaxed text-terracotta"
+                  >
+                    {formError}
+                  </p>
+                )}
+
+                <a
+                  href={waLink(whatsappMessage)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleHandoff}
+                  aria-describedby={formError ? 'order-form-error' : undefined}
+                  className="btn-whatsapp mt-4 w-full"
+                >
+                  <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
+                  {t('cartPage.checkoutWhatsapp')}
+                </a>
+
+                {orderRef && (
+                  <div className="mt-3 rounded-xl border border-emerald/20 bg-emerald-mist p-3">
+                    <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-emerald">
+                      {t('cartPage.reference')}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[13px] font-bold text-emerald-deep" dir="ltr">
+                      {orderRef}
+                    </p>
+                    <p className="mt-1 text-[10px] leading-relaxed text-stone">{t('cartPage.referenceNote')}</p>
+                  </div>
+                )}
+
+                <p className="mt-3 rounded-xl bg-sand p-3 text-[10px] leading-relaxed text-stone">
+                  {t('cartPage.checkoutNote')}
+                </p>
+              </div>
+            </aside>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile checkout bar: the total and the same WhatsApp handoff, with the
+          spacer above it so it never covers the last card or the summary. */}
+      {cart.length > 0 && (
+        <>
+          <div className="h-[78px] lg:hidden" aria-hidden="true" />
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="shrink-0">
+                <p className="text-[9px] uppercase tracking-[0.14em] text-stone">
+                  {t('common.total')}
+                </p>
+                <p className="text-[15px] font-bold tabular-nums text-emerald">{formatSAR(total)}</p>
+              </div>
+              <a
+                href={waLink(whatsappMessage)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleHandoff}
+                aria-describedby={formError ? 'order-form-error' : undefined}
+                className="btn-whatsapp h-11 min-w-0 flex-1 justify-center px-4 text-[11.5px]"
+              >
+                <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
+                {t('cartPage.checkoutWhatsapp')}
+              </a>
+            </div>
+            {formError && (
+              <p className="mt-1.5 text-[10px] leading-relaxed text-terracotta">{formError}</p>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

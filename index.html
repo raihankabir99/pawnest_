@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      name="description"
+      content="PawNest — a curated avian boutique in Al Hofuf, Al Ahsa: rare parrots by private inquiry, architectural habitats and premium nutrition."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#0E3B2E" />
+
+    <!-- Static social defaults. Every route replaces these with its own values
+         once React mounts (src/lib/meta.ts). -->
+    <meta property="og:site_name" content="PawNest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_SA" />
+    <meta property="og:title" content="PawNest — Al Hofuf, Al Ahsa" />
+    <meta
+      property="og:description"
+      content="Rare parrots by private inquiry, architectural habitats and premium nutrition from the Al Hofuf oasis."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PawNest — Al Hofuf, Al Ahsa" />
+
+    <!-- Above-the-fold faces only: the rest are declared in src/fonts.css and
+         load on demand from /fonts. No third-party font origin in the path. -->
+    <link
+      rel="preload"
+      href="/fonts/jakarta-latin-300-700.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/cormorant-latin-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/cormorant-latin-400-italic.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
+    <!-- The hero photograph is the LCP element on the home page: start the
+         fetch before React and the CSS arrive. -->
+    <link
+      rel="preload"
+      as="image"
+      href="/images/hero-macaw-800.webp"
+      imagesrcset="/images/hero-macaw-480.webp 480w, /images/hero-macaw-800.webp 800w"
+      imagesizes="(min-width: 1024px) 620px, 100vw"
+      fetchpriority="high"
+    />
+
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon-64.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <title>PawNest — Al Hofuf, Al Ahsa</title>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "PawNest",
+        "inLanguage": "en",
+        "publisher": {
+          "@type": "PetStore",
+          "name": "PawNest",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Abu Bakr As Siddiq Rd, Al Mazrouyah",
+            "addressLocality": "Al Hofuf",
+            "addressRegion": "Al Ahsa",
+            "addressCountry": "SA"
+          },
+          "telephone": "+966592049741",
+          "hasMap": "https://maps.app.goo.gl/pxiZzrKytFC3zoDVA"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
