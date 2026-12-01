@@ -13,7 +13,7 @@
  */
 import type { FollowUpRequest, Inquiry, StoredOrder } from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
-import { uuid } from './ids';
+import { stableUuid, uuid } from './ids';
 import { SUPABASE_URL, isSupabaseConfigured, supabase } from './supabase';
 
 export type SubmissionTransport = 'endpoint' | 'supabase' | 'fallback';
@@ -129,7 +129,7 @@ function installOutboxFlush(): void {
  * ------------------------------------------------------------------ */
 
 function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unknown> {
-  const id = uuid();
+  const id = kind === 'inquiry' ? stableUuid((payload as Inquiry).id) : uuid();
   if (kind === 'inquiry') {
     const inquiry = payload as Inquiry;
     return {
@@ -275,7 +275,10 @@ async function insertSupabase(
     const { error } = await supabase.from(table).insert(row);
     if (error) {
       // A retried draft already stored under the same reference/id is a success.
-      if (error.code === '23505') {
+      const duplicateInquiryId = kind === 'inquiry'
+        && error.code === '23505'
+        && ` ${error.message} ${error.details ?? ''} `.includes('inquiries_pkey');
+      if (duplicateInquiryId) {
         return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
       }
       return { transport: 'supabase', ok: false, error: error.message };
@@ -288,17 +291,22 @@ async function insertSupabase(
 }
 
 async function deliver(kind: SubmissionKind, payload: unknown): Promise<SubmissionResult> {
-  const endpointResult = await postEndpoint(kind, payload);
+  // Normalize legacy kiosk ids once, before either transport or the outbox sees
+  // them. Retries therefore retain the same database primary key.
+  const stablePayload = kind === 'inquiry'
+    ? { ...(payload as Inquiry), id: stableUuid((payload as Inquiry).id) }
+    : payload;
+  const endpointResult = await postEndpoint(kind, stablePayload);
   if (endpointResult?.ok) return endpointResult;
 
-  const supabaseResult = await insertSupabase(kind, payload);
+  const supabaseResult = await insertSupabase(kind, stablePayload);
   if (supabaseResult?.ok) return supabaseResult;
 
   const configured = Boolean(config.endpoint) || isSupabaseConfigured;
   const error = endpointResult?.error ?? supabaseResult?.error;
 
   if (configured) {
-    if (tableFor(kind)) enqueue(kind, payload);
+    if (tableFor(kind)) enqueue(kind, stablePayload);
     installOutboxFlush();
     return { transport: 'fallback', ok: false, error };
   }
