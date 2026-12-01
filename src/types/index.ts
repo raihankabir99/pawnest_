@@ -151,12 +151,14 @@ export interface Bundle {
   badge: Bilingual;
 }
 
-export type InquiryType = 'bird' | 'product' | 'visit' | 'general';
+export type InquiryType = 'bird' | 'product' | 'visit' | 'habitat' | 'general';
 
 export interface Inquiry {
   id: string;
   type: InquiryType;
   referenceId?: string;
+  /** Server-issued, unique human-readable inquiry reference. */
+  referenceCode?: string;
   fullName: string;
   phone: string;
   /** Optional — the desk can follow up by email as well as WhatsApp. */
