@@ -353,10 +353,9 @@ export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
       .eq('id', inquiry.remoteId);
     return !error;
   }
-  // Persist the remote key before attempting the insert. If the network drops
-  // after PostgreSQL commits, the next refresh retries with the same UUID.
-  const remoteId = inquiry.remoteId ?? stableUuid(inquiry.id);
-  if (!inquiry.remoteId) updateInquiry(inquiry.id, { remoteId });
+  // Derive a stable remote key for every retry, but only mark it as confirmed
+  // after a successful insert or a primary-key duplicate proves it already exists.
+  const remoteId = stableUuid(inquiry.id);
   const { error } = await supabase
     .from('inquiries')
     .insert({
@@ -376,8 +375,10 @@ export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
   if (error) {
     const duplicateId = error.code === '23505'
       && ` ${error.message} ${error.details ?? ''} `.includes('inquiries_pkey');
+    if (duplicateId) updateInquiry(inquiry.id, { remoteId });
     return duplicateId;
   }
+  updateInquiry(inquiry.id, { remoteId });
   return true;
 }
 
