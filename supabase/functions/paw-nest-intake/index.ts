@@ -21,9 +21,11 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') ?? '*';
 
-const supabase = createClient(SUPABASE_URL, SERVICE_ROLE, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+const supabase = SUPABASE_URL && SERVICE_ROLE
+  ? createClient(SUPABASE_URL, SERVICE_ROLE, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+  : null;
 
 type Json = Record<string, unknown>;
 
@@ -57,12 +59,16 @@ interface Validation<T> {
 }
 
 function validateInquiry(payload: Json): Validation<Json> {
+  const id = text(payload.id, 36);
   const name = text(payload.name, 120);
   const phone = digits(payload.phone);
   const email = text(payload.email, 200);
   const topic = text(payload.topic, 20) || 'general';
   const preferredDate = text(payload.preferred_date, 10);
 
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return { error: 'Inquiry id is not valid' };
+  }
   if (name.length < 2) return { error: 'Name is required' };
   if (!isPhone(phone)) return { error: 'A valid phone number is required' };
   if (email && !isEmail(email)) return { error: 'Email is not valid' };
@@ -71,6 +77,7 @@ function validateInquiry(payload: Json): Validation<Json> {
 
   return {
     value: {
+      id,
       name,
       phone,
       email: email || null,
@@ -237,21 +244,42 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const type = text(body.type, 30);
   const payload = (body.payload ?? {}) as Json;
+  if (!supabase) return json(503, { ok: false, error: 'Intake service is not configured' });
 
   if (type === 'inquiry') {
     const checked = validateInquiry(payload);
     if (!checked.value) return json(400, { ok: false, error: checked.error });
     const { data, error } = await supabase
       .from('inquiries')
-      .insert(checked.value)
-      .select('id')
-      .single();
+      .upsert(checked.value, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id, reference_code')
+      .maybeSingle();
     if (error) return json(500, { ok: false, error: 'Could not store the inquiry' });
-    notify(
-      'New PawNest inquiry',
-      `${checked.value.name} · ${checked.value.phone}\n${checked.value.message}`,
-    );
-    return json(201, { ok: true, id: data?.id });
+
+    // A lost response can cause the browser to retry. Read back by the stable
+    // client UUID, but notify only when this request actually inserted a row.
+    let stored = data;
+    if (!stored) {
+      const { data: existing, error: lookupError } = await supabase
+        .from('inquiries')
+        .select('id, reference_code')
+        .eq('id', checked.value.id)
+        .maybeSingle();
+      if (lookupError || !existing) {
+        return json(500, { ok: false, error: 'Could not confirm the inquiry' });
+      }
+      stored = existing;
+    } else {
+      notify(
+        'New PawNest inquiry',
+        `${checked.value.name} · ${checked.value.phone}\n${checked.value.message}`,
+      );
+    }
+    return json(200, {
+      ok: true,
+      id: stored.id,
+      reference: stored.reference_code,
+    });
   }
 
   if (type === 'order_draft') {
