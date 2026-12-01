@@ -383,6 +383,7 @@ export default function Admin() {
       inquiry.fullName,
       inquiry.phone,
       inquiry.email ?? '',
+      inquiry.referenceCode ?? '',
       inquiry.referenceId ?? '',
       inquiry.message,
       inquiry.staffNotes ?? '',
@@ -415,7 +416,8 @@ export default function Admin() {
       `pawnest-inquiries-${csvDate()}.csv`,
       toCsv(
         visibleInquiries.map((inquiry) => ({
-          reference: inquiry.referenceId ?? '',
+          reference: inquiry.referenceCode ?? '',
+          itemReference: inquiry.referenceId ?? '',
           created: inquiry.createdAt,
           name: inquiry.fullName,
           phone: inquiry.phone,
