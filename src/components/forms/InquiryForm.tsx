@@ -5,6 +5,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { waLink, waMessages } from '../../lib/whatsapp';
 import { isValidSaudiPhone, submitInquiry, type SubmissionTransport } from '../../lib/submissions';
 import { addInquiry, updateInquiry } from '../../lib/inquiries';
+import { uuid } from '../../lib/ids';
 import { upcomingSlots } from '../../lib/showroom';
 import { track } from '../../lib/analytics';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
@@ -92,7 +93,7 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
     setStatus('sending');
 
     const inquiry: Inquiry = {
-      id: `inq-${Date.now()}`,
+      id: uuid(),
       type: variant === 'bird' ? 'bird' : 'visit',
       topic: variant === 'bird' ? 'bird' : values.visitType,
       referenceId,
@@ -122,7 +123,12 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
       new Promise((resolve) => window.setTimeout(resolve, 700)),
     ]);
 
-    if (result.remoteId) updateInquiry(inquiry.id, { remoteId: result.remoteId });
+    if (result.remoteId || result.reference) {
+      updateInquiry(inquiry.id, {
+        ...(result.remoteId ? { remoteId: result.remoteId } : {}),
+        ...(result.reference ? { referenceCode: result.reference } : {}),
+      });
+    }
     setDelivery(result.transport);
     setStatus('done');
     track('inquiry_submit', { variant, transport: result.transport });
