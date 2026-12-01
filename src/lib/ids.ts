@@ -25,3 +25,23 @@ export function uuid(): string {
   const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+/** Deterministic UUID for legacy local records that predate UUID client ids. */
+export function stableUuid(value: string): string {
+  const input = value || 'pawnest-inquiry';
+  const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35];
+  const hashes = seeds.map((seed, index) => {
+    let hash = seed >>> 0;
+    for (let offset = 0; offset < input.length; offset += 1) {
+      hash ^= input.charCodeAt(offset) + index * 17;
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+      hash ^= hash >>> 13;
+    }
+    return hash.toString(16).padStart(8, '0');
+  });
+  const hex = hashes.join('').split('');
+  hex[12] = '5';
+  hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  const valueHex = hex.join('');
+  return `${valueHex.slice(0, 8)}-${valueHex.slice(8, 12)}-${valueHex.slice(12, 16)}-${valueHex.slice(16, 20)}-${valueHex.slice(20, 32)}`;
+}
