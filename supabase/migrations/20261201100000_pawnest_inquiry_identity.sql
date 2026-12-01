@@ -143,6 +143,8 @@ create policy inquiries_staff_update on public.inquiries
 -- Public visitors may create inquiries, but never update them. Staff may update
 -- only workflow status and private notes; the reference code is immutable.
 revoke update on public.inquiries from anon, authenticated;
+revoke update (id, created_at, reference_code, name, phone, email, city, topic, item_ref, preferred_date, message, status, staff_notes, source_page)
+  on public.inquiries from anon, authenticated;
 grant update (status, staff_notes) on public.inquiries to authenticated;
 
 comment on column public.inquiries.reference_code is
