@@ -16,11 +16,11 @@ type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
 export function isSoundEnabled(): boolean {
   if (preference !== null) return preference;
-  if (typeof window === 'undefined') return true;
+  if (typeof window === 'undefined') return false;
   try {
-    preference = window.localStorage.getItem(MASCOT_SOUND_KEY) !== 'off';
+    preference = window.localStorage.getItem(MASCOT_SOUND_KEY) === 'on';
   } catch {
-    preference = true;
+    preference = false;
   }
   return preference;
 }
@@ -53,7 +53,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useSoundEnabled(): boolean {
-  return useSyncExternalStore(subscribe, isSoundEnabled, () => true);
+  return useSyncExternalStore(subscribe, isSoundEnabled, () => false);
 }
 
 /** Create or resume the shared context. Must run inside a user gesture. */
