@@ -21,7 +21,7 @@ import { conciergeHandoff, waLink, waMessages } from '../../lib/whatsapp';
 import { track } from '../../lib/analytics';
 import { birds } from '../../data/birds';
 import { products } from '../../data/products';
-import { MASCOT_ASK_EVENT, announceConciergeClosed } from '../../lib/assistant';
+import { MASCOT_ASK_EVENT, announceConciergeClosed, signalMascotBehavior } from '../../lib/assistant';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 import {
   playChirp,
@@ -247,6 +247,8 @@ export default function ChatBot() {
     setMessages((prev) => [...prev, visitorMessage]);
     setDraft('');
     setThinking(true);
+    signalMascotBehavior('Listening');
+    window.setTimeout(() => signalMascotBehavior('Thinking'), 260);
 
     let activeId = conversationId;
     if (!activeId || !activeConversation) {
@@ -302,6 +304,8 @@ export default function ChatBot() {
           ...(sources.length > 0 ? { sources } : {}),
         };
         setMessages((prev) => [...prev, reply]);
+        signalMascotBehavior('Talk');
+        window.setTimeout(() => signalMascotBehavior('Idle'), 1500);
         appendBotMessage(conversation, {
           role: 'bot',
           text: answer,
