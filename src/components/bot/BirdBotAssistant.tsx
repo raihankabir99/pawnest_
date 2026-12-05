@@ -233,6 +233,7 @@ export default function BirdBotAssistant() {
     const finishFlight = (now: number): void => {
       flight = null;
       isFlyingRef.current = false;
+      activityReturnLock = false;
       playClipRef.current('Idle');
       if (peekActive) {
         showBubble('Peekaboo! 🐦', 2400);
@@ -280,8 +281,10 @@ export default function BirdBotAssistant() {
     };
 
     let lastActivityPoint: Point | null = null;
+    let activityReturnLock = false;
     const returnToHome = (): void => {
-      if (!flight || disposed || chatOpenRef.current) return;
+      if (!flight || disposed || chatOpenRef.current || activityReturnLock) return;
+      activityReturnLock = true;
       const home = clampBirdPoint(
         { x: window.innerWidth - size() - 18, y: window.innerHeight - size() - 112 },
         window.innerWidth, window.innerHeight, size(),
