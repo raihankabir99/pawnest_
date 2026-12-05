@@ -280,6 +280,12 @@ export default function BirdBotAssistant() {
     // while the visitor scrolls, then resume with a single calm idle gesture.
     const onScroll = (): void => {
       isScrolling = true;
+      // Stop an in-progress flight at its current rendered position. The
+      // fixed mascot should not chase scroll events or dart to a new corner.
+      if (flight) {
+        flight = null;
+        playClipRef.current('Idle');
+      }
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
       scrollTimer = window.setTimeout(() => {
         if (disposed) return;
