@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
+import BirdAvatar from './BirdAvatar';
+import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, askConcierge } from '../../lib/assistant';
+import { useBotState, useMascotConfigReady } from '../../lib/botStore';
+import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
+
+const GREETING_KEY = 'birdlovers.mascot.greeted';
+const PAGE_LINES = [
+  'Need a little help?',
+  'Looking for a feathered friend?',
+  'Ask me about birds, care, or a visit.',
+];
+
+function disposeGltfScene(root: Group): void {
+  root.traverse((object) => {
+    const mesh = object as typeof object & {
+      geometry?: { dispose: () => void };
+      material?: Material | Material[];
+      isMesh?: boolean;
+    };
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const material of materials) {
+      for (const value of Object.values(material as Material & Record<string, unknown>)) {
+        if (value && typeof value === 'object' && 'isTexture' in value) (value as Texture).dispose();
+      }
+      material.dispose();
+    }
+  });
+}
+
+/**
+ * Aseel's fixed storefront launcher. Three.js and the GLB load on demand; the
+ * inline SVG remains visible until a real 3D frame is ready or if loading fails.
+ */
+export default function BirdBotAssistant() {
+  const { pathname } = useLocation();
+  const bot = useBotState();
+  const mascot = bot.mascot;
+  const ready = useMascotConfigReady();
+  const isAdmin = pathname.startsWith('/admin');
+  const [threeReady, setThreeReady] = useState(false);
+  const [threeFailed, setThreeFailed] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const chatOpenRef = useRef(false);
+  const reducedMotionRef = useRef(false);
+  const playClipRef = useRef<(name: string) => void>(() => undefined);
+  const animationFrameRef = useRef<number | null>(null);
+  const renderFrameRef = useRef<(time: number) => void>(() => undefined);
+  const bubbleTimerRef = useRef<number | null>(null);
+
+  const showBubble = useCallback((text: string, duration = 4200) => {
+    if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    setBubble(text);
+    bubbleTimerRef.current = window.setTimeout(() => {
+      setBubble(null);
+      bubbleTimerRef.current = null;
+    }, duration);
+  }, []);
+
+  const clearBubble = useCallback(() => {
+    if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = null;
+    setBubble(null);
+  }, []);
+
+  // The same event bus drives the existing chatbot and this launcher. The GLB
+  // and fallback SVG share one button and therefore the same activation path.
+  useEffect(() => {
+    const onAsk = (): void => {
+      chatOpenRef.current = true;
+      setChatOpen(true);
+      clearBubble();
+      if (animationFrameRef.current !== null) {
+        window.cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+    };
+    const onClosed = (): void => {
+      chatOpenRef.current = false;
+      setChatOpen(false);
+      playClipRef.current('Idle');
+      if (!document.hidden && !reducedMotionRef.current && renderFrameRef.current) {
+        animationFrameRef.current = window.requestAnimationFrame(renderFrameRef.current);
+      }
+    };
+    window.addEventListener(MASCOT_ASK_EVENT, onAsk);
+    window.addEventListener(MASCOT_CLOSED_EVENT, onClosed);
+    return () => {
+      window.removeEventListener(MASCOT_ASK_EVENT, onAsk);
+      window.removeEventListener(MASCOT_CLOSED_EVENT, onClosed);
+    };
+  }, [clearBubble]);
+
+  // Preserve the existing greeting/chatter settings without sending the bird
+  // flying around the page. The launcher stays in one predictable position.
+  useEffect(() => {
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled || chatOpen) return;
+    let greeted = false;
+    try {
+      greeted = window.sessionStorage.getItem(GREETING_KEY) === '1';
+    } catch {
+      greeted = false;
+    }
+
+    let greetingTimer: number | null = null;
+    if (mascot.greet && !greeted) {
+      greetingTimer = window.setTimeout(() => {
+        showBubble('Hi! Welcome to PawNest!', 5200);
+        try {
+          window.sessionStorage.setItem(GREETING_KEY, '1');
+        } catch {
+          // Storage is optional; the greeting still works in private contexts.
+        }
+      }, 900);
+    }
+
+    let chatterTimer: number | null = null;
+    if (mascot.chatter) {
+      const delay = Math.max(20000, mascot.chatterSeconds * 1000);
+      chatterTimer = window.setInterval(() => {
+        if (!document.hidden && !chatOpenRef.current) {
+          showBubble(PAGE_LINES[Math.floor(Math.random() * PAGE_LINES.length)], 3600);
+        }
+      }, delay);
+    }
+    return () => {
+      if (greetingTimer !== null) window.clearTimeout(greetingTimer);
+      if (chatterTimer !== null) window.clearInterval(chatterTimer);
+    };
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.greet, mascot.chatter, mascot.chatterSeconds, chatOpen, pathname, showBubble]);
+
+  // Three.js is dynamically imported and the model is fetched only on the
+  // storefront. Rendering is capped at 24 fps and halted when hidden or chatting.
+  useEffect(() => {
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let disposed = false;
+    let renderer: WebGLRenderer | null = null;
+    let mixer: AnimationMixer | null = null;
+    let model: Group | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let motionQuery: MediaQueryList | null = null;
+    let lastFrame = 0;
+    let activeAction: AnimationAction | null = null;
+    let idleAction: AnimationAction | null = null;
+    let removeMotionListener: (() => void) | null = null;
+    let removeVisibilityListener: (() => void) | null = null;
+    reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setThreeReady(false);
+    setThreeFailed(false);
+
+    const disposeModel = (): void => {
+      if (!model) return;
+      disposeGltfScene(model);
+      model = null;
+    };
+
+    const cleanup = (): void => {
+      disposed = true;
+      if (animationFrameRef.current !== null) {
+        window.cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      resizeObserver?.disconnect();
+      removeMotionListener?.();
+      removeVisibilityListener?.();
+      mixer?.stopAllAction();
+      disposeModel();
+      if (renderer) {
+        renderer.dispose();
+        renderer.forceContextLoss();
+        renderer = null;
+      }
+      playClipRef.current = () => undefined;
+      renderFrameRef.current = () => undefined;
+    };
+
+    const start = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const [THREE, { GLTFLoader }] = await Promise.all([
+            import('three'),
+            import('three/examples/jsm/loaders/GLTFLoader.js'),
+          ]);
+          if (disposed) return;
+
+          renderer = new THREE.WebGLRenderer({
+            canvas,
+            alpha: true,
+            antialias: false,
+            powerPreference: 'low-power',
+            preserveDrawingBuffer: false,
+          });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 640 ? 1.25 : 1.5));
+          renderer.outputColorSpace = THREE.SRGBColorSpace;
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.05;
+          renderer.setClearColor(0x000000, 0);
+
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+          camera.position.set(0, 0.02, 3.45);
+          scene.add(new THREE.HemisphereLight(0xfff5df, 0x174333, 2.2));
+          const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+          keyLight.position.set(-2.4, 3.2, 4);
+          scene.add(keyLight);
+          const fillLight = new THREE.DirectionalLight(0xd7e9df, 0.8);
+          fillLight.position.set(3, 0.5, 2);
+          scene.add(fillLight);
+
+          const gltf = await new GLTFLoader().loadAsync('/models/birdbot.glb');
+          if (disposed) {
+            disposeGltfScene(gltf.scene);
+            return;
+          }
+          model = gltf.scene;
+          const bounds = new THREE.Box3().setFromObject(model);
+          const dimensions = bounds.getSize(new THREE.Vector3());
+          const center = bounds.getCenter(new THREE.Vector3());
+          const maxDimension = Math.max(dimensions.x, dimensions.y, dimensions.z) || 1;
+          const fitScale = 1.72 / maxDimension;
+          model.scale.setScalar(fitScale);
+          model.position.set(-center.x * fitScale, -center.y * fitScale - 0.03, -center.z * fitScale);
+          model.rotation.y = -0.12;
+          scene.add(model);
+
+          mixer = new THREE.AnimationMixer(model);
+          const actions = new Map<string, AnimationAction>();
+          for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
+          idleAction = actions.get('Idle') ?? actions.values().next().value ?? null;
+          const play = (name: string): void => {
+            if (reducedMotionRef.current || disposed || chatOpenRef.current || !mixer) return;
+            const next = actions.get(name);
+            if (!next) return;
+            if (activeAction && activeAction !== next) activeAction.fadeOut(0.18);
+            next.reset();
+            if (name === 'Idle') {
+              next.setLoop(THREE.LoopRepeat, Infinity);
+              next.clampWhenFinished = true;
+            } else {
+              next.setLoop(THREE.LoopOnce, 1);
+              next.clampWhenFinished = false;
+            }
+            next.fadeIn(0.18).play();
+            activeAction = next;
+          };
+          playClipRef.current = play;
+
+          if (idleAction && !reducedMotionRef.current) {
+            idleAction.reset();
+            idleAction.setLoop(THREE.LoopRepeat, Infinity);
+            idleAction.clampWhenFinished = true;
+            idleAction.play();
+            activeAction = idleAction;
+          }
+          mixer.addEventListener('finished', (event) => {
+            const completed = event.action;
+            if (disposed || chatOpenRef.current || completed !== activeAction || !idleAction || reducedMotionRef.current) return;
+            if (completed !== idleAction) completed.stop();
+            activeAction = idleAction;
+            idleAction.reset();
+            idleAction.setLoop(THREE.LoopRepeat, Infinity);
+            idleAction.fadeIn(0.18).play();
+          });
+
+          const resize = (): void => {
+            const width = Math.max(1, canvas.clientWidth || 96);
+            const height = Math.max(1, canvas.clientHeight || 96);
+            renderer?.setSize(width, height, false);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+          };
+          if (typeof ResizeObserver !== 'undefined') {
+            resizeObserver = new ResizeObserver(resize);
+            resizeObserver.observe(canvas);
+          } else {
+            window.addEventListener('resize', resize);
+            resizeObserver = { disconnect: () => window.removeEventListener('resize', resize) } as ResizeObserver;
+          }
+          resize();
+
+          const renderFrame = (time: number): void => {
+            if (disposed || chatOpenRef.current || document.hidden || !renderer || !mixer || reducedMotionRef.current) return;
+            animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+            if (time - lastFrame < 1000 / 24) return;
+            const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.1) : 1 / 24;
+            lastFrame = time;
+            mixer.update(delta);
+            renderer.render(scene, camera);
+          };
+          renderFrameRef.current = renderFrame;
+
+          // Render once before revealing the canvas, avoiding a blank flash.
+          renderer.render(scene, camera);
+          setThreeFailed(false);
+          setThreeReady(true);
+          if (!reducedMotionRef.current) animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+
+          motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+          const onMotionChange = (event: MediaQueryListEvent): void => {
+            reducedMotionRef.current = event.matches;
+            lastFrame = 0;
+            if (event.matches) {
+              if (animationFrameRef.current !== null) window.cancelAnimationFrame(animationFrameRef.current);
+              animationFrameRef.current = null;
+              activeAction?.stop();
+              activeAction = null;
+              renderer?.render(scene, camera);
+            } else {
+              play('Idle');
+              if (!chatOpenRef.current && !document.hidden) {
+                animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+              }
+            }
+          };
+          motionQuery.addEventListener('change', onMotionChange);
+          removeMotionListener = () => motionQuery?.removeEventListener('change', onMotionChange);
+
+          const onVisibility = (): void => {
+            if (document.hidden || chatOpenRef.current || reducedMotionRef.current) {
+              if (animationFrameRef.current !== null) window.cancelAnimationFrame(animationFrameRef.current);
+              animationFrameRef.current = null;
+            } else if (animationFrameRef.current === null) {
+              lastFrame = 0;
+              animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+            }
+          };
+          document.addEventListener('visibilitychange', onVisibility);
+          removeVisibilityListener = () => document.removeEventListener('visibilitychange', onVisibility);
+        } catch {
+          if (!disposed) {
+            setThreeFailed(true);
+            setThreeReady(false);
+            cleanup();
+          }
+        }
+      })();
+    }, 420);
+
+    return () => {
+      window.clearTimeout(start);
+      cleanup();
+    };
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled]);
+
+  useEffect(() => {
+    if (chatOpen || !ready || isAdmin || !bot.settings.enabled || !mascot.enabled || threeFailed || !mascot.peekaboo) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden && !chatOpenRef.current) playClipRef.current('LookAround');
+    }, Math.max(24000, mascot.peekAfterSeconds * 1800));
+    return () => window.clearInterval(id);
+  }, [chatOpen, ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.peekaboo, mascot.peekAfterSeconds, threeFailed]);
+
+  useEffect(() => () => {
+    if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+  }, []);
+
+  const handleClick = (): void => {
+    clearBubble();
+    unlockSound();
+    if (mascot.sound && isSoundEnabled()) playChirp();
+    playClipRef.current('Wave');
+    // askConcierge notifies the existing ChatBot and this launcher.
+    askConcierge();
+  };
+
+  if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return null;
+
+  return (
+    <div
+      className={`birdbot-launcher${chatOpen ? ' is-chat-open' : ''}`}
+      aria-hidden={chatOpen ? true : undefined}
+      data-three-fallback={threeFailed ? 'true' : 'false'}
+    >
+      <button
+        type="button"
+        className="birdbot-button"
+        onClick={handleClick}
+        onPointerEnter={() => playClipRef.current('LookAround')}
+        aria-label="Ask Aseel, the PawNest concierge"
+        aria-expanded={chatOpen}
+        aria-controls="aseel-panel"
+        tabIndex={chatOpen ? -1 : 0}
+      >
+        <span className={`birdbot-svg${threeReady && !threeFailed ? ' is-hidden' : ''}`}>
+          <BirdAvatar className="h-full w-full" idPrefix="birdbot-fallback" decorative />
+        </span>
+        <canvas
+          ref={canvasRef}
+          className={`birdbot-canvas${threeReady && !threeFailed ? ' is-ready' : ''}`}
+          aria-hidden="true"
+        />
+        <span className="birdbot-shadow" aria-hidden="true" />
+      </button>
+      {bubble && !chatOpen && (
+        <span className="birdbot-bubble" aria-hidden="true">
+          {bubble}
+        </span>
+      )}
+    </div>
+  );
+}

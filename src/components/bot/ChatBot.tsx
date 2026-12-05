@@ -348,9 +348,10 @@ export default function ChatBot() {
 
   return (
     <>
-      {/* Panel — opened by tapping the flying mascot. */}
+      {/* Panel — opened through the shared GLB/SVG assistant event bus. */}
       {open && (
         <section
+          id="aseel-panel"
           ref={panelRef}
           role="dialog"
           aria-modal="true"
