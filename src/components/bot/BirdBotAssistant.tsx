@@ -380,21 +380,27 @@ export default function BirdBotAssistant() {
           };
 
           const onPointerMove = (event: PointerEvent): void => {
+            if (event.pointerType === 'touch') return;
             const rect = canvas.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const dx = event.clientX - centerX;
+            const dy = event.clientY - centerY;
+            const distance = Math.hypot(dx, dy);
+            const range = 340;
+            const influence = Math.max(0, 1 - distance / range);
             gazeTargetRef.current = {
-              x: Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2)),
-              y: Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2)),
+              x: Math.max(-1, Math.min(1, (dx / range) * influence)),
+              y: Math.max(-1, Math.min(1, (dy / range) * influence)),
             };
           };
           const onPointerLeave = (): void => { gazeTargetRef.current = { x: 0, y: 0 }; };
-          const button = canvas.parentElement;
-          button?.addEventListener('pointermove', onPointerMove);
-          button?.addEventListener('pointerleave', onPointerLeave);
+          window.addEventListener('pointermove', onPointerMove, { passive: true });
+          window.addEventListener('blur', onPointerLeave);
           const previousRemoveMotion = removeMotionListener;
           removeMotionListener = () => {
-            button?.removeEventListener('pointermove', onPointerMove);
-            button?.removeEventListener('pointerleave', onPointerLeave);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('blur', onPointerLeave);
             previousRemoveMotion?.();
           };
 
