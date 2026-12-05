@@ -46,6 +46,9 @@ export default function BirdBotAssistant() {
   const [threeFailed, setThreeFailed] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
+  const [bubbleSide, setBubbleSide] = useState<'left' | 'right'>('right');
+  const launcherRef = useRef<HTMLDivElement | null>(null);
+  const positionRef = useRef({ x: 0, y: 0 });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chatOpenRef = useRef(false);
   const reducedMotionRef = useRef(false);
@@ -58,17 +61,12 @@ export default function BirdBotAssistant() {
 
   const showBubble = useCallback((text: string, duration = 4200) => {
     if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    setBubbleSide(positionRef.current.x > window.innerWidth * 0.55 ? 'left' : 'right');
     setBubble(text);
     bubbleTimerRef.current = window.setTimeout(() => {
       setBubble(null);
       bubbleTimerRef.current = null;
     }, duration);
-  }, []);
-
-  const clearBubble = useCallback(() => {
-    if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
-    bubbleTimerRef.current = null;
-    setBubble(null);
   }, []);
 
   // The same event bus drives the existing chatbot and this launcher. The GLB
@@ -102,7 +100,7 @@ export default function BirdBotAssistant() {
       window.removeEventListener(MASCOT_CLOSED_EVENT, onClosed);
       window.removeEventListener(MASCOT_BEHAVIOR_EVENT, onBehavior);
     };
-  }, [clearBubble]);
+  }, []);
 
   // Route changes are normal navigation events, not visitor profiling.
   useEffect(() => {
@@ -153,6 +151,179 @@ export default function BirdBotAssistant() {
       if (chatterTimer !== null) window.clearInterval(chatterTimer);
     };
   }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.greet, mascot.chatter, mascot.chatterSeconds, chatOpen, pathname, showBubble]);
+
+
+  // Main-style roaming: the 3D launcher follows the same curved edge-to-edge
+  // flights, visitor awareness, scroll response and Peekaboo rhythm as the
+  // original SVG mascot. Only the shell moves; the existing GLB/chat stay intact.
+  useEffect(() => {
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return;
+    const el = launcherRef.current;
+    if (!el) return;
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motionQuery.matches) return;
+
+    type Point = { x: number; y: number };
+    type Flight = { from: Point; to: Point; control: Point; start: number; duration: number };
+    let x = window.innerWidth + 110;
+    let y = Math.round(window.innerHeight * 0.42);
+    let flight: Flight | null = null;
+    let raf = 0;
+    let nextHopAt = performance.now() + 900;
+    let peekReturnAt = 0;
+    let peekActive = false;
+    let facing = -1;
+    let pointer: Point | null = null;
+    let lastPointerReaction = 0;
+    let scrollTimer: number | null = null;
+    let scrollReturnTimer: number | null = null;
+    let disposed = false;
+
+    const size = (): number => el.getBoundingClientRect().width || (window.innerWidth < 640 ? 76 : 96);
+    const laneY = (index: number): number => {
+      const min = window.innerWidth < 640 ? 70 : 84;
+      const max = Math.max(min, window.innerHeight - size() - (window.innerWidth < 640 ? 96 : 28));
+      return Math.round(Math.max(min, Math.min(max, window.innerHeight * [0.2, 0.42, 0.64, 0.78][index])));
+    };
+    const place = (): void => {
+      el.style.insetInlineEnd = 'auto';
+      el.style.bottom = 'auto';
+      el.style.left = String(x) + 'px';
+      el.style.top = String(y) + 'px';
+      el.style.transform = 'translate3d(0, 0, 0)';
+      positionRef.current = { x, y };
+    };
+    const flyTo = (to: Point, duration: number): void => {
+      const from = { x, y };
+      const dx = to.x - x;
+      const dy = to.y - y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const arc = (Math.random() * 2 - 1) * Math.min(135, 38 + distance * 0.22);
+      flight = {
+        from,
+        to,
+        control: {
+          x: (from.x + to.x) / 2 - (dy / distance) * arc,
+          y: (from.y + to.y) / 2 + (dx / distance) * arc,
+        },
+        start: performance.now(),
+        duration,
+      };
+      facing = dx < 0 ? -1 : 1;
+      playClipRef.current('Fly');
+    };
+    const landing = (): Point => {
+      const width = window.innerWidth;
+      const bird = size();
+      const left = Math.random() < 0.5;
+      const targetX = left
+        ? 10 + Math.random() * Math.max(1, width * 0.13)
+        : width - bird - 10 - Math.random() * Math.max(1, width * 0.13);
+      return {
+        x: Math.max(8, Math.min(width - bird - 8, targetX)),
+        y: laneY(Math.floor(Math.random() * 4)),
+      };
+    };
+    const finishFlight = (now: number): void => {
+      flight = null;
+      playClipRef.current('Idle');
+      if (peekActive) {
+        showBubble('Peekaboo! 🐦', 2400);
+        peekReturnAt = now + 1900;
+      } else {
+        nextHopAt = now + 4800 + Math.random() * 5200;
+      }
+    };
+    const frame = (now: number): void => {
+      if (disposed || document.hidden) {
+        raf = window.requestAnimationFrame(frame);
+        return;
+      }
+      if (flight) {
+        const current = flight;
+        const t = Math.max(0, Math.min(1, (now - current.start) / current.duration));
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const inv = 1 - eased;
+        x = inv * inv * current.from.x + 2 * inv * eased * current.control.x + eased * eased * current.to.x;
+        y = inv * inv * current.from.y + 2 * inv * eased * current.control.y + eased * eased * current.to.y;
+        place();
+        if (t >= 1) finishFlight(now);
+      } else if (peekReturnAt && now >= peekReturnAt) {
+        peekReturnAt = 0;
+        peekActive = false;
+        flyTo(landing(), 1300);
+      } else if (now >= nextHopAt) {
+        if (window.innerWidth >= 640 && Math.random() < 0.2) {
+          peekActive = true;
+          flyTo({ x: window.innerWidth - size() * 0.46, y: laneY(1) }, 1100);
+        } else {
+          flyTo(landing(), 1500 + Math.random() * 800);
+        }
+      }
+
+      const bounds = el.getBoundingClientRect();
+      if (pointer && Math.hypot(pointer.x - (bounds.left + bounds.width / 2), pointer.y - (bounds.top + bounds.height / 2)) < 145 &&
+          now - lastPointerReaction > 10000) {
+        lastPointerReaction = now;
+        showBubble('Hello there! 👋', 2300);
+        playClipRef.current('Happy');
+      }
+      el.style.setProperty('--bird-facing', String(facing));
+      raf = window.requestAnimationFrame(frame);
+    };
+
+    const onPointerMove = (event: PointerEvent): void => {
+      if (event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY };
+    };
+    const onPointerLeave = (): void => { pointer = null; };
+    const onScroll = (): void => {
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      if (scrollReturnTimer !== null) window.clearTimeout(scrollReturnTimer);
+      if (!flight) flyTo({ x: window.innerWidth - size() * 0.52, y: Math.max(70, Math.min(window.innerHeight - size() - 90, y)) }, 760);
+      scrollTimer = window.setTimeout(() => {
+        if (!disposed) playClipRef.current('LookAround');
+      }, 240);
+      scrollReturnTimer = window.setTimeout(() => {
+        if (!disposed && !document.hidden) flyTo(landing(), 1350);
+      }, 1050);
+    };
+    const onResize = (): void => {
+      x = Math.max(8, Math.min(window.innerWidth - size() - 8, x));
+      y = Math.max(70, Math.min(window.innerHeight - size() - 80, y));
+      if (!flight) place();
+    };
+    const onVisibility = (): void => {
+      if (!document.hidden && !flight) nextHopAt = performance.now() + 2200;
+    };
+
+    place();
+    flyTo({ x: window.innerWidth - size() - 22, y: laneY(1) }, 1550);
+    raf = window.requestAnimationFrame(frame);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('blur', onPointerLeave);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(raf);
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      if (scrollReturnTimer !== null) window.clearTimeout(scrollReturnTimer);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('blur', onPointerLeave);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      el.style.left = '';
+      el.style.top = '';
+      el.style.insetInlineEnd = '';
+      el.style.bottom = '';
+      el.style.transform = '';
+      el.style.removeProperty('--bird-facing');
+    };
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, showBubble]);
 
   // Three.js is dynamically imported and the model is fetched only on the
   // storefront. Rendering is capped at 24 fps and halted when hidden or chatting.
@@ -460,6 +631,7 @@ export default function BirdBotAssistant() {
 
   return (
     <div
+      ref={launcherRef}
       className={`birdbot-launcher${chatOpen ? ' is-chat-open' : ''}`}
       aria-hidden={chatOpen ? true : undefined}
       data-three-fallback={threeFailed ? 'true' : 'false'}
@@ -488,7 +660,7 @@ export default function BirdBotAssistant() {
         <span className="birdbot-shadow" aria-hidden="true" />
       </button>
       {bubble && !chatOpen && (
-        <span className="birdbot-bubble" aria-hidden="true">
+        <span className={`birdbot-bubble birdbot-bubble-${bubbleSide}`} aria-hidden="true">
           {bubble}
         </span>
       )}
