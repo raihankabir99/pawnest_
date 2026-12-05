@@ -1,15 +1,23 @@
-export interface BirdPoint { x: number; y: number; }
-
-/** Keep the complete fixed-size bird inside the visible viewport. */
+/**
+ * Keep the complete fixed-size bird inside the visible viewport.
+ * @param {{x:number,y:number}} point
+ * @param {number} viewportWidth
+ * @param {number} viewportHeight
+ * @param {number} birdSize
+ * @param {number} horizontalPadding
+ * @param {number} topPadding
+ * @param {number} bottomPadding
+ * @returns {{x:number,y:number}}
+ */
 export function clampBirdPoint(
-  point: BirdPoint,
-  viewportWidth: number,
-  viewportHeight: number,
-  birdSize: number,
+  point,
+  viewportWidth,
+  viewportHeight,
+  birdSize,
   horizontalPadding = 10,
   topPadding = 70,
   bottomPadding = 88,
-): BirdPoint {
+) {
   const maxX = Math.max(horizontalPadding, viewportWidth - birdSize - horizontalPadding);
   const maxY = Math.max(topPadding, viewportHeight - birdSize - bottomPadding);
   return {
