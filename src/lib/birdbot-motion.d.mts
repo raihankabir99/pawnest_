@@ -8,3 +8,5 @@ export function clampBirdPoint(
   topPadding?: number,
   bottomPadding?: number,
 ): BirdPoint;
+export function chooseIdleGesture(randomValue: number): 'Blink' | 'LookAround';
+export function getBirdFacingYaw(direction: number, gazeX?: number): number;
