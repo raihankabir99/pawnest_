@@ -332,7 +332,7 @@ input[type='range'].range-gold::-moz-range-thumb {
 .bot-wing {
   transform-box: fill-box;
   transform-origin: 88% 12%;
-  animation: bot-wing-flap var(--bot-flap, 1.8s) ease-in-out infinite;
+  animation: none;
 }
 
 @keyframes bot-eye-blink {
@@ -955,4 +955,14 @@ input[type='range'].range-gold::-moz-range-thumb {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* A short greeting only; the wing stays relaxed during normal idle time. */
+@keyframes bot-greeting-wave {
+  0%, 100% { transform: rotate(0deg); }
+  35%, 70% { transform: rotate(-42deg); }
+}
+.bot-avatar-wave .bot-wing {
+  animation: bot-greeting-wave 520ms ease-in-out 3;
+  transform-origin: 88% 12%;
 }
