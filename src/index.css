@@ -905,6 +905,18 @@ input[type='range'].range-gold::-moz-range-thumb {
   animation: mascot-bubble-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.birdbot-bubble-left {
+  right: 58%;
+  left: auto;
+  inset-inline-end: auto;
+}
+
+.birdbot-bubble-right {
+  left: 58%;
+  right: auto;
+  inset-inline-end: auto;
+}
+
 .birdbot-bubble::after {
   content: '';
   position: absolute;
