@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
 import BirdAvatar from './BirdAvatar';
-import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, askConcierge } from '../../lib/assistant';
+import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcierge, type MascotBehavior } from '../../lib/assistant';
 import { useBotState, useMascotConfigReady } from '../../lib/botStore';
 import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
 
@@ -53,6 +53,8 @@ export default function BirdBotAssistant() {
   const animationFrameRef = useRef<number | null>(null);
   const renderFrameRef = useRef<(time: number) => void>(() => undefined);
   const bubbleTimerRef = useRef<number | null>(null);
+  const previousPathRef = useRef(pathname);
+  const gazeTargetRef = useRef({ x: 0, y: 0 });
 
   const showBubble = useCallback((text: string, duration = 4200) => {
     if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
@@ -76,10 +78,8 @@ export default function BirdBotAssistant() {
       chatOpenRef.current = true;
       setChatOpen(true);
       clearBubble();
-      if (animationFrameRef.current !== null) {
-        window.cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = null;
-      }
+      // Keep the animation mixer alive for chat-state signals; the launcher is
+      // visually hidden while the existing chat panel is open.
     };
     const onClosed = (): void => {
       chatOpenRef.current = false;
@@ -89,11 +89,17 @@ export default function BirdBotAssistant() {
         animationFrameRef.current = window.requestAnimationFrame(renderFrameRef.current);
       }
     };
+    const onBehavior = (event: Event): void => {
+      const state = (event as CustomEvent<MascotBehavior>).detail;
+      if (state) playClipRef.current(state);
+    };
     window.addEventListener(MASCOT_ASK_EVENT, onAsk);
     window.addEventListener(MASCOT_CLOSED_EVENT, onClosed);
+    window.addEventListener(MASCOT_BEHAVIOR_EVENT, onBehavior);
     return () => {
       window.removeEventListener(MASCOT_ASK_EVENT, onAsk);
       window.removeEventListener(MASCOT_CLOSED_EVENT, onClosed);
+      window.removeEventListener(MASCOT_BEHAVIOR_EVENT, onBehavior);
     };
   }, [clearBubble]);
 
@@ -237,7 +243,7 @@ export default function BirdBotAssistant() {
           for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
           idleAction = actions.get('Idle') ?? actions.values().next().value ?? null;
           const play = (name: string): void => {
-            if (reducedMotionRef.current || disposed || chatOpenRef.current || !mixer) return;
+            if (reducedMotionRef.current || disposed || !mixer) return;
             const next = actions.get(name);
             if (!next) return;
             if (activeAction && activeAction !== next) activeAction.fadeOut(0.18);
@@ -288,12 +294,18 @@ export default function BirdBotAssistant() {
           resize();
 
           const renderFrame = (time: number): void => {
-            if (disposed || chatOpenRef.current || document.hidden || !renderer || !mixer || reducedMotionRef.current) return;
+            if (disposed || document.hidden || !renderer || !mixer || reducedMotionRef.current) return;
             animationFrameRef.current = window.requestAnimationFrame(renderFrame);
             if (time - lastFrame < 1000 / 24) return;
             const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.1) : 1 / 24;
             lastFrame = time;
             mixer.update(delta);
+            if (model) {
+              const targetY = -0.12 + gazeTargetRef.current.x * 0.22;
+              const targetX = gazeTargetRef.current.y * 0.10;
+              model.rotation.y += (targetY - model.rotation.y) * Math.min(1, delta * 3.2);
+              model.rotation.x += (targetX - model.rotation.x) * Math.min(1, delta * 3.2);
+            }
             renderer.render(scene, camera);
           };
           renderFrameRef.current = renderFrame;
@@ -325,7 +337,7 @@ export default function BirdBotAssistant() {
           removeMotionListener = () => motionQuery?.removeEventListener('change', onMotionChange);
 
           const onVisibility = (): void => {
-            if (document.hidden || chatOpenRef.current || reducedMotionRef.current) {
+            if (document.hidden || reducedMotionRef.current) {
               if (animationFrameRef.current !== null) window.cancelAnimationFrame(animationFrameRef.current);
               animationFrameRef.current = null;
             } else if (animationFrameRef.current === null) {
@@ -335,6 +347,59 @@ export default function BirdBotAssistant() {
           };
           document.addEventListener('visibilitychange', onVisibility);
           removeVisibilityListener = () => document.removeEventListener('visibilitychange', onVisibility);
+
+          // Small, randomized idle gestures keep the bird from feeling looped.
+          let idleTimer: number | null = null;
+          const scheduleIdleGesture = (): void => {
+            if (disposed) return;
+            idleTimer = window.setTimeout(() => {
+              if (!document.hidden && !reducedMotionRef.current && !chatOpenRef.current) {
+                const gesture = Math.random() < 0.58 ? 'Blink' : 'LookAround';
+                play(gesture);
+              }
+              scheduleIdleGesture();
+            }, 6500 + Math.random() * 6500);
+          };
+          scheduleIdleGesture();
+          const previousRemoveVisibility = removeVisibilityListener;
+          removeVisibilityListener = () => {
+            if (idleTimer !== null) window.clearTimeout(idleTimer);
+            previousRemoveVisibility?.();
+          };
+
+          const onPointerMove = (event: PointerEvent): void => {
+            const rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            gazeTargetRef.current = {
+              x: Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2)),
+              y: Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2)),
+            };
+          };
+          const onPointerLeave = (): void => { gazeTargetRef.current = { x: 0, y: 0 }; };
+          const button = canvas.parentElement;
+          button?.addEventListener('pointermove', onPointerMove);
+          button?.addEventListener('pointerleave', onPointerLeave);
+          const previousRemoveMotion = removeMotionListener;
+          removeMotionListener = () => {
+            button?.removeEventListener('pointermove', onPointerMove);
+            button?.removeEventListener('pointerleave', onPointerLeave);
+            previousRemoveMotion?.();
+          };
+
+          let scrollTimer: number | null = null;
+          const onScroll = (): void => {
+            if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+            scrollTimer = window.setTimeout(() => {
+              if (!document.hidden && !chatOpenRef.current && Math.random() < 0.55) play('LookAround');
+            }, 220);
+          };
+          window.addEventListener('scroll', onScroll, { passive: true });
+          const previousCleanup = removeVisibilityListener;
+          removeVisibilityListener = () => {
+            if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+            window.removeEventListener('scroll', onScroll);
+            previousCleanup?.();
+          };
         } catch {
           if (!disposed) {
             setThreeFailed(true);
@@ -368,8 +433,8 @@ export default function BirdBotAssistant() {
     unlockSound();
     if (mascot.sound && isSoundEnabled()) playChirp();
     playClipRef.current('Wave');
-    // askConcierge notifies the existing ChatBot and this launcher.
-    askConcierge();
+    // Keep the chat responsive while allowing a brief visible greeting beat.
+    window.setTimeout(() => askConcierge(), 120);
   };
 
   if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return null;
@@ -385,6 +450,9 @@ export default function BirdBotAssistant() {
         className="birdbot-button"
         onClick={handleClick}
         onPointerEnter={() => playClipRef.current('LookAround')}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'touch') playClipRef.current('Happy');
+        }}
         aria-label="Ask Aseel, the PawNest concierge"
         aria-expanded={chatOpen}
         aria-controls="aseel-panel"
