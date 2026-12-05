@@ -157,7 +157,7 @@ export default function BirdBotAssistant() {
   // flights, visitor awareness, scroll response and Peekaboo rhythm as the
   // original SVG mascot. Only the shell moves; the existing GLB/chat stay intact.
   useEffect(() => {
-    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return;
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled || chatOpen) return;
     const el = launcherRef.current;
     if (!el) return;
 
@@ -323,7 +323,7 @@ export default function BirdBotAssistant() {
       el.style.transform = '';
       el.style.removeProperty('--bird-facing');
     };
-  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, showBubble]);
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, chatOpen, showBubble]);
 
   // Three.js is dynamically imported and the model is fetched only on the
   // storefront. Rendering is capped at 24 fps and halted when hidden or chatting.
