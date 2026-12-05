@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
 import BirdAvatar from './BirdAvatar';
-import { clampBirdPoint } from '../../lib/birdbot-motion.mjs';
+import { clampBirdPoint, chooseIdleGesture, getBirdFacingYaw } from '../../lib/birdbot-motion.mjs';
 import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcierge, type MascotBehavior } from '../../lib/assistant';
 import { useBotState, useMascotConfigReady } from '../../lib/botStore';
 import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
@@ -59,14 +59,18 @@ export default function BirdBotAssistant() {
   const bubbleTimerRef = useRef<number | null>(null);
   const previousPathRef = useRef(pathname);
   const gazeTargetRef = useRef({ x: 0, y: 0 });
+  const facingRef = useRef(1);
+  const isFlyingRef = useRef(false);
 
   const showBubble = useCallback((text: string, duration = 4200) => {
     if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
     setBubbleSide(positionRef.current.x > window.innerWidth * 0.55 ? 'left' : 'right');
     setBubble(text);
+    if (!isFlyingRef.current) playClipRef.current('Talk');
     bubbleTimerRef.current = window.setTimeout(() => {
       setBubble(null);
       bubbleTimerRef.current = null;
+      if (!isFlyingRef.current && !chatOpenRef.current) playClipRef.current('Idle');
     }, duration);
   }, []);
 
@@ -109,8 +113,8 @@ export default function BirdBotAssistant() {
     previousPathRef.current = pathname;
     if (pathname.startsWith('/admin') || !mascot.enabled) return;
     if (!chatOpenRef.current) {
-      playClipRef.current('LookAround');
-      if (mascot.chatter) showBubble('Let me know if you need help on this page.', 2800);
+      showBubble('Hi! Welcome to this page. 👋', 3200);
+      playClipRef.current('Wave');
     }
   }, [pathname, mascot.enabled, mascot.chatter, showBubble]);
 
@@ -167,8 +171,8 @@ export default function BirdBotAssistant() {
 
     type Point = { x: number; y: number };
     type Flight = { from: Point; to: Point; control: Point; start: number; duration: number };
-    let x = window.innerWidth + 110;
-    let y = Math.round(window.innerHeight * 0.42);
+    let x = window.innerWidth - 102;
+    let y = Math.max(70, window.innerHeight - 196);
     let flight: Flight | null = null;
     let raf = 0;
     let nextHopAt = performance.now() + 900;
@@ -213,6 +217,8 @@ export default function BirdBotAssistant() {
         duration,
       };
       facing = dx < 0 ? -1 : 1;
+      facingRef.current = facing;
+      isFlyingRef.current = true;
       playClipRef.current('Fly');
     };
     const landing = (): Point => {
@@ -226,6 +232,7 @@ export default function BirdBotAssistant() {
     };
     const finishFlight = (now: number): void => {
       flight = null;
+      isFlyingRef.current = false;
       playClipRef.current('Idle');
       if (peekActive) {
         showBubble('Peekaboo! 🐦', 2400);
@@ -272,8 +279,27 @@ export default function BirdBotAssistant() {
       raf = window.requestAnimationFrame(frame);
     };
 
+    let lastActivityPoint: Point | null = null;
+    const returnToHome = (): void => {
+      if (!flight || disposed || chatOpenRef.current) return;
+      const home = clampBirdPoint(
+        { x: window.innerWidth - size() - 18, y: window.innerHeight - size() - 112 },
+        window.innerWidth, window.innerHeight, size(),
+      );
+      flight = null;
+      isFlyingRef.current = false;
+      flyTo(home, 900);
+    };
     const onPointerMove = (event: PointerEvent): void => {
-      if (event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY };
+      if (event.pointerType !== 'touch') {
+        pointer = { x: event.clientX, y: event.clientY };
+        if (flight && lastActivityPoint && Math.hypot(event.clientX - lastActivityPoint.x, event.clientY - lastActivityPoint.y) > 12) returnToHome();
+        lastActivityPoint = { x: event.clientX, y: event.clientY };
+      }
+    };
+    const onUserActivity = (event: Event): void => {
+      if (event.target instanceof Node && el.contains(event.target)) return;
+      returnToHome();
     };
     const onPointerLeave = (): void => { pointer = null; };
     // Scrolling must never reposition the fixed launcher. Pause new flights
@@ -311,6 +337,9 @@ export default function BirdBotAssistant() {
     flyTo({ x: window.innerWidth - size() - 22, y: laneY(1) }, 1550);
     raf = window.requestAnimationFrame(frame);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onUserActivity, { passive: true });
+    window.addEventListener('keydown', onUserActivity);
+    window.addEventListener('touchstart', onUserActivity, { passive: true });
     window.addEventListener('blur', onPointerLeave);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
@@ -321,6 +350,10 @@ export default function BirdBotAssistant() {
       window.cancelAnimationFrame(raf);
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onUserActivity);
+      window.removeEventListener('keydown', onUserActivity);
+      window.removeEventListener('touchstart', onUserActivity);
+      isFlyingRef.current = false;
       window.removeEventListener('blur', onPointerLeave);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
@@ -441,12 +474,15 @@ export default function BirdBotAssistant() {
             if (!next) return;
             if (activeAction && activeAction !== next) activeAction.fadeOut(0.18);
             next.reset();
-            if (name === 'Idle') {
+            if (name === 'Idle' || name === 'Fly' || name === 'Talk') {
               next.setLoop(THREE.LoopRepeat, Infinity);
+              next.clampWhenFinished = name === 'Idle';
+            } else if (name === 'Wave') {
+              next.setLoop(THREE.LoopRepeat, 3);
               next.clampWhenFinished = true;
             } else {
               next.setLoop(THREE.LoopOnce, 1);
-              next.clampWhenFinished = false;
+              next.clampWhenFinished = true;
             }
             next.fadeIn(0.18).play();
             activeAction = next;
@@ -494,8 +530,8 @@ export default function BirdBotAssistant() {
             lastFrame = time;
             mixer.update(delta);
             if (model) {
-              const targetY = -0.12 + gazeTargetRef.current.x * 0.22;
-              const targetX = gazeTargetRef.current.y * 0.10;
+              const targetY = getBirdFacingYaw(facingRef.current, gazeTargetRef.current.x);
+              const targetX = gazeTargetRef.current.y * 0.14;
               model.rotation.y += (targetY - model.rotation.y) * Math.min(1, delta * 3.2);
               model.rotation.x += (targetX - model.rotation.x) * Math.min(1, delta * 3.2);
             }
@@ -546,12 +582,11 @@ export default function BirdBotAssistant() {
           const scheduleIdleGesture = (): void => {
             if (disposed) return;
             idleTimer = window.setTimeout(() => {
-              if (!document.hidden && !reducedMotionRef.current && !chatOpenRef.current) {
-                const gesture = Math.random() < 0.58 ? 'Blink' : 'LookAround';
-                play(gesture);
+              if (!document.hidden && !reducedMotionRef.current && !chatOpenRef.current && !isFlyingRef.current) {
+                play(chooseIdleGesture(Math.random()));
               }
               scheduleIdleGesture();
-            }, 6500 + Math.random() * 6500);
+            }, 10000 + Math.random() * 7000);
           };
           scheduleIdleGesture();
           const previousRemoveVisibility = removeVisibilityListener;
@@ -606,7 +641,7 @@ export default function BirdBotAssistant() {
     if (chatOpen || !ready || isAdmin || !bot.settings.enabled || !mascot.enabled || threeFailed || !mascot.peekaboo) return;
     const id = window.setInterval(() => {
       if (!document.hidden && !chatOpenRef.current) playClipRef.current('LookAround');
-    }, Math.max(24000, mascot.peekAfterSeconds * 1800));
+    }, Math.max(32000, mascot.peekAfterSeconds * 2200));
     return () => window.clearInterval(id);
   }, [chatOpen, ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.peekaboo, mascot.peekAfterSeconds, threeFailed]);
 
