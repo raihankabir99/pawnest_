@@ -33,6 +33,8 @@ export function chooseIdleGesture(randomValue) {
 
 /** Turn toward the direction of travel, then add a small gaze offset. */
 export function getBirdFacingYaw(direction, gazeX = 0) {
-  const travelTurn = direction < 0 ? 0.52 : -0.52;
-  return Math.max(-0.78, Math.min(0.78, travelTurn + gazeX * 0.24));
+  // A clear three-quarter turn so left/right travel reads as a real turn,
+  // with a smaller cursor offset layered on top.
+  const travelTurn = direction < 0 ? 0.92 : -0.92;
+  return Math.max(-1.12, Math.min(1.12, travelTurn + gazeX * 0.2));
 }
