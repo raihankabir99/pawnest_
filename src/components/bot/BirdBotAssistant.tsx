@@ -578,11 +578,7 @@ export default function BirdBotAssistant() {
             previousRemoveMotion?.();
           };
 
-          let scrollTimer: number | null = null;
-              const previousCleanup = removeVisibilityListener;
-          removeVisibilityListener = () => {
-            previousCleanup?.();
-          };
+
         } catch {
           if (!disposed) {
             setThreeFailed(true);
