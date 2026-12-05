@@ -12,3 +12,13 @@ export function askConcierge(): void {
 export function announceConciergeClosed(): void {
   window.dispatchEvent(new CustomEvent(MASCOT_CLOSED_EVENT));
 }
+
+
+export type MascotBehavior = 'Listening' | 'Thinking' | 'Talk' | 'Idle';
+
+export const MASCOT_BEHAVIOR_EVENT = 'birdlovers:mascot-behavior';
+
+/** Publish a real chatbot lifecycle state for the existing bird assistant. */
+export function signalMascotBehavior(state: MascotBehavior): void {
+  window.dispatchEvent(new CustomEvent<MascotBehavior>(MASCOT_BEHAVIOR_EVENT, { detail: state }));
+}
