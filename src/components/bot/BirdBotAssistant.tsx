@@ -284,6 +284,7 @@ export default function BirdBotAssistant() {
       // fixed mascot should not chase scroll events or dart to a new corner.
       if (flight) {
         flight = null;
+        isFlyingRef.current = false;
         playClipRef.current('Idle');
       }
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
