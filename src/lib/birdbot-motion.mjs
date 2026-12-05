@@ -25,3 +25,14 @@ export function clampBirdPoint(
     y: Math.min(maxY, Math.max(topPadding, point.y)),
   };
 }
+
+/** Choose a restrained idle gesture without flapping continuously. */
+export function chooseIdleGesture(randomValue) {
+  return randomValue < 0.72 ? 'Blink' : 'LookAround';
+}
+
+/** Turn toward the direction of travel, then add a small gaze offset. */
+export function getBirdFacingYaw(direction, gazeX = 0) {
+  const travelTurn = direction < 0 ? 0.52 : -0.52;
+  return Math.max(-0.78, Math.min(0.78, travelTurn + gazeX * 0.24));
+}
