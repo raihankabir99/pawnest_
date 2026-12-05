@@ -6,7 +6,7 @@ import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcie
 import { useBotState, useMascotConfigReady } from '../../lib/botStore';
 import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
 
-const GREETING_KEY = 'birdlovers.mascot.greeted';
+const GREETING_KEY = 'birdlovers.mascot.3d-greeted';
 const PAGE_LINES = [
   'Need a little help?',
   'Looking for a feathered friend?',
@@ -77,7 +77,8 @@ export default function BirdBotAssistant() {
     const onAsk = (): void => {
       chatOpenRef.current = true;
       setChatOpen(true);
-      clearBubble();
+      // Keep the greeting bubble lifecycle independent from the chat panel.
+      // The launcher is hidden while the existing chat panel is open.
       // Keep the animation mixer alive for chat-state signals; the launcher is
       // visually hidden while the existing chat panel is open.
     };
@@ -447,12 +448,12 @@ export default function BirdBotAssistant() {
   }, []);
 
   const handleClick = (): void => {
-    clearBubble();
+    showBubble("Let's chat! ✨", 1200);
     unlockSound();
     if (mascot.sound && isSoundEnabled()) playChirp();
     playClipRef.current('Wave');
     // Keep the chat responsive while allowing a brief visible greeting beat.
-    window.setTimeout(() => askConcierge(), 120);
+    window.setTimeout(() => askConcierge(), 260);
   };
 
   if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return null;
