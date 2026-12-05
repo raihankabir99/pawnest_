@@ -103,6 +103,17 @@ export default function BirdBotAssistant() {
     };
   }, [clearBubble]);
 
+  // Route changes are normal navigation events, not visitor profiling.
+  useEffect(() => {
+    if (previousPathRef.current === pathname) return;
+    previousPathRef.current = pathname;
+    if (pathname.startsWith('/admin') || !mascot.enabled) return;
+    if (!chatOpenRef.current) {
+      playClipRef.current('LookAround');
+      if (mascot.chatter) showBubble('Let me know if you need help on this page.', 2800);
+    }
+  }, [pathname, mascot.enabled, mascot.chatter, showBubble]);
+
   // Preserve the existing greeting/chatter settings without sending the bird
   // flying around the page. The launcher stays in one predictable position.
   useEffect(() => {
@@ -117,6 +128,7 @@ export default function BirdBotAssistant() {
     let greetingTimer: number | null = null;
     if (mascot.greet && !greeted) {
       greetingTimer = window.setTimeout(() => {
+        playClipRef.current('Wave');
         showBubble('Hi! Welcome to PawNest!', 5200);
         try {
           window.sessionStorage.setItem(GREETING_KEY, '1');
@@ -269,7 +281,7 @@ export default function BirdBotAssistant() {
           }
           mixer.addEventListener('finished', (event) => {
             const completed = event.action;
-            if (disposed || chatOpenRef.current || completed !== activeAction || !idleAction || reducedMotionRef.current) return;
+            if (disposed || completed !== activeAction || !idleAction || reducedMotionRef.current) return;
             if (completed !== idleAction) completed.stop();
             activeAction = idleAction;
             idleAction.reset();
