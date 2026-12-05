@@ -14,7 +14,24 @@ export function announceConciergeClosed(): void {
 }
 
 
-export type MascotBehavior = 'Listening' | 'Thinking' | 'Talk' | 'Idle';
+export type MascotBehavior =
+  | 'Idle'
+  | 'Flap'
+  | 'Dance'
+  | 'Walk'
+  | 'Talk'
+  | 'LookAround'
+  | 'Blink'
+  | 'Fly'
+  | 'Peck'
+  | 'Wave'
+  | 'Everything'
+  | 'Happy'
+  | 'Surprised'
+  | 'Hop'
+  | 'TailWag'
+  | 'Listening'
+  | 'Thinking';
 
 export const MASCOT_BEHAVIOR_EVENT = 'birdlovers:mascot-behavior';
 
