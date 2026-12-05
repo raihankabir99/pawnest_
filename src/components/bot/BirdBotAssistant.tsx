@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
 import BirdAvatar from './BirdAvatar';
+import { clampBirdPoint } from '../../lib/birdbot-motion.mjs';
 import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcierge, type MascotBehavior } from '../../lib/assistant';
 import { useBotState, useMascotConfigReady } from '../../lib/botStore';
 import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
@@ -177,7 +178,7 @@ export default function BirdBotAssistant() {
     let pointer: Point | null = null;
     let lastPointerReaction = 0;
     let scrollTimer: number | null = null;
-    let scrollReturnTimer: number | null = null;
+    let isScrolling = false;
     let disposed = false;
 
     const size = (): number => el.getBoundingClientRect().width || (window.innerWidth < 640 ? 76 : 96);
@@ -194,7 +195,8 @@ export default function BirdBotAssistant() {
       el.style.transform = 'translate3d(0, 0, 0)';
       positionRef.current = { x, y };
     };
-    const flyTo = (to: Point, duration: number): void => {
+    const flyTo = (requestedTarget: Point, duration: number): void => {
+      const to = clampBirdPoint(requestedTarget, window.innerWidth, window.innerHeight, size());
       const from = { x, y };
       const dx = to.x - x;
       const dy = to.y - y;
@@ -220,10 +222,7 @@ export default function BirdBotAssistant() {
       const targetX = left
         ? 10 + Math.random() * Math.max(1, width * 0.13)
         : width - bird - 10 - Math.random() * Math.max(1, width * 0.13);
-      return {
-        x: Math.max(8, Math.min(width - bird - 8, targetX)),
-        y: laneY(Math.floor(Math.random() * 4)),
-      };
+      return clampBirdPoint({ x: targetX, y: laneY(Math.floor(Math.random() * 4)) }, width, window.innerHeight, bird);
     };
     const finishFlight = (now: number): void => {
       flight = null;
@@ -232,7 +231,7 @@ export default function BirdBotAssistant() {
         showBubble('Peekaboo! 🐦', 2400);
         peekReturnAt = now + 1900;
       } else {
-        nextHopAt = now + 4800 + Math.random() * 5200;
+        nextHopAt = now + 8500 + Math.random() * 5500;
       }
     };
     const frame = (now: number): void => {
@@ -253,12 +252,12 @@ export default function BirdBotAssistant() {
         peekReturnAt = 0;
         peekActive = false;
         flyTo(landing(), 1300);
-      } else if (now >= nextHopAt) {
+      } else if (!isScrolling && now >= nextHopAt) {
         if (window.innerWidth >= 640 && Math.random() < 0.2) {
           peekActive = true;
-          flyTo({ x: window.innerWidth - size() * 0.46, y: laneY(1) }, 1100);
+          flyTo({ x: window.innerWidth - size() - 18, y: laneY(1) }, 1800);
         } else {
-          flyTo(landing(), 1500 + Math.random() * 800);
+          flyTo(landing(), 2100 + Math.random() * 900);
         }
       }
 
@@ -277,20 +276,24 @@ export default function BirdBotAssistant() {
       if (event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY };
     };
     const onPointerLeave = (): void => { pointer = null; };
+    // Scrolling must never reposition the fixed launcher. Pause new flights
+    // while the visitor scrolls, then resume with a single calm idle gesture.
     const onScroll = (): void => {
+      isScrolling = true;
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
-      if (scrollReturnTimer !== null) window.clearTimeout(scrollReturnTimer);
-      if (!flight) flyTo({ x: window.innerWidth - size() * 0.52, y: Math.max(70, Math.min(window.innerHeight - size() - 90, y)) }, 760);
       scrollTimer = window.setTimeout(() => {
-        if (!disposed) playClipRef.current('LookAround');
-      }, 240);
-      scrollReturnTimer = window.setTimeout(() => {
-        if (!disposed && !document.hidden) flyTo(landing(), 1350);
-      }, 1050);
+        if (disposed) return;
+        isScrolling = false;
+        if (!document.hidden && !chatOpenRef.current) {
+          playClipRef.current('LookAround');
+          nextHopAt = performance.now() + 8500;
+        }
+      }, 520);
     };
     const onResize = (): void => {
-      x = Math.max(8, Math.min(window.innerWidth - size() - 8, x));
-      y = Math.max(70, Math.min(window.innerHeight - size() - 80, y));
+      const safe = clampBirdPoint({ x, y }, window.innerWidth, window.innerHeight, size());
+      x = safe.x;
+      y = safe.y;
       if (!flight) place();
     };
     const onVisibility = (): void => {
@@ -310,7 +313,6 @@ export default function BirdBotAssistant() {
       disposed = true;
       window.cancelAnimationFrame(raf);
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
-      if (scrollReturnTimer !== null) window.clearTimeout(scrollReturnTimer);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('blur', onPointerLeave);
       window.removeEventListener('scroll', onScroll);
@@ -577,17 +579,8 @@ export default function BirdBotAssistant() {
           };
 
           let scrollTimer: number | null = null;
-          const onScroll = (): void => {
-            if (scrollTimer !== null) window.clearTimeout(scrollTimer);
-            scrollTimer = window.setTimeout(() => {
-              if (!document.hidden && !chatOpenRef.current && Math.random() < 0.55) play('LookAround');
-            }, 220);
-          };
-          window.addEventListener('scroll', onScroll, { passive: true });
-          const previousCleanup = removeVisibilityListener;
+              const previousCleanup = removeVisibilityListener;
           removeVisibilityListener = () => {
-            if (scrollTimer !== null) window.clearTimeout(scrollTimer);
-            window.removeEventListener('scroll', onScroll);
             previousCleanup?.();
           };
         } catch {
