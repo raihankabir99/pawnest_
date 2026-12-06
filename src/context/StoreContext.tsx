@@ -11,6 +11,7 @@ import {
 import type { CartLine, WishlistEntry, WishlistType } from '../types';
 import { products } from '../data/products';
 import { STORAGE_KEYS, driver } from '../lib/persistence';
+import { announceMascotAction } from '../lib/mascotEvents';
 
 const MAX_COMPARE = 3;
 
@@ -109,6 +110,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       return [...prev, { productId, quantity }];
     });
+    // The bag really changed, so the launcher may celebrate this one.
+    announceMascotAction('cart-add');
   }, []);
 
   const setQuantity = useCallback((productId: string, quantity: number) => {

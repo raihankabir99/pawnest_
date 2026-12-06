@@ -42,6 +42,8 @@ import {
   walkDuration,
 } from '../../lib/birdbot-motion.mjs';
 import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcierge, type MascotBehavior } from '../../lib/assistant';
+import { MASCOT_ACTION_EVENT, type MascotActionDetail } from '../../lib/mascotEvents';
+import { useLocale } from '../../context/LocaleContext';
 import { useBotState, useMascotConfigReady } from '../../lib/botStore';
 import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
 
@@ -50,11 +52,7 @@ const GREETING_KEY = 'birdlovers.mascot.3d-greeted';
 const ROUTE_GREETING_COOLDOWN_MS = 6000;
 // Pointer events fire far faster than the bird needs; sample them on a cadence.
 const POINTER_SAMPLE_MS = 100;
-const PAGE_LINES = [
-  'Need a little help?',
-  'Looking for a feathered friend?',
-  'Ask me about birds, care, or a visit.',
-];
+const PAGE_LINES = ['mascot.pageLine1', 'mascot.pageLine2', 'mascot.pageLine3'];
 
 function disposeGltfScene(root: Group): void {
   root.traverse((object) => {
@@ -81,6 +79,7 @@ function disposeGltfScene(root: Group): void {
  */
 export default function BirdBotAssistant() {
   const { pathname } = useLocation();
+  const { t } = useLocale();
   const bot = useBotState();
   const mascot = bot.mascot;
   const ready = useMascotConfigReady();
@@ -132,8 +131,25 @@ export default function BirdBotAssistant() {
   const longPressFiredRef = useRef(false);
   const greetedRoutesRef = useRef<Set<string>>(new Set());
   const lastRouteGreetingRef = useRef(0);
+  // Roaming publishes a deliberate "come home" so a click on the bird can end
+  // an exploration without opening the panel.
+  const returnHomeRef = useRef<() => boolean>(() => false);
+  // One shared cooldown stops reward bubbles from stacking on each other. It
+  // starts far in the past so the first reward of a fresh page still plays.
+  const reactionAtRef = useRef(-1e9);
+  // Latest translator for effect closures that must not re-subscribe (and
+  // therefore must not re-arm a greeting timer) when the language changes.
+  const tRef = useRef(t);
+  tRef.current = t;
+  // A friendly farewell should never wipe out a reward message mid-sentence, so
+  // bubbles carry a rank and a deadline: chatter defers to anything meaningful.
+  const bubbleUntilRef = useRef(0);
+  const bubbleRankRef = useRef(0);
 
-  const showBubble = useCallback((text: string, duration = 4200) => {
+  const showBubble = useCallback((text: string, duration = 4200, rank = 1) => {
+    if (Date.now() < bubbleUntilRef.current && rank < bubbleRankRef.current) return;
+    bubbleUntilRef.current = Date.now() + duration;
+    bubbleRankRef.current = rank;
     if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
     setBubbleSide(positionRef.current.x > window.innerWidth * 0.55 ? 'left' : 'right');
     setBubble(text);
@@ -144,6 +160,7 @@ export default function BirdBotAssistant() {
     bubbleTimerRef.current = window.setTimeout(() => {
       setBubble(null);
       bubbleTimerRef.current = null;
+      bubbleRankRef.current = 0;
       if (!isFlyingRef.current && !isTakingOffRef.current && !chatOpenRef.current) playClipRef.current('Idle');
     }, duration);
   }, []);
@@ -205,9 +222,78 @@ export default function BirdBotAssistant() {
     })) return;
     greetedRoutesRef.current.add(normalizeRoutePath(pathname));
     lastRouteGreetingRef.current = now;
-    showBubble('Hi! Welcome to this page. 👋', 3200);
-    playClipRef.current('Wave');
+    // A product page earns its own line: the bird is curious, not chatty.
+    const onProduct = pathname.startsWith('/product/');
+    showBubble(tRef.current(onProduct ? 'mascot.productChoice' : 'mascot.routeGreeting'), 3200, 2);
+    playClipRef.current(onProduct ? 'Surprised' : 'Wave');
   }, [pathname, mascot.enabled, showBubble]);
+
+  // Reward reactions, driven only by confirmed actions: a stored cart line, a
+  // stored review, an inquiry the form really submitted, or a WhatsApp link the
+  // visitor actually opened. Nothing here fires on a plain click.
+  useEffect(() => {
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return undefined;
+    const reactions = {
+      cart: { line: 'mascot.cartAdd', clip: 'Happy' },
+      review: { line: 'mascot.reviewThanks', clip: 'Dance' },
+      whatsapp: { line: 'mascot.whatsappHelp', clip: 'Surprised' },
+      inquiry: { line: 'mascot.inquirySent', clip: 'Happy' },
+      newsletter: { line: 'mascot.newsletter', clip: 'TailWag' },
+    } as const;
+    // A reward that arrives mid-flight is held, not thrown away: it plays as
+    // soon as the bird has landed. If the panel opens or the tab hides first,
+    // the reaction is dropped quietly.
+    let pendingKind: keyof typeof reactions | null = null;
+    let retryTimer: number | null = null;
+    let attempts = 0;
+    const busy = (): boolean => document.hidden || chatOpenRef.current
+      || isFlyingRef.current || isTakingOffRef.current || walkingRef.current;
+    const flush = (): void => {
+      if (!pendingKind || retryTimer !== null) return;
+      if (busy()) {
+        if (attempts >= 12 || chatOpenRef.current || document.hidden) {
+          pendingKind = null;
+          return;
+        }
+        attempts += 1;
+        retryTimer = window.setTimeout(() => {
+          retryTimer = null;
+          flush();
+        }, 450);
+        return;
+      }
+      const kind = pendingKind;
+      pendingKind = null;
+      attempts = 0;
+      reactionAtRef.current = performance.now();
+      showBubble(tRef.current(reactions[kind].line), 3400, 2);
+      playClipRef.current(reactions[kind].clip);
+    };
+    const react = (kind: keyof typeof reactions): void => {
+      if (performance.now() - reactionAtRef.current < 9000) return;
+      pendingKind = kind;
+      attempts = 0;
+      flush();
+    };
+    const onMascotAction = (event: Event): void => {
+      const detail = (event as CustomEvent<MascotActionDetail>).detail;
+      if (detail?.kind === 'cart-add') react('cart');
+      else if (detail?.kind === 'review-submit') react('review');
+    };
+    const onAnalytics = (event: Event): void => {
+      const detail = (event as CustomEvent<{ event?: string }>).detail;
+      if (detail?.event === 'whatsapp_click' || detail?.event === 'phone_click') react('whatsapp');
+      else if (detail?.event === 'inquiry_submit') react('inquiry');
+      else if (detail?.event === 'newsletter_subscribe') react('newsletter');
+    };
+    window.addEventListener(MASCOT_ACTION_EVENT, onMascotAction);
+    window.addEventListener('pawnest:analytics', onAnalytics);
+    return () => {
+      window.removeEventListener(MASCOT_ACTION_EVENT, onMascotAction);
+      window.removeEventListener('pawnest:analytics', onAnalytics);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+    };
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, showBubble]);
 
   // Preserve the existing greeting/chatter settings without sending the bird
   // flying around the page. The launcher stays in one predictable position.
@@ -224,7 +310,7 @@ export default function BirdBotAssistant() {
     if (mascot.greet && !greeted) {
       greetingTimer = window.setTimeout(() => {
         playClipRef.current('Wave');
-        showBubble('Hi! Welcome to PawNest!', 5200);
+        showBubble(tRef.current('mascot.welcome'), 5200, 2);
         try {
           window.sessionStorage.setItem(GREETING_KEY, '1');
         } catch {
@@ -238,7 +324,7 @@ export default function BirdBotAssistant() {
       const delay = Math.max(20000, mascot.chatterSeconds * 1000);
       chatterTimer = window.setInterval(() => {
         if (!document.hidden && !chatOpenRef.current) {
-          showBubble(PAGE_LINES[Math.floor(Math.random() * PAGE_LINES.length)], 3600);
+          showBubble(tRef.current(PAGE_LINES[Math.floor(Math.random() * PAGE_LINES.length)]), 3600);
         }
       }, delay);
     }
@@ -300,8 +386,15 @@ export default function BirdBotAssistant() {
       top: window.innerWidth < 640 ? 112 : 124,
       bottom: window.innerWidth < 640 ? 116 : 108,
     });
-    const visibleControlRects = () => Array.from(
-      document.querySelectorAll<HTMLElement>('header, nav, button, a[href], [role="button"], [role="dialog"]'),
+    // Two different kinds of "do not go there".
+    // - controls: a path may not cross them, or the bird would sit over a
+    //   button the visitor is trying to press.
+    // - content: product cards, imagery and forms. Flying over them is natural;
+    //   landing on them is not, so they only constrain the destination.
+    const CONTROL_SELECTOR = 'header, nav, footer, form, button, a[href], [role="button"], [role="dialog"]';
+    const CONTENT_SELECTOR = 'main article, main img, [data-birdbot-avoid]';
+    const rectsFor = (selector: string) => Array.from(
+      document.querySelectorAll<HTMLElement>(selector),
     ).flatMap((element) => {
       if (element.closest('.birdbot-launcher') || element.getAttribute('aria-hidden') === 'true') return [];
       const style = window.getComputedStyle(element);
@@ -310,6 +403,93 @@ export default function BirdBotAssistant() {
       if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) return [];
       return [{ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }];
     });
+    const visibleControlRects = () => rectsFor(CONTROL_SELECTOR);
+    const visibleContentRects = () => rectsFor(CONTENT_SELECTOR);
+    /** A point is a legal landing when nothing important occupies it. */
+    const landingClear = (point: Point): boolean => {
+      const bird = size();
+      return isBirdPointClear(point, bird, visibleControlRects(), 12)
+        && isBirdPointClear(point, bird, visibleContentRects(), 6);
+    };
+    /**
+     * Closest clear point on a coarse grid. This is the fallback that keeps a
+     * dense page usable: if every tidy offset is occupied, the bird still finds
+     * an empty gutter instead of freezing on top of a product card.
+     */
+    const nearestClearPoint = (
+      requested: Point,
+      margins: ReturnType<typeof safeMargins>,
+    ): Point | null => {
+      const bird = size();
+      const controlRects = visibleControlRects();
+      const contentRects = visibleContentRects();
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const step = Math.max(44, bird * 0.8);
+      let best: Point | null = null;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      // On a page packed edge to edge no point is truly free. The second pass
+      // then keeps the spot that covers the least, controls weighted far above
+      // content, so the bird still never sits on a button.
+      let fallback: Point | null = null;
+      let fallbackScore = Number.POSITIVE_INFINITY;
+      const overlaps = (point: Point, rects: { left: number; top: number; right: number; bottom: number }[], margin: number): number => {
+        let count = 0;
+        for (const rect of rects) {
+          if (point.x + bird > rect.left - margin && point.x < rect.right + margin
+            && point.y + bird > rect.top - margin && point.y < rect.bottom + margin) count += 1;
+        }
+        return count;
+      };
+      for (let gy = margins.top; gy <= height - bird - margins.bottom; gy += step) {
+        for (let gx = margins.horizontal; gx <= width - bird - margins.horizontal; gx += step) {
+          const point = { x: gx, y: gy };
+          const controlsHit = overlaps(point, controlRects, 8);
+          const contentHit = overlaps(point, contentRects, 2);
+          // Weight vertical drift: a clear spot along the bottom edge is a much
+          // better home than an empty hole halfway up the page.
+          const distance = Math.hypot(point.x - requested.x, (point.y - requested.y) * 2.5);
+          if (controlsHit === 0 && contentHit === 0) {
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              best = point;
+            }
+            continue;
+          }
+          const score = controlsHit * 1000 + contentHit * 20 + distance;
+          if (score < fallbackScore) {
+            fallbackScore = score;
+            fallback = point;
+          }
+        }
+      }
+      return best ?? fallback;
+    };
+    /**
+     * The home corner, or the closest free spot along the right edge and then
+     * the bottom edge of it. Home should always read as "bottom-right", so the
+     * search never wanders into the middle of the catalogue; if the page is
+     * packed solid, the corner itself is the documented fallback.
+     */
+    const homePoint = (): Point => {
+      const bird = size();
+      const margins = safeMargins();
+      const corner = clampBirdPoint(
+        { x: window.innerWidth - bird - 18, y: window.innerHeight - bird - 112 },
+        window.innerWidth, window.innerHeight, bird,
+      );
+      if (landingClear(corner)) return corner;
+      const step = Math.max(36, bird * 0.6);
+      for (let y = corner.y - step; y >= margins.top; y -= step) {
+        const point = { x: corner.x, y };
+        if (landingClear(point)) return point;
+      }
+      for (let x = corner.x - step; x >= margins.horizontal; x -= step) {
+        const point = { x, y: corner.y };
+        if (landingClear(point)) return point;
+      }
+      return corner;
+    };
     type SafeFlight = { to: Point; control: Point };
     // Pick the nearest alternative landing spot whose arc stays clear of page
     // controls, so a hop never parks the bird on top of a button.
@@ -344,10 +524,12 @@ export default function BirdBotAssistant() {
       }
 
       const obstacles = visibleControlRects();
+      const content = visibleContentRects();
       for (const to of candidates) {
         const dy = to.y - from.y;
         if (verticalDirection && (verticalDirection === 'up' ? dy >= -24 : dy <= 24)) continue;
         if (Math.hypot(to.x - from.x, dy) < 24 || !isBirdPointClear(to, bird, obstacles, 12)) continue;
+        if (!isBirdPointClear(to, bird, content, 4)) continue;
         const midpointX = (from.x + to.x) / 2;
         const controls = [
           ...[facing, -facing].map((side) => getBirdSafeArcControl(
@@ -358,6 +540,26 @@ export default function BirdBotAssistant() {
         ];
         for (const control of controls) {
           if (isBirdPathClear(from, to, control, bird, obstacles, 12)) return { to, control };
+        }
+      }
+      // Nothing tidy worked: find the nearest genuinely empty spot and accept a
+      // flight that passes over content (never lands on it).
+      const grid = nearestClearPoint(requested, margins);
+      if (grid) {
+        const dy = grid.y - from.y;
+        const travels = Math.hypot(grid.x - from.x, dy) >= 24;
+        const directionOk = !verticalDirection || (verticalDirection === 'up' ? dy < -24 : dy > 24);
+        if (travels && directionOk) {
+          const midpoint = { x: (from.x + grid.x) / 2, y: (from.y + grid.y) / 2 };
+          const arcs = [
+            ...[facing, -facing].map((side) => getBirdSafeArcControl(
+              from, grid, width, height, bird, side, margins.horizontal, margins.top, margins.bottom,
+            )),
+            { x: midpoint.x, y: Math.max(margins.top, midpoint.y - bird) },
+          ];
+          for (const control of arcs) {
+            if (isBirdPathClear(from, grid, control, bird, obstacles, 12)) return { to: grid, control };
+          }
         }
       }
       return null;
@@ -389,7 +591,7 @@ export default function BirdBotAssistant() {
       };
       // Never route the bird through a control the visitor may be about to press.
       const obstacles = visibleControlRects();
-      if (!isBirdPointClear(to, size(), obstacles, 12) || !isBirdPathClear(from, to, control, size(), obstacles, 12)) {
+      if (!landingClear(to) || !isBirdPathClear(from, to, control, size(), obstacles, 12)) {
         const safePath = safeFlightTo(from, to, safeMargins());
         if (!safePath) {
           nextHopAt = performance.now() + 2500;
@@ -541,7 +743,7 @@ export default function BirdBotAssistant() {
         }, Math.max(landingSettleMs(Math.random()), 980));
       }
       if (peekActive) {
-        showBubble('Peekaboo! 🐦', 2400);
+        showBubble(tRef.current('mascot.peekaboo'), 2400);
         peekReturnAt = now + 1900;
       } else {
         nextHopAt = now + hopInterval(Math.random());
@@ -602,7 +804,7 @@ export default function BirdBotAssistant() {
       if (pointer && Math.hypot(pointer.x - (bounds.left + bounds.width / 2), pointer.y - (bounds.top + bounds.height / 2)) < 145 &&
           now - lastPointerReaction > 10000) {
         lastPointerReaction = now;
-        showBubble('Hello there! 👋', 2300);
+        showBubble(tRef.current('mascot.hover'), 2300);
         playClipRef.current('Happy');
       }
       el.style.setProperty('--bird-facing', String(facing));
@@ -611,13 +813,29 @@ export default function BirdBotAssistant() {
 
     let lastActivityPoint: Point | null = null;
     let activityReturnLock = false;
+    // A click on the bird itself: abandon the current exploration and take the
+    // shortest safe route home, leaving the chat panel closed.
+    const forceReturnHome = (): boolean => {
+      if (disposed || chatOpenRef.current) return false;
+      const travelling = Boolean(flight) || isFlyingRef.current || isTakingOffRef.current || walkingRef.current;
+      if (!travelling) return false;
+      flight = null;
+      isFlyingRef.current = false;
+      isTakingOffRef.current = false;
+      walkingRef.current = false;
+      flightClipRef.current = null;
+      activityReturnLock = false;
+      nextHopAt = performance.now() + 3200;
+      // The same home rule as the perch guard: a free spot near the corner when
+      // one exists, otherwise the corner itself rather than some distant gap.
+      relocateOffContent();
+      return true;
+    };
+    returnHomeRef.current = forceReturnHome;
     const returnToHome = (): void => {
       if (!flight || disposed || chatOpenRef.current || activityReturnLock) return;
       activityReturnLock = true;
-      const home = clampBirdPoint(
-        { x: window.innerWidth - size() - 18, y: window.innerHeight - size() - 112 },
-        window.innerWidth, window.innerHeight, size(),
-      );
+      const home = homePoint();
       flight = null;
       isFlyingRef.current = false;
       flyTo(home, 900);
@@ -672,8 +890,92 @@ export default function BirdBotAssistant() {
       if (!document.hidden && !flight) nextHopAt = performance.now() + 2200;
     };
 
+    // A dense page has no tidy perch at the requested lane: start from home.
+    if (!landingClear({ x, y })) {
+      const first = homePoint();
+      x = first.x;
+      y = first.y;
+    }
     place();
     flyTo({ x: window.innerWidth - size() - 22, y: laneY(1) }, 1550);
+    // A couple of pixels of the shell's transparent padding may graze a card on
+    // a narrow screen; that is invisible. Deeper than this and the bird moves.
+    const tolerablePerch = (point: Point): boolean => {
+      const bird = Math.max(24, size() - 18);
+      return isBirdPointClear(point, bird, visibleControlRects(), 2)
+        && isBirdPointClear(point, bird, visibleContentRects(), 0);
+    };
+    // When the page leaves no free pixel anywhere (a tablet-width product grid
+    // fills the screen), the brief's fallback applies: sit at home rather than
+    // wander over the catalogue. This flight keeps the take-off beat and the
+    // curved path, so the move still looks like the bird, not a jump cut.
+    const flyHomeRegardless = (): void => {
+      const bird = size();
+      const from = { x, y };
+      const to = clampBirdPoint(
+        { x: window.innerWidth - bird - 18, y: window.innerHeight - bird - 112 },
+        window.innerWidth, window.innerHeight, bird,
+      );
+      const control = {
+        x: (from.x + to.x) / 2,
+        y: Math.max(safeMargins().top, Math.min(from.y, to.y) - bird * 0.8),
+      };
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      demoQueueRef.current.length = 0;
+      flight = {
+        from,
+        to,
+        control,
+        start: performance.now() + flightTakeoffMs(Math.random()),
+        duration: flightDuration(Math.hypot(dx, dy), 1200, Math.random()),
+        airborne: false,
+        mode: 'fly',
+        travelClip: 'Fly',
+        flapUntil: 0,
+      };
+      if (dx !== 0) {
+        facing = directionFromDelta(dx, facing);
+        facingRef.current = facing;
+      }
+      isFlyingRef.current = false;
+      isTakingOffRef.current = true;
+      playClipRef.current('Hop');
+    };
+    const relocateOffContent = (): void => {
+      const target = homePoint();
+      if (landingClear(target) && Math.hypot(target.x - x, target.y - y) >= 40) {
+        flyTo(target, 1100);
+      }
+      // A tidy perch can still be unreachable in a straight arc; the home corner
+      // is the documented fallback, so take it rather than stand on a card.
+      if (!flight) {
+        const corner = { x: window.innerWidth - size() - 18, y: window.innerHeight - size() - 112 };
+        if (Math.hypot(corner.x - x, corner.y - y) > 40) flyHomeRegardless();
+      }
+    };
+    // Product grids finish rendering after the first paint. Once the page has
+    // settled, move off anything that appeared underneath the bird.
+    const settleCheck = window.setTimeout(() => {
+      if (disposed || chatOpenRef.current) return;
+      if (isFlyingRef.current || isTakingOffRef.current || walkingRef.current) return;
+      if (tolerablePerch({ x, y })) return;
+      relocateOffContent();
+    }, 2600);
+    // Layout keeps shifting afterwards: lazy product images, filters, a cart
+    // drawer. A slow guard keeps the resting perch legal instead of trusting a
+    // single measurement.
+    let guardAt = 0;
+    const guard = window.setInterval(() => {
+      if (disposed || document.hidden || chatOpenRef.current) return;
+      if (isFlyingRef.current || isTakingOffRef.current || walkingRef.current) return;
+      if (tolerablePerch({ x, y })) return;
+      const now = performance.now();
+      if (now - guardAt < 5000) return;
+      guardAt = now;
+      relocateOffContent();
+    }, 2000);
+
     raf = window.requestAnimationFrame(frame);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onUserActivity, { passive: true });
@@ -687,6 +989,9 @@ export default function BirdBotAssistant() {
     return () => {
       disposed = true;
       window.cancelAnimationFrame(raf);
+      window.clearTimeout(settleCheck);
+      window.clearInterval(guard);
+      returnHomeRef.current = () => false;
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
       if (landingTimer !== null) window.clearTimeout(landingTimer);
       window.removeEventListener('pointermove', onPointerMove);
@@ -1276,7 +1581,13 @@ export default function BirdBotAssistant() {
       longPressFiredRef.current = false;
       return;
     }
-    showBubble("Let's chat! ✨", 1200);
+    // Mid-exploration a click means "come back", not "open the chat"; the next
+    // click at home opens the panel exactly as before.
+    if (returnHomeRef.current()) {
+      showBubble(t('mascot.returning'), 1400, 2);
+      return;
+    }
+    showBubble(t('mascot.chatInvite'), 1200, 2);
     unlockSound();
     if (mascot.sound && isSoundEnabled()) playChirp();
     playClipRef.current('Wave');
@@ -1305,8 +1616,8 @@ export default function BirdBotAssistant() {
         onPointerUp={cancelLongPress}
         onPointerLeave={cancelLongPress}
         onPointerCancel={cancelLongPress}
-        title="Ask Aseel — press and hold for a trick"
-        aria-label="Ask Aseel, the PawNest concierge"
+        title={t('mascot.trickTitle')}
+        aria-label={t('mascot.aria')}
         aria-expanded={chatOpen}
         aria-controls="aseel-panel"
         tabIndex={chatOpen ? -1 : 0}
@@ -1322,9 +1633,15 @@ export default function BirdBotAssistant() {
         <span className="birdbot-shadow" aria-hidden="true" />
       </button>
       {bubble && !chatOpen && (
-        <span className={`birdbot-bubble birdbot-bubble-${bubbleSide}`} aria-hidden="true">
+        <button
+          type="button"
+          className={`birdbot-bubble birdbot-bubble-${bubbleSide}`}
+          onClick={handleClick}
+          tabIndex={-1}
+          aria-label={bubble}
+        >
           {bubble}
-        </span>
+        </button>
       )}
     </div>
   );
