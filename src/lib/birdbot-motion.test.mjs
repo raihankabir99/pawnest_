@@ -5,6 +5,11 @@ import {
   BIRD_CLIPS,
   bubbleClip,
   clampBirdPoint,
+  getBirdCornerPoint,
+  getBirdSafeArcControl,
+  getBirdVerticalGlideTarget,
+  isBirdPathClear,
+  isBirdPointClear,
   chooseIdleGesture,
   directionFromDelta,
   flightDuration,
@@ -218,4 +223,56 @@ test('a bubble never asks for a talking clip while the bird is in the air', () =
   assert.equal(bubbleClip(true, false), null);
   assert.equal(bubbleClip(false, true), null);
   assert.equal(bubbleClip(true, true), null);
+});
+
+test('all four corner targets stay inside safe header and action-bar margins', () => {
+  const width = 390;
+  const height = 844;
+  const size = 76;
+  const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+  const points = corners.map((corner) => getBirdCornerPoint(corner, width, height, size));
+
+  assert.deepEqual(points, [
+    { x: 16, y: 120 },
+    { x: 298, y: 120 },
+    { x: 16, y: 656 },
+    { x: 298, y: 656 },
+  ]);
+  for (const point of points) {
+    assert.ok(point.x >= 16 && point.x + size <= width - 16);
+    assert.ok(point.y >= 120 && point.y + size <= height - 112);
+  }
+});
+
+test('vertical glide targets support up/down arcs while preserving safe margins', () => {
+  const origin = { x: 150, y: 400 };
+  const up = getBirdVerticalGlideTarget(origin, 'up', 390, 844, 76, 24);
+  const down = getBirdVerticalGlideTarget(origin, 'down', 390, 844, 76, 24);
+
+  assert.ok(up.y < origin.y);
+  assert.ok(down.y > origin.y);
+  assert.equal(up.x, origin.x + 24);
+  assert.ok(up.y >= 120 && down.y + 76 <= 844 - 112);
+});
+
+test('safe arc controls remain within viewport margins for diagonal and vertical travel', () => {
+  const control = getBirdSafeArcControl({ x: 20, y: 130 }, { x: 298, y: 656 }, 390, 844, 76, -1);
+  assert.ok(control.x >= 16 && control.x + 76 <= 390 - 16);
+  assert.ok(control.y >= 120 && control.y + 76 <= 844 - 112);
+});
+
+test('corner landing points avoid visible action buttons with clearance', () => {
+  const shopButton = { left: 32, top: 583, right: 198, bottom: 631 };
+  assert.equal(isBirdPointClear({ x: 16, y: 596 }, 96, [shopButton]), false);
+  assert.equal(isBirdPointClear({ x: 16, y: 472 }, 96, [shopButton]), true);
+});
+
+test('new Bézier routes are rejected when they cross an action button', () => {
+  const shopButton = { left: 32, top: 583, right: 198, bottom: 631 };
+  assert.equal(isBirdPathClear(
+    { x: 300, y: 500 }, { x: 16, y: 596 }, { x: 40, y: 620 }, 96, [shopButton], 10,
+  ), false);
+  assert.equal(isBirdPathClear(
+    { x: 300, y: 300 }, { x: 16, y: 472 }, { x: 280, y: 380 }, 96, [shopButton], 10,
+  ), true);
 });
