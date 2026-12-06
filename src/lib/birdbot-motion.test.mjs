@@ -276,3 +276,212 @@ test('new Bézier routes are rejected when they cross an action button', () => {
     { x: 300, y: 300 }, { x: 16, y: 472 }, { x: 280, y: 380 }, 96, [shopButton], 10,
   ), true);
 });
+
+// --- Realistic GLB coverage -------------------------------------------------
+
+import { readFileSync } from 'node:fs';
+import {
+  CLIP_PLAYBACK,
+  CLIP_TRIGGERS,
+  GESTURE_COOLDOWN_MS,
+  LOOPING_CLIPS,
+  canPlayGesture,
+  chooseChatCloseReaction,
+  chooseFunGesture,
+  chooseHoverClip,
+  clipTimeScale,
+  cornerFromPoint,
+  flapBurstMs,
+  glideClipForCorner,
+  glideClipForVertical,
+  nextFunDelay,
+  restAfterClip,
+  restClipFor,
+  resolveBirdAnimation,
+  shouldAnimateBird,
+  shouldWalkTo,
+  walkDuration,
+} from './birdbot-motion.mjs';
+
+const REALISTIC_GLB = new URL('../../public/models/birdbot-folded-glide-realistic.glb', import.meta.url);
+
+/** Read only the JSON chunk of a GLB, which is all the clip names need. */
+function readGlbAnimationNames(url) {
+  const buffer = readFileSync(url);
+  assert.equal(buffer.readUInt32LE(0), 0x46546c67, 'not a GLB file');
+  const jsonLength = buffer.readUInt32LE(12);
+  const gltf = JSON.parse(buffer.subarray(20, 20 + jsonLength).toString('utf8'));
+  return (gltf.animations ?? []).map((animation) => animation.name);
+}
+
+test('the allowlist is exactly the clip set embedded in the realistic GLB', () => {
+  const names = readGlbAnimationNames(REALISTIC_GLB);
+  assert.equal(names.length, 25);
+  assert.deepEqual([...names].sort(), [...BIRD_CLIPS].sort());
+});
+
+test('every embedded clip has a playback rule, a priority and an intentional trigger', () => {
+  for (const name of BIRD_CLIPS) {
+    assert.ok(CLIP_PLAYBACK[name], `${name} has no playback rule`);
+    assert.ok(Number.isFinite(ANIMATION_PRIORITY[name]), `${name} has no priority`);
+    assert.equal(typeof CLIP_TRIGGERS[name], 'string', `${name} has no trigger`);
+    assert.ok(CLIP_TRIGGERS[name].length > 8, `${name} trigger is too vague to be intentional`);
+  }
+  assert.deepEqual(Object.keys(CLIP_PLAYBACK).sort(), [...BIRD_CLIPS].sort());
+  assert.deepEqual(Object.keys(CLIP_TRIGGERS).sort(), [...BIRD_CLIPS].sort());
+});
+
+test('gestures finish once while rest, speech and travel cycle', () => {
+  for (const name of ['Blink', 'LookAround', 'Wave', 'Happy', 'Surprised', 'Hop', 'Peck', 'TailWag', 'Dance', 'Everything', 'FoldSettle']) {
+    assert.equal(CLIP_PLAYBACK[name].loop, 'once', `${name} must not loop`);
+    assert.equal(LOOPING_CLIPS.includes(name), false, `${name} must not be treated as a looping state`);
+  }
+  for (const name of ['Idle', 'FoldedIdle', 'Talk', 'Listening', 'Thinking', 'Fly', 'GlideUp', 'GlideDown']) {
+    assert.equal(CLIP_PLAYBACK[name].loop, 'repeat', `${name} must sustain while it holds`);
+  }
+  assert.ok(LOOPING_CLIPS.includes('GlideTopLeft'));
+});
+
+test('travel outranks every gesture and every chat state', () => {
+  const travel = ['Fly', 'Flap', 'GlideUp', 'GlideDown', 'GlideTopLeft', 'GlideTopRight', 'GlideBottomLeft', 'GlideBottomRight'];
+  const lower = ['Wave', 'FoldSettle', 'Talk', 'Listening', 'Thinking', 'Happy', 'Surprised', 'Hop', 'Peck', 'Blink', 'LookAround', 'TailWag', 'Walk', 'Dance', 'Everything', 'FoldedIdle', 'Idle'];
+  for (const flightClip of travel) {
+    for (const requested of lower) {
+      assert.equal(
+        resolveBirdAnimation({ flying: true, flightClip, requested, chat: 'Talk' }),
+        flightClip,
+        `${requested} interrupted ${flightClip} in flight`,
+      );
+    }
+  }
+});
+
+test('the takeoff crouch is never cut short', () => {
+  assert.equal(resolveBirdAnimation({ takingOff: true, requested: 'Talk' }), 'Hop');
+  assert.equal(resolveBirdAnimation({ takingOff: true, flying: true, flightClip: 'GlideUp' }), 'Hop');
+});
+
+test('chat states outlive low-priority idle and fun gestures', () => {
+  for (const chat of ['Listening', 'Thinking', 'Talk']) {
+    for (const gesture of ['Blink', 'LookAround', 'Peck', 'TailWag', 'Dance', 'Everything', 'Walk']) {
+      assert.equal(resolveBirdAnimation({ chat, requested: gesture }), chat, `${gesture} interrupted ${chat}`);
+    }
+  }
+  // An explicit greeting still wins over a running chat state, as before.
+  assert.equal(resolveBirdAnimation({ chat: 'Talk', requested: 'Wave' }), 'Wave');
+});
+
+test('rest requests resolve to the current rest pose, never mid-gesture', () => {
+  assert.equal(resolveBirdAnimation({ rest: 'Idle' }), 'Idle');
+  assert.equal(resolveBirdAnimation({ rest: 'FoldedIdle' }), 'FoldedIdle');
+  assert.equal(resolveBirdAnimation({ rest: 'FoldedIdle', requested: 'Idle' }), 'FoldedIdle');
+  assert.equal(resolveBirdAnimation({ rest: 'FoldedIdle', requested: 'Blink' }), 'Blink');
+  assert.equal(resolveBirdAnimation({ rest: 'not-a-clip', requested: 'Idle' }), 'Idle');
+  assert.equal(resolveBirdAnimation(), 'Idle');
+  assert.equal(resolveBirdAnimation(null), 'Idle');
+});
+
+test('touchdown settles into folded rest, and quiet stretches fold too', () => {
+  assert.equal(restClipFor({ landed: true }), 'FoldedIdle');
+  assert.equal(restClipFor({ quietMs: 0 }), 'Idle');
+  assert.equal(restClipFor({ quietMs: 44999 }), 'Idle');
+  assert.equal(restClipFor({ quietMs: 45000 }), 'FoldedIdle');
+  assert.equal(restAfterClip('FoldSettle', 'Idle'), 'FoldedIdle');
+  assert.equal(restAfterClip('FoldSettle', 'FoldedIdle'), 'FoldedIdle');
+  assert.equal(restAfterClip('Happy', 'FoldedIdle'), 'FoldedIdle');
+  assert.equal(restAfterClip('Wave', 'Idle'), 'Idle');
+});
+
+test('directional glides come from the final safe landing point', () => {
+  const width = 390;
+  const height = 844;
+  const size = 76;
+  const targets = {
+    'top-left': getBirdCornerPoint('top-left', width, height, size),
+    'top-right': getBirdCornerPoint('top-right', width, height, size),
+    'bottom-left': getBirdCornerPoint('bottom-left', width, height, size),
+    'bottom-right': getBirdCornerPoint('bottom-right', width, height, size),
+  };
+  for (const [corner, point] of Object.entries(targets)) {
+    assert.equal(cornerFromPoint(point, width, height, size), corner);
+    assert.equal(glideClipForCorner(corner), `Glide${corner.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('')}`);
+  }
+  // A point nudged inside a corner still reads as that corner.
+  assert.equal(cornerFromPoint({ x: 120, y: 160 }, width, height, size), 'top-left');
+  assert.equal(cornerFromPoint({ x: 220, y: 160 }, width, height, size), 'top-right');
+  assert.equal(cornerFromPoint({ x: 120, y: 640 }, width, height, size), 'bottom-left');
+  assert.equal(cornerFromPoint({ x: 220, y: 640 }, width, height, size), 'bottom-right');
+  assert.equal(glideClipForCorner('sideways'), 'Fly');
+  assert.equal(glideClipForVertical('up'), 'GlideUp');
+  assert.equal(glideClipForVertical('down'), 'GlideDown');
+});
+
+test('the takeoff flap burst is short and glide playback tracks the screen path', () => {
+  assert.equal(flapBurstMs(700), 320);
+  assert.equal(flapBurstMs(2600), 750);
+  for (const flight of [0, 400, 1200, 2600, Number.NaN]) {
+    const burst = flapBurstMs(flight);
+    assert.ok(Number.isInteger(burst) && burst >= 320 && burst <= 750);
+  }
+  // A 2.2s corner glide across a 1.4s flight is sped up, a 1.6s glide across
+  // a 2.4s flight slows down, and the result stays readable.
+  assert.ok(Math.abs(clipTimeScale(2200, 1400) - 2.2 / 1.4) < 1e-9);
+  assert.ok(Math.abs(clipTimeScale(1600, 2400) - 1600 / 2400) < 1e-9);
+  // No usable travel time means normal speed rather than a wild rate.
+  assert.equal(clipTimeScale(1600, 0), 1);
+  for (const [clip, travel] of [[2200, 400], [700, 4000], [Number.NaN, Number.NaN]]) {
+    const scale = clipTimeScale(clip, travel);
+    assert.ok(scale >= 0.6 && scale <= 2.4, `scale ${scale} outside band`);
+  }
+});
+
+test('short nearby moves become a ground shuffle, longer ones stay flights', () => {
+  assert.equal(shouldWalkTo(80, 0.1), true);
+  assert.equal(shouldWalkTo(80, 0.9), false);
+  assert.equal(shouldWalkTo(200, 0.1), false);
+  assert.equal(shouldWalkTo(Number.NaN, 0.1), false);
+  assert.ok(walkDuration(0) >= 700);
+  assert.ok(walkDuration(900) <= 1600);
+  assert.equal(walkDuration(Number.NaN), 700);
+});
+
+test('cooldowns keep gestures from repeating back to back', () => {
+  assert.equal(canPlayGesture('Peck', 1000, Number.NaN), true);
+  assert.equal(canPlayGesture('Peck', 1000, 900), false);
+  assert.equal(canPlayGesture('Peck', 26000, 900), true);
+  assert.equal(canPlayGesture('Dance', 30000, 0), false);
+  assert.equal(canPlayGesture('Talk', 0, 0), true, 'chat states have no cooldown');
+  assert.equal(canPlayGesture('Idle', 0, 0), true, 'rest has no cooldown');
+  assert.equal(canPlayGesture('Peck', Number.NaN, 0), false);
+  assert.equal(canPlayGesture(7, 1000, 0), false);
+  assert.ok(GESTURE_COOLDOWN_MS.Surprised >= 30000, 'Surprised must stay rare');
+  assert.ok(GESTURE_COOLDOWN_MS.Dance >= 60000, 'Dance must stay rare');
+});
+
+test('reduced motion and hidden tabs park the mixer', () => {
+  assert.equal(shouldAnimateBird({}), true);
+  assert.equal(shouldAnimateBird({ reducedMotion: true }), false);
+  assert.equal(shouldAnimateBird({ disposed: true }), false);
+  assert.equal(shouldAnimateBird({ hidden: true }), false);
+  assert.equal(shouldAnimateBird(), true);
+});
+
+test('idle variety stays rare, bounded and non-repeating', () => {
+  assert.equal(chooseHoverClip(0.05), 'Surprised');
+  assert.equal(chooseHoverClip(0.5), 'LookAround');
+  assert.equal(chooseChatCloseReaction(0.1), 'Dance');
+  assert.equal(chooseChatCloseReaction(0.4), 'Happy');
+  assert.equal(chooseChatCloseReaction(0.9), 'Idle');
+  assert.equal(chooseFunGesture(0.1), 'Peck');
+  assert.equal(chooseFunGesture(0.5), 'TailWag');
+  assert.equal(chooseFunGesture(0.85), 'LookAround');
+  assert.equal(chooseFunGesture(0.99), null);
+  for (const random of [Number.NaN, -2, 5, 0.5]) {
+    const delay = nextFunDelay(random);
+    assert.ok(Number.isInteger(delay) && delay >= 38000 && delay <= 72000);
+    const picked = chooseFunGesture(random);
+    assert.ok(picked === null || BIRD_CLIPS.includes(picked));
+    assert.ok(BIRD_CLIPS.includes(chooseHoverClip(random)));
+    assert.ok(BIRD_CLIPS.includes(chooseChatCloseReaction(random)));
+  }
+});

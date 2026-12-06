@@ -12,10 +12,51 @@ export function chooseIdleGesture(randomValue: number): 'Blink' | 'LookAround';
 export function getBirdFacingYaw(direction: number, gazeX?: number): number;
 export const BIRD_CLIPS: readonly string[];
 export const ANIMATION_PRIORITY: Readonly<Record<string, number>>;
+export const CLIP_PLAYBACK: Readonly<Record<string, { loop: 'once' | 'repeat'; repeats?: number }>>;
+export const LOOPING_CLIPS: readonly string[];
+export const CLIP_TRIGGERS: Readonly<Record<string, string>>;
+export const GESTURE_COOLDOWN_MS: Readonly<Record<string, number>>;
 export function resolveAnimation(
   candidates: Array<string | null | undefined>,
   fallback?: string,
 ): string;
+export function resolveBirdAnimation(state?: {
+  takingOff?: boolean;
+  flying?: boolean;
+  flightClip?: string | null;
+  requested?: string | null;
+  chat?: string | null;
+  rest?: string;
+}): string;
+export function shouldAnimateBird(state?: {
+  reducedMotion?: boolean;
+  disposed?: boolean;
+  hidden?: boolean;
+}): boolean;
+export function canPlayGesture(
+  name: string,
+  now: number,
+  lastPlayedAt: number,
+  cooldowns?: Readonly<Record<string, number>>,
+): boolean;
+export function restClipFor(input?: { quietMs?: number; landed?: boolean }): 'Idle' | 'FoldedIdle';
+export function restAfterClip(completedClip: string, rest?: string): 'Idle' | 'FoldedIdle';
+export function cornerFromPoint(
+  point: BirdPoint,
+  viewportWidth: number,
+  viewportHeight: number,
+  birdSize: number,
+): BirdCorner;
+export function glideClipForCorner(corner: BirdCorner | string): string;
+export function glideClipForVertical(direction: BirdVerticalDirection | string): 'GlideUp' | 'GlideDown';
+export function flapBurstMs(flightMs: number): number;
+export function clipTimeScale(clipMs: number, travelMs: number): number;
+export function shouldWalkTo(distance: number, randomValue: number): boolean;
+export function walkDuration(distance: number): number;
+export function chooseHoverClip(randomValue: number): 'Surprised' | 'LookAround';
+export function chooseChatCloseReaction(randomValue: number): 'Dance' | 'Happy' | 'Idle';
+export function chooseFunGesture(randomValue: number): 'Peck' | 'TailWag' | 'LookAround' | null;
+export function nextFunDelay(randomValue: number): number;
 export function nextIdleDelay(randomValue: number): number;
 export function directionFromDelta(
   dx: number,
