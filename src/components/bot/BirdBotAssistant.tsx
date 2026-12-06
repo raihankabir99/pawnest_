@@ -3,25 +3,43 @@ import { useLocation } from 'react-router-dom';
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
 import BirdAvatar from './BirdAvatar';
 import {
+  ANIMATION_PRIORITY,
   bubbleClip,
-  clampBirdPoint,
+  canPlayGesture,
+  chooseChatCloseReaction,
+  chooseFunGesture,
+  chooseHoverClip,
   chooseIdleGesture,
+  clampBirdPoint,
+  CLIP_PLAYBACK,
+  clipTimeScale,
+  cornerFromPoint,
   directionFromDelta,
+  flapBurstMs,
   flightDuration,
   flightTakeoffMs,
   getBirdCornerPoint,
   getBirdFacingYaw,
   getBirdSafeArcControl,
   getBirdVerticalGlideTarget,
+  glideClipForCorner,
+  glideClipForVertical,
   hopInterval,
   isBirdPathClear,
   isBirdPointClear,
   landingSettleMs,
+  LOOPING_CLIPS,
+  nextFunDelay,
   nextIdleDelay,
   normalizeRoutePath,
-  resolveAnimation,
+  resolveBirdAnimation,
+  restAfterClip,
+  restClipFor,
+  shouldAnimateBird,
   shouldGreetRoute,
   shouldSamplePointer,
+  shouldWalkTo,
+  walkDuration,
 } from '../../lib/birdbot-motion.mjs';
 import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcierge, type MascotBehavior } from '../../lib/assistant';
 import { useBotState, useMascotConfigReady } from '../../lib/botStore';
@@ -88,6 +106,30 @@ export default function BirdBotAssistant() {
   // True only for the short anticipation beat before the shell leaves the
   // perch, when the bird is still grounded but already committed to a flight.
   const isTakingOffRef = useRef(false);
+  // A ground shuffle between nearby perches: ground-level, so bubbles still
+  // read but idle flourishes must wait their turn.
+  const walkingRef = useRef(false);
+  // The travel clip chosen for the current flight and how long is left of it,
+  // so directional glides can be time-scaled to the screen path.
+  const flightClipRef = useRef<string | null>(null);
+  const flightMsRef = useRef(0);
+  // Idle or folded rest. Touchdown and long quiet stretches fold the wings;
+  // a fresh interaction opens them again.
+  const restClipRef = useRef<'Idle' | 'FoldedIdle'>('Idle');
+  // The chatbot lifecycle state, kept here so every clip request can be
+  // weighed against it inside the shared priority table.
+  const chatStateRef = useRef<string | null>(null);
+  // The landing settle is brief, but it must not be cut by a blink or a cheeky
+  // tail wag the instant the shell stops moving.
+  const settlingRef = useRef(false);
+  const gestureLastPlayedRef = useRef<Map<string, number>>(new Map());
+  const demoQueueRef = useRef<string[]>([]);
+  const requestTrickRef = useRef<() => void>(() => undefined);
+  // Dev only: while the clip audition harness is sweeping the model, roaming
+  // flights must not queue requests over the clip under test.
+  const devAuditionRef = useRef(false);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
   const greetedRoutesRef = useRef<Set<string>>(new Set());
   const lastRouteGreetingRef = useRef(0);
 
@@ -97,7 +139,7 @@ export default function BirdBotAssistant() {
     setBubble(text);
     // Decoration never outranks travel: in the air or crouched for takeoff the
     // bubble shows but asks for no clip at all.
-    const clip = bubbleClip(isFlyingRef.current, isTakingOffRef.current);
+    const clip = bubbleClip(isFlyingRef.current || walkingRef.current, isTakingOffRef.current);
     if (clip) playClipRef.current(clip);
     bubbleTimerRef.current = window.setTimeout(() => {
       setBubble(null);
@@ -120,14 +162,19 @@ export default function BirdBotAssistant() {
     const onClosed = (): void => {
       chatOpenRef.current = false;
       setChatOpen(false);
-      playClipRef.current('Idle');
+      chatStateRef.current = null;
+      // Closing the panel is a positive moment: usually the bird simply
+      // resettles, only rarely with a little celebration.
+      playClipRef.current(chooseChatCloseReaction(Math.random()));
       if (!document.hidden && !reducedMotionRef.current && renderFrameRef.current) {
         animationFrameRef.current = window.requestAnimationFrame(renderFrameRef.current);
       }
     };
     const onBehavior = (event: Event): void => {
       const state = (event as CustomEvent<MascotBehavior>).detail;
-      if (state) playClipRef.current(state);
+      if (!state) return;
+      chatStateRef.current = state === 'Idle' ? null : state;
+      playClipRef.current(state);
     };
     window.addEventListener(MASCOT_ASK_EVENT, onAsk);
     window.addEventListener(MASCOT_CLOSED_EVENT, onClosed);
@@ -214,7 +261,17 @@ export default function BirdBotAssistant() {
     if (motionQuery.matches) return;
 
     type Point = { x: number; y: number };
-    type Flight = { from: Point; to: Point; control: Point; start: number; duration: number; airborne: boolean };
+    type Flight = {
+      from: Point;
+      to: Point;
+      control: Point;
+      start: number;
+      duration: number;
+      airborne: boolean;
+      mode: 'fly' | 'walk';
+      travelClip: string;
+      flapUntil: number;
+    };
     let x = window.innerWidth - 102;
     let y = Math.max(70, window.innerHeight - 196);
     let flight: Flight | null = null;
@@ -313,7 +370,13 @@ export default function BirdBotAssistant() {
       el.style.transform = 'translate3d(0, 0, 0)';
       positionRef.current = { x, y };
     };
-    const flyTo = (requestedTarget: Point, duration: number, controlPoint?: Point, preserveFacing = false): void => {
+    const flyTo = (
+      requestedTarget: Point,
+      duration: number,
+      controlPoint?: Point,
+      preserveFacing = false,
+      travelClip = 'Fly',
+    ): void => {
       let to = clampBirdPoint(requestedTarget, window.innerWidth, window.innerHeight, size());
       const from = { x, y };
       let dx = to.x - x;
@@ -339,6 +402,7 @@ export default function BirdBotAssistant() {
       }
       // Anticipation first: the shell holds still for a moment in a crouch,
       // then the wings take over once it actually leaves the ground.
+      demoQueueRef.current.length = 0;
       flight = {
         from,
         to,
@@ -346,6 +410,9 @@ export default function BirdBotAssistant() {
         start: performance.now() + flightTakeoffMs(Math.random()),
         duration: flightDuration(Math.hypot(dx, dy), duration, Math.random()),
         airborne: false,
+        mode: 'fly',
+        travelClip,
+        flapUntil: 0,
       };
       if (!preserveFacing) {
         facing = directionFromDelta(dx, facing);
@@ -382,7 +449,52 @@ export default function BirdBotAssistant() {
         nextHopAt = performance.now() + 2500;
         return;
       }
-      flyTo(path.to, 1750 + Math.random() * 650, path.control);
+      // The glide comes from where the bird actually lands, not from where the
+      // corner was requested: a safety detour can change the final corner.
+      const corner = cornerFromPoint(path.to, window.innerWidth, window.innerHeight, size());
+      flyTo(path.to, 1750 + Math.random() * 650, path.control, false, glideClipForCorner(corner));
+    };
+    // A short shuffle along the same perch lane. Walk's tracks are an in-place
+    // cycle, so the shell carries the distance while the legs step.
+    const walkTo = (target: Point): void => {
+      const to = clampBirdPoint(target, window.innerWidth, window.innerHeight, size());
+      const from = { x, y };
+      const dx = to.x - x;
+      const dy = to.y - y;
+      const distance = Math.hypot(dx, dy);
+      const midpoint = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+      if (distance < 24 || !isBirdPathClear(from, to, midpoint, size(), visibleControlRects(), 12)) {
+        nextHopAt = performance.now() + 2500;
+        return;
+      }
+      facing = directionFromDelta(dx, facing);
+      facingRef.current = facing;
+      isFlyingRef.current = false;
+      isTakingOffRef.current = false;
+      walkingRef.current = true;
+      flightClipRef.current = 'Walk';
+      demoQueueRef.current.length = 0;
+      flight = {
+        from,
+        to,
+        control: midpoint,
+        start: performance.now(),
+        duration: walkDuration(distance),
+        airborne: true,
+        mode: 'walk',
+        travelClip: 'Walk',
+        flapUntil: 0,
+      };
+      playClipRef.current('Walk');
+    };
+    const nearbyPerch = (): Point => {
+      const direction = Math.random() < 0.5 ? -1 : 1;
+      return clampBirdPoint(
+        { x: x + direction * (60 + Math.random() * 95), y: y + (Math.random() * 32 - 16) },
+        window.innerWidth,
+        window.innerHeight,
+        size(),
+      );
     };
     const flyVertical = (): void => {
       const margins = safeMargins();
@@ -404,22 +516,30 @@ export default function BirdBotAssistant() {
         nextHopAt = performance.now() + 2500;
         return;
       }
-      flyTo(path.to, 1250 + Math.random() * 500, path.control, true);
+      flyTo(path.to, 1250 + Math.random() * 500, path.control, true, glideClipForVertical(direction));
     };
     const finishFlight = (now: number): void => {
+      const wasWalking = flight?.mode === 'walk';
       flight = null;
       isFlyingRef.current = false;
       isTakingOffRef.current = false;
+      walkingRef.current = false;
+      flightClipRef.current = null;
       activityReturnLock = false;
-      playClipRef.current('Idle');
-      // Touchdown settle: one quiet beat before any flourish, so the bird is
-      // not already gesturing while the shell is still easing to a stop.
-      if (landingTimer !== null) window.clearTimeout(landingTimer);
-      landingTimer = window.setTimeout(() => {
-        landingTimer = null;
-        if (disposed || isFlyingRef.current || chatOpenRef.current || document.hidden) return;
-        playClipRef.current('Happy');
-      }, landingSettleMs(Math.random()));
+      // Touchdown: play the one-shot fold settle, then rest folded. A ground
+      // shuffle needs no landing beat, it simply settles where it stopped.
+      restClipRef.current = 'FoldedIdle';
+      playClipRef.current(wasWalking ? 'Idle' : 'FoldSettle');
+      // One quiet beat after the settle before any warm flourish, so the bird
+      // is not already gesturing while the shell is still easing to a stop.
+      if (!wasWalking) {
+        if (landingTimer !== null) window.clearTimeout(landingTimer);
+        landingTimer = window.setTimeout(() => {
+          landingTimer = null;
+          if (disposed || isFlyingRef.current || isTakingOffRef.current || chatOpenRef.current || document.hidden) return;
+          playClipRef.current('Happy');
+        }, Math.max(landingSettleMs(Math.random()), 980));
+      }
       if (peekActive) {
         showBubble('Peekaboo! 🐦', 2400);
         peekReturnAt = now + 1900;
@@ -435,11 +555,20 @@ export default function BirdBotAssistant() {
       if (flight) {
         const current = flight;
         const elapsed = now - current.start;
-        if (!current.airborne && elapsed >= 0) {
+        if (current.mode === 'fly' && !current.airborne && elapsed >= 0) {
           current.airborne = true;
           isTakingOffRef.current = false;
           isFlyingRef.current = true;
-          playClipRef.current('Fly');
+          // A short active wing burst carries the climb, then the flight
+          // resolves into the directional glide chosen for this trip.
+          flightClipRef.current = 'Flap';
+          current.flapUntil = now + flapBurstMs(current.duration);
+          playClipRef.current('Flap');
+        }
+        if (current.mode === 'fly' && current.airborne && now >= current.flapUntil && flightClipRef.current === 'Flap') {
+          flightClipRef.current = current.travelClip;
+          flightMsRef.current = Math.max(400, current.duration - (now - current.start));
+          playClipRef.current(current.travelClip);
         }
         const t = Math.max(0, Math.min(1, elapsed / current.duration));
         const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -458,9 +587,14 @@ export default function BirdBotAssistant() {
           flyTo({ x: window.innerWidth - size() - 18, y: laneY(1) }, 1800);
         } else {
           const style = Math.random();
-          if (style < 0.25) flyToCorner();
-          else if (style < 0.5) flyVertical();
-          else flyTo(landing(), 2100 + Math.random() * 900);
+          if (style < 0.22) flyToCorner();
+          else if (style < 0.44) flyVertical();
+          else if (style < 0.7) {
+            // A nearby perch is a chance for a little walk instead of a flight.
+            const target = nearbyPerch();
+            if (shouldWalkTo(Math.hypot(target.x - x, target.y - y), Math.random())) walkTo(target);
+            else flyTo(target, 1500 + Math.random() * 700);
+          } else flyTo(landing(), 2100 + Math.random() * 900);
         }
       }
 
@@ -512,7 +646,11 @@ export default function BirdBotAssistant() {
         flight = null;
         isFlyingRef.current = false;
         isTakingOffRef.current = false;
-        playClipRef.current('Idle');
+        walkingRef.current = false;
+        flightClipRef.current = null;
+        // A flight cut short still touches down: settle the wings, then rest.
+        restClipRef.current = 'FoldedIdle';
+        playClipRef.current('FoldSettle');
       }
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
       scrollTimer = window.setTimeout(() => {
@@ -557,6 +695,9 @@ export default function BirdBotAssistant() {
       window.removeEventListener('touchstart', onUserActivity);
       isFlyingRef.current = false;
       isTakingOffRef.current = false;
+      walkingRef.current = false;
+      flightClipRef.current = null;
+      demoQueueRef.current.length = 0;
       window.removeEventListener('blur', onPointerLeave);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
@@ -617,6 +758,17 @@ export default function BirdBotAssistant() {
       }
       playClipRef.current = () => undefined;
       renderFrameRef.current = () => undefined;
+      requestTrickRef.current = () => undefined;
+      demoQueueRef.current.length = 0;
+      devAuditionRef.current = false;
+      if (import.meta.env.DEV) {
+        delete (window as unknown as { __pawnestBirdClipAudition?: unknown }).__pawnestBirdClipAudition;
+      }
+      settlingRef.current = false;
+      walkingRef.current = false;
+      isFlyingRef.current = false;
+      isTakingOffRef.current = false;
+      flightClipRef.current = null;
     };
 
     const start = window.setTimeout(() => {
@@ -707,63 +859,195 @@ export default function BirdBotAssistant() {
             }
             appliedWingWeight = restWingWeight;
           };
-          const play = (name: string): void => {
-            if (reducedMotionRef.current || disposed || !mixer) return;
+          // Every embedded clip is driven by the centralized registry: loop
+          // settings, priorities and cooldowns all come from birdbot-motion.
+          const clipDurations = new Map<string, number>();
+          for (const clip of gltf.animations) clipDurations.set(clip.name, clip.duration);
+          // Crossfades are slow enough to read as breathing, not cuts.
+          const FADE_SECONDS = 0.22;
+          // Clips that belong to the folded/open rest family, which on older
+          // models without FoldedIdle still need the additive wing fold.
+          const REST_FOLD_CLIPS = ['Idle', 'FoldedIdle', 'Blink', 'LookAround'];
+          let settleTimer: number | null = null;
+
+          const play = (name: string, timeScale = 1): void => {
+            if (!shouldAnimateBird({ reducedMotion: reducedMotionRef.current, disposed }) || !mixer) return;
             const next = actions.get(name);
             if (!next) return;
+            const config = CLIP_PLAYBACK[name] ?? { loop: 'once' as const };
             activeClipName = name;
-            restWingTarget = !hasEmbeddedRestFold && (name === 'Idle' || name === 'Blink' || name === 'LookAround') ? 1 : 0;
-            if (activeAction && activeAction !== next) activeAction.fadeOut(0.18);
+            restWingTarget = !hasEmbeddedRestFold && REST_FOLD_CLIPS.includes(name) ? 1 : 0;
+            if (activeAction && activeAction !== next) activeAction.fadeOut(FADE_SECONDS);
             next.reset();
-            if (name === 'Idle' || name === 'Fly' || name === 'Talk') {
-              next.setLoop(THREE.LoopRepeat, Infinity);
-              next.clampWhenFinished = name === 'Idle';
-            } else if (name === 'Wave') {
-              next.setLoop(THREE.LoopRepeat, 3);
-              next.clampWhenFinished = true;
+            next.timeScale = timeScale;
+            if (config.loop === 'repeat') {
+              next.setLoop(THREE.LoopRepeat, config.repeats ?? Infinity);
+              next.clampWhenFinished = false;
             } else {
               next.setLoop(THREE.LoopOnce, 1);
               next.clampWhenFinished = true;
             }
-            next.fadeIn(0.18).play();
+            next.fadeIn(FADE_SECONDS).play();
             activeAction = next;
           };
           // Every state change funnels through the shared priority table so a
           // chat signal cannot knock the bird out of a flight, and an idle
-          // flourish cannot interrupt speech.
+          // flourish cannot interrupt speech or the landing settle.
           const request = (name: string): void => {
-            // The takeoff crouch is part of the flight, not a competing state:
-            // during that beat an idle flourish, hover or bubble must not cut
-            // it short, so every request resolves to the anticipation clip.
-            const resolved = isTakingOffRef.current
-              ? 'Hop'
-              : resolveAnimation([isFlyingRef.current ? 'Fly' : null, name], 'Idle');
+            if (!shouldAnimateBird({ reducedMotion: reducedMotionRef.current, disposed })) return;
+            if (devAuditionRef.current) return;
+            const now = performance.now();
+            const travelling = isFlyingRef.current || isTakingOffRef.current;
+            // A user-requested trick owns the bird until its queue drains;
+            // travel still takes over, and flyTo clears the queue.
+            if (demoQueueRef.current.length > 0 && !travelling) return;
+            if (settlingRef.current && !travelling) {
+              if ((ANIMATION_PRIORITY[name] ?? 0) < ANIMATION_PRIORITY.FoldSettle) return;
+            }
+            const resolved = resolveBirdAnimation({
+              takingOff: isTakingOffRef.current,
+              flying: isFlyingRef.current,
+              flightClip: flightClipRef.current,
+              requested: name,
+              chat: chatStateRef.current,
+              rest: restClipRef.current,
+            });
+            if (!travelling && !canPlayGesture(
+              resolved,
+              now,
+              gestureLastPlayedRef.current.get(resolved) ?? Number.NEGATIVE_INFINITY,
+            )) return;
             // Re-asking for the looping clip already running would restart it
             // mid-cycle, which reads as a stutter.
-            if (resolved === activeClipName && (resolved === 'Fly' || resolved === 'Idle' || resolved === 'Talk' || resolved === 'Hop')) return;
-            play(resolved);
+            if (resolved === activeClipName && LOOPING_CLIPS.includes(resolved)) return;
+            if (!travelling) gestureLastPlayedRef.current.set(resolved, now);
+            if (resolved === 'FoldSettle') {
+              settlingRef.current = true;
+              if (settleTimer !== null) window.clearTimeout(settleTimer);
+              settleTimer = window.setTimeout(() => {
+                settlingRef.current = false;
+                settleTimer = null;
+              }, 900);
+            }
+            // Directional glides follow the screen path instead of finishing
+            // their own timeline early or lingering after arrival.
+            const timeScale = isFlyingRef.current && resolved === flightClipRef.current
+              ? clipTimeScale((clipDurations.get(resolved) ?? 1) * 1000, flightMsRef.current)
+              : 1;
+            play(resolved, timeScale);
           };
           playClipRef.current = request;
+
+          // The visitor can deliberately ask for a show: a long press on the
+          // bird plays the full-body showcase once, then a short trick set.
+          const startTrickDemo = (): void => {
+            if (!shouldAnimateBird({ reducedMotion: reducedMotionRef.current, disposed })) return;
+            if (chatOpenRef.current || isFlyingRef.current || isTakingOffRef.current || walkingRef.current) return;
+            const now = performance.now();
+            if (!canPlayGesture('Everything', now, gestureLastPlayedRef.current.get('Everything') ?? Number.NEGATIVE_INFINITY)) return;
+            restClipRef.current = 'Idle';
+            gestureLastPlayedRef.current.set('Everything', now);
+            demoQueueRef.current = ['Dance', 'Peck', 'TailWag', 'Wave'];
+            play('Everything');
+          };
+          requestTrickRef.current = startTrickDemo;
 
           if (idleAction && !reducedMotionRef.current) {
             idleAction.reset();
             idleAction.setLoop(THREE.LoopRepeat, Infinity);
-            idleAction.clampWhenFinished = true;
+            idleAction.clampWhenFinished = false;
             idleAction.play();
             activeAction = idleAction;
             activeClipName = 'Idle';
           }
           mixer.addEventListener('finished', (event) => {
             const completed = event.action;
-            if (disposed || completed !== activeAction || !idleAction || reducedMotionRef.current) return;
-            if (completed !== idleAction) completed.stop();
-            activeAction = idleAction;
-            activeClipName = 'Idle';
-            restWingTarget = hasEmbeddedRestFold ? 0 : 1;
-            idleAction.reset();
-            idleAction.setLoop(THREE.LoopRepeat, Infinity);
-            idleAction.fadeIn(0.18).play();
+            if (disposed || completed !== activeAction || !mixer || reducedMotionRef.current) return;
+            if (isFlyingRef.current || isTakingOffRef.current) return;
+            const completedName = activeClipName ?? 'Idle';
+            restClipRef.current = restAfterClip(completedName, restClipRef.current);
+            const queued = demoQueueRef.current.shift();
+            if (queued) {
+              gestureLastPlayedRef.current.set(queued, performance.now());
+              play(queued);
+              return;
+            }
+            play(restClipRef.current);
           });
+
+          // Dev-only clip audition: plays every animation embedded in the
+          // loaded GLB once and reports whether it advanced, rendered and (for
+          // one-shots) finished. Vite folds import.meta.env.DEV to false in a
+          // production build, so none of this ships.
+          if (import.meta.env.DEV) {
+            const sleep = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
+            const auditionAll = async (): Promise<{
+              clips: Array<{
+                clip: string;
+                loop: boolean;
+                durationMs: number;
+                advanced: boolean;
+                finished: boolean | null;
+                rendered: boolean;
+                error: string | null;
+              }>;
+              runtimeErrors: string[];
+            }> => {
+              devAuditionRef.current = true;
+              const clips: Array<{
+                clip: string;
+                loop: boolean;
+                durationMs: number;
+                advanced: boolean;
+                finished: boolean | null;
+                rendered: boolean;
+                error: string | null;
+              }> = [];
+              const runtimeErrors: string[] = [];
+              const onError = (event: ErrorEvent): void => { runtimeErrors.push(event.message); };
+              window.addEventListener('error', onError);
+              try {
+                for (const name of Array.from(actions.keys())) {
+                  const action = actions.get(name);
+                  if (!action) continue;
+                  const loop = (CLIP_PLAYBACK[name]?.loop ?? 'once') === 'repeat';
+                  const durationMs = Math.round((clipDurations.get(name) ?? 0) * 1000);
+                  const sampleMs = loop ? 650 : Math.min(durationMs + 300, 7000);
+                  const startFrame = renderer?.info.render.frame ?? 0;
+                  let finished = false;
+                  let error: string | null = null;
+                  const onFinished = (event: { action: AnimationAction }): void => {
+                    if (event.action === action) finished = true;
+                  };
+                  mixer?.addEventListener('finished', onFinished);
+                  try {
+                    play(name);
+                  } catch (caught) {
+                    error = caught instanceof Error ? caught.message : String(caught);
+                  }
+                  await sleep(sampleMs);
+                  mixer?.removeEventListener('finished', onFinished);
+                  clips.push({
+                    clip: name,
+                    loop,
+                    durationMs,
+                    advanced: action.time > 0.02,
+                    finished: loop ? null : finished,
+                    rendered: (renderer?.info.render.frame ?? 0) > startFrame,
+                    error,
+                  });
+                }
+              } finally {
+                window.removeEventListener('error', onError);
+                devAuditionRef.current = false;
+                restClipRef.current = 'Idle';
+                play('Idle');
+              }
+              return { clips, runtimeErrors };
+            };
+            (window as unknown as { __pawnestBirdClipAudition?: () => Promise<unknown> })
+              .__pawnestBirdClipAudition = auditionAll;
+          }
 
           const resize = (): void => {
             const width = Math.max(1, canvas.clientWidth || 96);
@@ -819,7 +1103,7 @@ export default function BirdBotAssistant() {
               activeClipName = null;
               renderer?.render(scene, camera);
             } else {
-              play('Idle');
+              request('Idle');
               if (!chatOpenRef.current && !document.hidden) {
                 animationFrameRef.current = window.requestAnimationFrame(renderFrame);
               }
@@ -841,20 +1125,72 @@ export default function BirdBotAssistant() {
           removeVisibilityListener = () => document.removeEventListener('visibilitychange', onVisibility);
 
           // Small, randomized idle gestures keep the bird from feeling looped.
+          // A second, much slower timer adds the rare flourish, and a third
+          // folds the wings once the visitor has left the bird alone a while.
           let idleTimer: number | null = null;
+          let funTimer: number | null = null;
+          let foldedTimer: number | null = null;
+          let lastActivityAt = performance.now();
+          const idleQuiet = (): boolean => (
+            !document.hidden
+            && !reducedMotionRef.current
+            && !chatOpenRef.current
+            && !isFlyingRef.current
+            && !isTakingOffRef.current
+            && !walkingRef.current
+            && demoQueueRef.current.length === 0
+            // Only add a flourish between gestures, never on top of a greeting
+            // or a landing beat that is still finishing.
+            && (activeClipName === null || ['Idle', 'FoldedIdle', 'Talk', 'Listening', 'Thinking'].includes(activeClipName))
+          );
           const scheduleIdleGesture = (): void => {
             if (disposed) return;
             idleTimer = window.setTimeout(() => {
-              if (!document.hidden && !reducedMotionRef.current && !chatOpenRef.current && !isFlyingRef.current) {
-                request(chooseIdleGesture(Math.random()));
-              }
+              if (idleQuiet()) request(chooseIdleGesture(Math.random()));
               scheduleIdleGesture();
             }, nextIdleDelay(Math.random()));
           };
+          const scheduleFunGesture = (): void => {
+            if (disposed) return;
+            funTimer = window.setTimeout(() => {
+              if (idleQuiet()) {
+                const gesture = chooseFunGesture(Math.random());
+                if (gesture) request(gesture);
+              }
+              scheduleFunGesture();
+            }, nextFunDelay(Math.random()));
+          };
+          const watchForQuiet = (): void => {
+            if (disposed) return;
+            if (!idleQuiet()) return;
+            const nextRest = restClipFor({ quietMs: performance.now() - lastActivityAt });
+            if (nextRest === 'FoldedIdle' && restClipRef.current !== 'FoldedIdle') {
+              restClipRef.current = 'FoldedIdle';
+              if (activeClipName === 'Idle' || activeClipName === 'FoldedIdle') request('Idle');
+            }
+          };
+          // A real interaction wakes a folded bird: everything else in the page
+          // carrying on must not leave it locked in the resting pose.
+          const onActivity = (): void => {
+            lastActivityAt = performance.now();
+            if (restClipRef.current !== 'FoldedIdle') return;
+            if (isFlyingRef.current || isTakingOffRef.current || walkingRef.current) return;
+            restClipRef.current = 'Idle';
+            request('Idle');
+          };
           scheduleIdleGesture();
+          scheduleFunGesture();
+          foldedTimer = window.setInterval(watchForQuiet, 15000);
+          window.addEventListener('pointerdown', onActivity, { passive: true });
+          window.addEventListener('keydown', onActivity);
           const previousRemoveVisibility = removeVisibilityListener;
           removeVisibilityListener = () => {
             if (idleTimer !== null) window.clearTimeout(idleTimer);
+            if (funTimer !== null) window.clearTimeout(funTimer);
+            if (foldedTimer !== null) window.clearInterval(foldedTimer);
+            if (settleTimer !== null) window.clearTimeout(settleTimer);
+            window.removeEventListener('pointerdown', onActivity);
+            window.removeEventListener('keydown', onActivity);
             previousRemoveVisibility?.();
           };
 
@@ -914,9 +1250,32 @@ export default function BirdBotAssistant() {
 
   useEffect(() => () => {
     if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
   }, []);
 
+  const cancelLongPress = (): void => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+  // Press and hold the bird to ask it for a trick. The click that follows is
+  // swallowed, so a deliberate show never also opens the chat panel.
+  const beginLongPress = (): void => {
+    cancelLongPress();
+    longPressFiredRef.current = false;
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressFiredRef.current = true;
+      requestTrickRef.current();
+    }, 700);
+  };
+
   const handleClick = (): void => {
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
     showBubble("Let's chat! ✨", 1200);
     unlockSound();
     if (mascot.sound && isSoundEnabled()) playChirp();
@@ -938,10 +1297,15 @@ export default function BirdBotAssistant() {
         type="button"
         className="birdbot-button"
         onClick={handleClick}
-        onPointerEnter={() => playClipRef.current('LookAround')}
+        onPointerEnter={() => playClipRef.current(chooseHoverClip(Math.random()))}
         onPointerDown={(event) => {
           if (event.pointerType === 'touch') playClipRef.current('Happy');
+          beginLongPress();
         }}
+        onPointerUp={cancelLongPress}
+        onPointerLeave={cancelLongPress}
+        onPointerCancel={cancelLongPress}
+        title="Ask Aseel — press and hold for a trick"
         aria-label="Ask Aseel, the PawNest concierge"
         aria-expanded={chatOpen}
         aria-controls="aseel-panel"
