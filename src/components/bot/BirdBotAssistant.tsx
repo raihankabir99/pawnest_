@@ -125,6 +125,9 @@ export default function BirdBotAssistant() {
   const gestureLastPlayedRef = useRef<Map<string, number>>(new Map());
   const demoQueueRef = useRef<string[]>([]);
   const requestTrickRef = useRef<() => void>(() => undefined);
+  // Dev only: while the clip audition harness is sweeping the model, roaming
+  // flights must not queue requests over the clip under test.
+  const devAuditionRef = useRef(false);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
   const greetedRoutesRef = useRef<Set<string>>(new Set());
@@ -757,6 +760,10 @@ export default function BirdBotAssistant() {
       renderFrameRef.current = () => undefined;
       requestTrickRef.current = () => undefined;
       demoQueueRef.current.length = 0;
+      devAuditionRef.current = false;
+      if (import.meta.env.DEV) {
+        delete (window as unknown as { __pawnestBirdClipAudition?: unknown }).__pawnestBirdClipAudition;
+      }
       settlingRef.current = false;
       walkingRef.current = false;
       isFlyingRef.current = false;
@@ -888,6 +895,7 @@ export default function BirdBotAssistant() {
           // flourish cannot interrupt speech or the landing settle.
           const request = (name: string): void => {
             if (!shouldAnimateBird({ reducedMotion: reducedMotionRef.current, disposed })) return;
+            if (devAuditionRef.current) return;
             const now = performance.now();
             const travelling = isFlyingRef.current || isTakingOffRef.current;
             // A user-requested trick owns the bird until its queue drains;
@@ -966,6 +974,80 @@ export default function BirdBotAssistant() {
             }
             play(restClipRef.current);
           });
+
+          // Dev-only clip audition: plays every animation embedded in the
+          // loaded GLB once and reports whether it advanced, rendered and (for
+          // one-shots) finished. Vite folds import.meta.env.DEV to false in a
+          // production build, so none of this ships.
+          if (import.meta.env.DEV) {
+            const sleep = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
+            const auditionAll = async (): Promise<{
+              clips: Array<{
+                clip: string;
+                loop: boolean;
+                durationMs: number;
+                advanced: boolean;
+                finished: boolean | null;
+                rendered: boolean;
+                error: string | null;
+              }>;
+              runtimeErrors: string[];
+            }> => {
+              devAuditionRef.current = true;
+              const clips: Array<{
+                clip: string;
+                loop: boolean;
+                durationMs: number;
+                advanced: boolean;
+                finished: boolean | null;
+                rendered: boolean;
+                error: string | null;
+              }> = [];
+              const runtimeErrors: string[] = [];
+              const onError = (event: ErrorEvent): void => { runtimeErrors.push(event.message); };
+              window.addEventListener('error', onError);
+              try {
+                for (const name of Array.from(actions.keys())) {
+                  const action = actions.get(name);
+                  if (!action) continue;
+                  const loop = (CLIP_PLAYBACK[name]?.loop ?? 'once') === 'repeat';
+                  const durationMs = Math.round((clipDurations.get(name) ?? 0) * 1000);
+                  const sampleMs = loop ? 650 : Math.min(durationMs + 300, 7000);
+                  const startFrame = renderer?.info.render.frame ?? 0;
+                  let finished = false;
+                  let error: string | null = null;
+                  const onFinished = (event: { action: AnimationAction }): void => {
+                    if (event.action === action) finished = true;
+                  };
+                  mixer?.addEventListener('finished', onFinished);
+                  try {
+                    play(name);
+                  } catch (caught) {
+                    error = caught instanceof Error ? caught.message : String(caught);
+                  }
+                  await sleep(sampleMs);
+                  mixer?.removeEventListener('finished', onFinished);
+                  clips.push({
+                    clip: name,
+                    loop,
+                    durationMs,
+                    advanced: action.time > 0.02,
+                    finished: loop ? null : finished,
+                    rendered: (renderer?.info.render.frame ?? 0) > startFrame,
+                    error,
+                  });
+                }
+              } finally {
+                window.removeEventListener('error', onError);
+                devAuditionRef.current = false;
+                restClipRef.current = 'Idle';
+                play('Idle');
+              }
+              return { clips, runtimeErrors };
+            };
+            (window as unknown as { __pawnestBirdClipAudition?: () => Promise<unknown> })
+              .__pawnestBirdClipAudition = auditionAll;
+          }
 
           const resize = (): void => {
             const width = Math.max(1, canvas.clientWidth || 96);
