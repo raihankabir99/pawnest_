@@ -652,7 +652,7 @@ export default function BirdBotAssistant() {
           fillLight.position.set(3, 0.5, 2);
           scene.add(fillLight);
 
-          const gltf = await new GLTFLoader().loadAsync('/models/birdbot.glb');
+          const gltf = await new GLTFLoader().loadAsync('/models/birdbot-folded-glide-realistic.glb');
           if (disposed) {
             disposeGltfScene(gltf.scene);
             return;
@@ -672,9 +672,10 @@ export default function BirdBotAssistant() {
           const actions = new Map<string, AnimationAction>();
           for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
           idleAction = actions.get('Idle') ?? actions.values().next().value ?? null;
-          // Rested wings: on calm clips the folded wing bones are eased down so
-          // the bird sits with its wings tucked instead of held out.
-          let restWingTarget = 1;
+          // Use embedded folded-rest tracks when available; keep the additive
+          // offset for older models without a FoldedIdle clip.
+          const hasEmbeddedRestFold = actions.has('FoldedIdle');
+          let restWingTarget = hasEmbeddedRestFold ? 0 : 1;
           let restWingWeight = 0;
           let appliedWingWeight = 0;
           const wingFoldSpecs: Array<[string, number]> = [
@@ -711,7 +712,7 @@ export default function BirdBotAssistant() {
             const next = actions.get(name);
             if (!next) return;
             activeClipName = name;
-            restWingTarget = name === 'Idle' || name === 'Blink' || name === 'LookAround' ? 1 : 0;
+            restWingTarget = !hasEmbeddedRestFold && (name === 'Idle' || name === 'Blink' || name === 'LookAround') ? 1 : 0;
             if (activeAction && activeAction !== next) activeAction.fadeOut(0.18);
             next.reset();
             if (name === 'Idle' || name === 'Fly' || name === 'Talk') {
@@ -758,7 +759,7 @@ export default function BirdBotAssistant() {
             if (completed !== idleAction) completed.stop();
             activeAction = idleAction;
             activeClipName = 'Idle';
-            restWingTarget = 1;
+            restWingTarget = hasEmbeddedRestFold ? 0 : 1;
             idleAction.reset();
             idleAction.setLoop(THREE.LoopRepeat, Infinity);
             idleAction.fadeIn(0.18).play();
