@@ -25,7 +25,8 @@ import { MASCOT_ASK_EVENT, announceConciergeClosed, signalMascotBehavior } from 
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 import BirdAvatar from './BirdAvatar';
 import {
-  playChirp,
+  isSiteActive,
+  playBirdCall,
   setSoundEnabled,
   unlockSound,
   useSoundEnabled,
@@ -139,6 +140,14 @@ export default function ChatBot() {
     if (open) track('chat_open', { path: window.location.pathname });
   }, [open]);
 
+  // The bird greets the visitor as the panel opens — it is a tap, so the
+  // browser's activation window is still open. Both the desk's switches and
+  // the visitor's mute apply, and reduced motion keeps it quiet.
+  useEffect(() => {
+    if (!open || !bot.mascot.sound || !bot.mascot.voice) return;
+    playBirdCall();
+  }, [open, bot.mascot.sound, bot.mascot.voice]);
+
   // Screen readers hear the concierge's latest reply without losing focus.
   useEffect(() => {
     const last = messages[messages.length - 1];
@@ -163,7 +172,11 @@ export default function ChatBot() {
     setSoundEnabled(next);
     if (next) {
       unlockSound();
-      window.setTimeout(playChirp, 160);
+      // A short preview of exactly what was just switched on — but only if the
+      // visitor is still looking at the page when it fires.
+      window.setTimeout(() => {
+        if (bot.mascot.voice && isSiteActive()) playBirdCall();
+      }, 160);
     }
   };
 
@@ -338,6 +351,8 @@ export default function ChatBot() {
           });
         }
         syncTranscript(conversation, path);
+        // The reply arrives in Aseel's own voice, once per answer.
+        if (bot.mascot.sound && bot.mascot.voice) playBirdCall();
         setThinking(false);
       })();
     }, 720);

@@ -95,6 +95,8 @@ export interface MascotSettings {
   chatter: boolean;
   peekaboo: boolean;
   sound: boolean;
+  /** The recorded bird call in public/sounds, with the synth chirp as fallback. */
+  voice: boolean;
   slideOnScroll: boolean;
   avoidContent: boolean;
   dwellSeconds: number;
@@ -141,6 +143,7 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   chatter: true,
   peekaboo: true,
   sound: true,
+  voice: true,
   slideOnScroll: true,
   avoidContent: true,
   dwellSeconds: 2.6,
@@ -169,6 +172,7 @@ const MASCOT_FLAGS = [
   'chatter',
   'peekaboo',
   'sound',
+  'voice',
   'slideOnScroll',
   'avoidContent',
 ] as const;

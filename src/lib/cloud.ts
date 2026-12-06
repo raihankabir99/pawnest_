@@ -11,14 +11,17 @@
  */
 import { setKnowledgeSyncHandler } from './botStore';
 import type { BotCategory, BotConversation, BotEntry, BotMiss } from './botStore';
-import type { CartLine, Inquiry, InquiryType, OrderStatus, StoredOrder } from '../types';
+import type { CartLine, Inquiry, OrderStatus, StoredOrder } from '../types';
 import {
   STORAGE_KEYS,
   configureCloudReader,
   driver,
   hydrateFromCloud,
 } from './persistence';
-import { mergeCloudInquiries, updateInquiry } from './inquiries';
+import {
+  updateInquiry,
+  mergeCloudInquiries,
+} from './inquiries';
 import { mergeCloudOrders, updateOrder } from './orders';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { uuid } from './ids';
@@ -35,7 +38,7 @@ const bool = (value: unknown, fallback = false): boolean =>
   typeof value === 'boolean' ? value : fallback;
 
 const INQUIRY_STATUSES = new Set(['new', 'contacted', 'closed']);
-const INQUIRY_TYPES = new Set<InquiryType>(['bird', 'product', 'visit', 'general']);
+const INQUIRY_TYPES = new Set(['bird', 'product', 'visit', 'general']);
 const ORDER_STATUSES = new Set<OrderStatus>([
   'draft',
   'sent_whatsapp',
@@ -107,8 +110,9 @@ function inquiryFromRow(row: Row): Inquiry {
   return {
     id: str(row.id) || `inq-${Date.now()}`,
     remoteId: str(row.id) || undefined,
-    type: INQUIRY_TYPES.has(topic as InquiryType) ? (topic as InquiryType) : 'general',
+    type: INQUIRY_TYPES.has(topic as Inquiry['type']) ? (topic as Inquiry['type']) : 'general',
     referenceId: str(row.item_ref) || undefined,
+    reference: str(row.reference_code) || undefined,
     fullName: str(row.name),
     phone: str(row.phone),
     email: str(row.email) || undefined,
@@ -326,12 +330,12 @@ export async function pullDesk(): Promise<DeskSnapshot | null> {
     pullKnowledge(),
   ]);
 
-  mergeCloudInquiries(inquiries);
-  mergeCloudOrders(orders);
+  mergeCloudInquiries(inquiries ?? []);
+  mergeCloudOrders(orders ?? []);
 
   return {
-    inquiries,
-    orders,
+    inquiries: inquiries ?? [],
+    orders: orders ?? [],
     conversations: conversations ?? [],
     misses: misses ?? [],
     knowledge: knowledge ?? [],
@@ -343,12 +347,19 @@ export async function pullDesk(): Promise<DeskSnapshot | null> {
  * Push
  * ------------------------------------------------------------------ */
 
+/** Push a staff edit back to the shared inbox. Local status/notes live on
+ * `inquiry.id` until this runs; the remote row is keyed by `inquiry.remoteId`.
+ */
 export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
   if (!supabase) return false;
   if (inquiry.remoteId) {
     const { error } = await supabase
       .from('inquiries')
-      .update({ status: inquiry.status, staff_notes: inquiry.staffNotes ?? null })
+      .update({
+        status: inquiry.status,
+        staff_notes: inquiry.staffNotes ?? null,
+        ...(inquiry.reference ? { reference_code: inquiry.reference } : {}),
+      })
       .eq('id', inquiry.remoteId);
     return !error;
   }
@@ -365,6 +376,7 @@ export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
       city: inquiry.city ?? null,
       topic: inquiry.topic ?? inquiry.type,
       item_ref: inquiry.referenceId ?? null,
+      reference_code: inquiry.reference ?? null,
       preferred_date: inquiry.preferredDate ?? null,
       message: inquiry.message,
       status: inquiry.status,
@@ -375,6 +387,7 @@ export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
   updateInquiry(inquiry.id, { remoteId });
   return true;
 }
+
 
 export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
   if (!supabase) return false;

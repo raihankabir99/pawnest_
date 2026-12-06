@@ -224,12 +224,20 @@ export interface ShowroomSlot {
   /** Human label such as `Sat 5 Dec · 9:00 AM`. */
   label: string;
   endLabel: string;
+  /** Eight-digit local date, padded with zeros so it is a safe `min`/`max` boundary for `<input type="date">`. */
+  minDate: string;
+  /** Eight-digit local date, padded with zeros so it is a safe `max` boundary for `<input type="date">`. */
+  maxDate: string;
 }
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function eightDigits(date: Date): string {
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
 }
 
 function slotLabel(date: Date, minutes: number): string {
@@ -256,6 +264,8 @@ function slotsForDate(date: Date): ShowroomSlot[] {
         time: toClock(start),
         label: slotLabel(at, start),
         endLabel: toClock12(start + VISIT_SLOT_MINUTES),
+        minDate: eightDigits(date),
+        maxDate: eightDigits(new Date(date.getTime() + 21 * 24 * 60 * 60 * 1000)),
       });
     }
   }
@@ -265,12 +275,14 @@ function slotsForDate(date: Date): ShowroomSlot[] {
 /** The next `count` bookable slots, starting at least an hour from `from`. */
 export function upcomingSlots(from: Date = new Date(), count = 6): ShowroomSlot[] {
   const earliest = new Date(from.getTime() + 60 * 60 * 1000);
+  const now = new Date();
   const slots: ShowroomSlot[] = [];
   for (let dayOffset = 0; dayOffset <= 21 && slots.length < count; dayOffset += 1) {
     const day = new Date(earliest.getTime());
     day.setDate(day.getDate() + dayOffset);
     for (const slot of slotsForDate(day)) {
       if (new Date(slot.iso).getTime() <= earliest.getTime()) continue;
+      if (new Date(slot.iso).getTime() <= now.getTime()) continue;
       slots.push(slot);
       if (slots.length >= count) break;
     }

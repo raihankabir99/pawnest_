@@ -4,6 +4,7 @@
   "chatter": true,
   "peekaboo": true,
   "sound": true,
+  "voice": true,
   "slideOnScroll": true,
   "avoidContent": true,
   "dwellSeconds": 2.6,

@@ -157,6 +157,8 @@ export interface Inquiry {
   id: string;
   type: InquiryType;
   referenceId?: string;
+  /** Client-assigned reference like `PN-26-0001`, echoed in WhatsApp handoffs and desk views. */
+  reference?: string;
   fullName: string;
   phone: string;
   /** Optional — the desk can follow up by email as well as WhatsApp. */

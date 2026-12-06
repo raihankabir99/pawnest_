@@ -91,8 +91,8 @@ export const waMessages = {
     `Hello, I would like to ask about the “${name}” bundle, its contents and delivery.`,
   visit: () => 'Hello, I would like to book a private visit to the PawNest showroom in Al Hofuf.',
   /** A form inquiry that could not be delivered to an endpoint. */
-  inquiry: (summary: string) =>
-    `Hello PawNest — I have sent a private inquiry and would like to confirm it here:\n\n${summary}\n\nPlease reply when you have a moment.`,
+  inquiry: (summary: string, reference?: string) =>
+    `Hello PawNest — I have sent private enquiry ${reference ?? ''} and would like to confirm it here:\n\n${summary}\n\nPlease reply when you have a moment.`,
   order: (reference: string, summary: string) =>
     `Hello PawNest — I would like to confirm order ${reference}:\n\n${summary}\n\nPlease confirm stock, delivery and the payment method.`,
 };

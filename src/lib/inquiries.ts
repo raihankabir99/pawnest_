@@ -9,8 +9,14 @@
 import { useSyncExternalStore } from 'react';
 import type { Inquiry } from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
+import { isSupabaseConfigured, supabase } from './supabase';
+import { uuid } from './ids';
 
 const EVENT = 'pawnest:inquiries';
+
+function isServer(): boolean {
+  return typeof window === 'undefined';
+}
 
 let cache: Inquiry[] | null = null;
 
@@ -77,15 +83,31 @@ export function mergeCloudInquiries(remote: Inquiry[]): void {
   const local = snapshot();
   const byId = new Map<string, Inquiry>();
   for (const inquiry of local) byId.set(inquiry.remoteId ?? inquiry.id, inquiry);
+  const sorted: Inquiry[] = [];
   for (const inquiry of remote) {
     const existing = byId.get(inquiry.remoteId ?? inquiry.id);
-    byId.set(inquiry.remoteId ?? inquiry.id, existing ? { ...existing, ...inquiry } : inquiry);
+    const merged: Inquiry = existing
+      ? {
+          ...inquiry,
+          // Local staff edits are only overwritten once they have been pushed
+          // to the shared database through `syncInquiryRecord`.
+          staffNotes: inquiry.staffNotes ?? existing.staffNotes ?? undefined,
+          ...(inquiry.status !== 'new' ? {} : { status: existing.status ?? inquiry.status}),
+        }
+      : inquiry;
+    byId.set(inquiry.remoteId ?? inquiry.id, merged);
+    sorted.push(merged);
   }
-  persist([...byId.values()]);
+  // Keep every local row that did not arrive from the server.
+  for (const inquiry of byId.values()) {
+    if (!sorted.includes(inquiry)) sorted.push(inquiry);
+  }
+  sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  persist(sorted);
 }
 
 export function subscribeInquiries(listener: () => void): () => void {
-  if (!isBrowser()) return () => undefined;
+  if (isServer()) return () => undefined;
   const handler = () => listener();
   const storageHandler = (event: StorageEvent) => {
     if (event.key === STORAGE_KEYS.inquiries) invalidate();
