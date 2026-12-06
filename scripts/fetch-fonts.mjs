@@ -13,6 +13,9 @@ const UA =
 const FAMILIES = [
   { family: 'Cormorant Garamond', query: 'Cormorant+Garamond:ital,wght@0,400;0,600;1,400', slug: 'cormorant', subsets: ['latin'] },
   { family: 'Plus Jakarta Sans', query: 'Plus+Jakarta+Sans:wght@300..700', slug: 'jakarta', subsets: ['latin'] },
+  // Arabic UI face. Latin copy keeps Jakarta/Cormorant; this face is only
+  // fetched by the browser when Arabic glyphs are actually rendered.
+  { family: 'Cairo', query: 'Cairo:wght@400..700', slug: 'cairo', subsets: ['arabic'] },
 ];
 
 const OUT_DIR = path.join(process.cwd(), 'public', 'fonts');

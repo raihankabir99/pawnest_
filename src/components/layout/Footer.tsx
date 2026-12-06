@@ -12,6 +12,7 @@ import {
 } from '../../lib/whatsapp';
 import { SHOWROOM_FOOTER_PILLS } from '../../lib/showroom';
 import { isValidEmail, submitNewsletter, type SubmissionTransport } from '../../lib/submissions';
+import { pickText } from '../../i18n/localize';
 import { track } from '../../lib/analytics';
 import BrandMark from '../brand/BrandMark';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
@@ -19,7 +20,7 @@ import WhatsAppIcon from '../ui/WhatsAppIcon';
 const PAYMENTS = ['mada', 'Apple Pay', 'VISA', 'Mastercard'];
 
 export default function Footer() {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState<SubmissionTransport | null>(null);
   const [error, setError] = useState('');
@@ -29,7 +30,7 @@ export default function Footer() {
   const handleSubscribe = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!isValidEmail(email)) {
-      setError('Enter a valid email address');
+      setError('footer.emailInvalid');
       return;
     }
     setError('');
@@ -61,9 +62,10 @@ export default function Footer() {
               {SHOWROOM_FOOTER_PILLS.map((label) => (
                 <span
                   key={label}
+                  lang={lang}
                   className="whitespace-nowrap rounded-full border border-ivory/15 px-2.5 py-1 text-[10px] leading-none text-ivory/70"
                 >
-                  {label}
+                  {pickText(label, lang)}
                 </span>
               ))}
             </div>
@@ -144,15 +146,13 @@ export default function Footer() {
             </form>
             {error && (
               <p role="alert" className="mt-2 text-[11px] text-gold-soft">
-                {error}
+                {t(error)}
               </p>
             )}
             {subscribed && (
               <p role="status" className="mt-2 max-w-md text-[11px] leading-relaxed text-gold-soft">
                 {t('footer.subscribed')}
-                {subscribed === 'fallback' ?
-                  ' — saved on this device only. Message the showroom on WhatsApp and we will add you to the list today.'
-                  : '.'}
+                {subscribed === 'fallback' ? ` — ${t('footer.savedLocally')}` : '.'}
               </p>
             )}
           </div>

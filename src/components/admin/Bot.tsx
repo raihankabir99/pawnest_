@@ -427,7 +427,7 @@ export default function BotView() {
                       <button
                         type="button"
                         onClick={() => setSelectedId(conversation.id)}
-                        className={`flex w-full flex-col gap-1 px-4 py-3 text-left transition ${
+                        className={`flex w-full flex-col gap-1 px-4 py-3 text-start transition ${
                           conversation.id === selected?.id ? 'bg-emerald-mist/70' : 'hover:bg-ivory'
                         }`}
                       >
@@ -670,7 +670,7 @@ export default function BotView() {
                 >
                   <span
                     className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                      bot.settings.enabled ? 'left-[22px]' : 'left-0.5'
+                      bot.settings.enabled ? 'start-[22px]' : 'start-0.5'
                     }`}
                   />
                 </button>

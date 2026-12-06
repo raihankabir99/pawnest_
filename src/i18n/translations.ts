@@ -1,4 +1,5 @@
-import type { Bilingual } from '../types';
+import type { Bilingual, Lang } from '../types';
+import { arDict } from './ar';
 import {
   SHOWROOM,
   SHOWROOM_HOURS_FRIDAY_LABEL,
@@ -70,6 +71,8 @@ const dict: Record<string, Leaf> = {
     all: { en: 'All' },
     learnMore: { en: 'Learn more' },
     showroomOnly: { en: 'Showroom only' },
+    visit: { en: 'Visit' },
+    skipToContent: { en: 'Skip to content' },
   },
   nav: {
     shop: { en: 'Shop' },
@@ -194,6 +197,7 @@ const dict: Record<string, Leaf> = {
     perks: {
       en: 'Sealed jars · Clear batch dates · Climate-controlled delivery',
     },
+    vetNote: { en: 'Recipes recommended by avian veterinarians.' },
   },
   habitats: {
     eyebrow: { en: 'Avian architecture' },
@@ -293,6 +297,10 @@ const dict: Record<string, Leaf> = {
     emailPlaceholder: { en: 'Your email address' },
     subscribe: { en: 'Subscribe' },
     subscribed: { en: 'You are on the list — thank you' },
+    emailInvalid: { en: 'Enter a valid email address' },
+    savedLocally: {
+      en: 'saved on this device only. Message the showroom on WhatsApp and we will add you to the list today.',
+    },
     paymentsTitle: { en: 'Accepted payment methods' },
     paymentsNote: {
       en: 'Visual placeholders only — final payment is arranged via WhatsApp or in the showroom in this prototype.',
@@ -427,6 +435,7 @@ const dict: Record<string, Leaf> = {
     referenceNote: {
       en: 'Keep this reference — quote it on WhatsApp or in the showroom to follow your order.',
     },
+    freeDeliveryRemaining: { en: 'Add {amount} for free Al Ahsa delivery' },
   },
   wishlistPage: {
     title: { en: 'Your wishlist' },
@@ -518,6 +527,10 @@ const dict: Record<string, Leaf> = {
     showroomTitle: { en: 'Showroom details' },
     mapTitle: { en: 'Al Hofuf location' },
     responseTime: { en: 'Average reply: under 15 minutes' },
+    savedLocally: {
+      en: 'This inquiry is saved on this device. Send it on WhatsApp now so the desk receives it today — your message is already written for you.',
+    },
+    nextVisits: { en: 'Next available visits' },
   },
   search: {
     title: { en: 'Search the boutique' },
@@ -549,6 +562,8 @@ const dict: Record<string, Leaf> = {
     arabic: { en: 'Arabic' },
     english: { en: 'English' },
     label: { en: 'Language' },
+    shortAr: { en: 'ع' },
+    shortEn: { en: 'EN' },
   },
   matcher: {
     eyebrow: { en: 'A considered match' },
@@ -680,6 +695,16 @@ const dict: Record<string, Leaf> = {
     published: { en: 'Published' },
     empty: { en: 'No guides in this section' },
   },
+  meta: {
+    birdProfile: { en: ' · Bird profile · PawNest' },
+    birdsFallback: { en: 'Birds · PawNest' },
+    birdsFallbackDesc: { en: 'The PawNest collection.' },
+    productFallback: { en: 'Shop · PawNest' },
+    productFallbackDesc: { en: 'The PawNest shop.' },
+    journalSuffix: { en: ' · Care Journal' },
+    journalFallback: { en: 'Care Journal' },
+    journalFallbackDesc: { en: 'Care guides from PawNest.' },
+  },
   admin: {
     title: { en: 'Boutique desk' },
     subtitle: { en: 'Customer inquiries, order drafts and the concierge, in one place.' },
@@ -709,6 +734,37 @@ const dict: Record<string, Leaf> = {
     confirmClear: { en: 'Local records will be deleted. Continue?' },
     refresh: { en: 'Refresh' },
     refreshing: { en: 'Refreshing…' },
+    autoRefresh: { en: 'Auto-refresh' },
+    unanswered: { en: 'Unanswered' },
+    exportCsv: { en: 'Export CSV' },
+    allStatuses: { en: 'All statuses' },
+    of: { en: 'of' },
+    searchInquiries: { en: 'Search inquiries' },
+    searchInquiriesPlaceholder: { en: 'Search name, phone, reference…' },
+    searchOrders: { en: 'Search order drafts' },
+    searchOrdersPlaceholder: { en: 'Search reference, name, phone…' },
+    filterInquiries: { en: 'Filter inquiries by status' },
+    filterOrders: { en: 'Filter order drafts by status' },
+    noInquiryMatch: { en: 'No inquiries match this search or status.' },
+    noOrderMatch: { en: 'No order drafts match this search or status.' },
+    topMisses: { en: 'Top unanswered questions' },
+    emptyMisses: { en: 'Nothing missed yet — Aseel has matched every question.' },
+    turnIntoAnswer: { en: 'Turn into an answer' },
+    consentOnFile: { en: 'Consent on file' },
+    channels: {
+      whatsapp: { en: 'WhatsApp' },
+      call: { en: 'Call' },
+    },
+    aseelEyebrow: { en: 'Concierge assistant' },
+    aseelTitle: { en: 'Aseel — knowledge base, transcripts & controls' },
+    aseelBody: {
+      en: 'The bird that flies around the shop answers from the entries below. Every conversation is stored on this device and mirrored to the shared inbox when the project is configured, so you can read what visitors asked and turn misses into answers.',
+    },
+    mascotEyebrow: { en: 'Mascot intelligence' },
+    mascotTitle: { en: 'Aseel’s behaviour — live controls' },
+    mascotBody: {
+      en: 'The bird reads scrolling, reading, browsing and idle time, then answers each with its own habit. These switches decide how visible, how talkative and how quick it is, and they apply on the visitor’s next hop — no redeploy.',
+    },
     lastSynced: { en: 'Updated' },
     liveData: { en: 'Live — shared database' },
     localData: { en: 'This device only' },
@@ -718,6 +774,8 @@ const dict: Record<string, Leaf> = {
     saved: { en: 'Saved' },
     replyWhatsapp: { en: 'Reply on WhatsApp' },
     noContact: { en: 'No phone number on this record' },
+    unnamed: { en: 'Unnamed inquiry' },
+    stockNote: { en: 'Stock and delivery are confirmed by the desk before handover.' },
     missingCustomer: { en: 'Name and phone were not captured on this draft.' },
     statusHint: { en: 'Status and notes save locally first, then sync to Supabase when you are signed in.' },
     signInTitle: { en: 'Staff sign-in' },
@@ -777,10 +835,14 @@ function lookup(path: string): Bilingual | undefined {
   return undefined;
 }
 
-export function translate(path: string, vars?: Record<string, string | number>): string {
+export function translate(
+  path: string,
+  lang: Lang = 'en',
+  vars?: Record<string, string | number>,
+): string {
   const entry = lookup(path);
   if (!entry) return path;
-  let value = entry.en;
+  let value = lang === 'ar' ? (arDict[path] ?? entry.en) : entry.en;
   if (vars) {
     for (const [key, replacement] of Object.entries(vars)) {
       value = value.replace(new RegExp(`\\{${key}\\}`, 'g'), String(replacement));

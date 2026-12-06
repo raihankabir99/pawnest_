@@ -479,7 +479,7 @@ export default function Admin() {
                 onChange={(event) => setAutoRefresh(event.target.checked)}
                 className="h-3 w-3 accent-emerald"
               />
-              Auto-refresh
+              {t('admin.autoRefresh')}
             </label>
           )}
           <button
@@ -524,7 +524,7 @@ export default function Admin() {
           { icon: Inbox, label: t('admin.inquiries'), value: inquiries.length },
           { icon: ShoppingBag, label: t('admin.orders'), value: orders.length },
           { icon: Star, label: t('admin.reviews'), value: reviews.length },
-          { icon: MessageSquare, label: 'Unanswered', value: bot.misses.length },
+          { icon: MessageSquare, label: t('admin.unanswered'), value: bot.misses.length },
         ].map(({ icon: Icon, label, value }) => (
           <div key={label} className="flex items-center gap-3 rounded-2xl border border-hairline bg-white p-4">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sand text-gold-ink">
@@ -550,8 +550,8 @@ export default function Admin() {
             type="search"
             value={inquiryQuery}
             onChange={(event) => setInquiryQuery(event.target.value)}
-            placeholder="Search name, phone, reference…"
-            aria-label="Search inquiries"
+            placeholder={t('admin.searchInquiriesPlaceholder')}
+            aria-label={t('admin.searchInquiries')}
             className="input-field h-9 max-w-xs py-1.5 text-[12px]"
           />
           <select
@@ -559,10 +559,10 @@ export default function Admin() {
             onChange={(event) =>
               setInquiryFilter(event.target.value as Inquiry['status'] | 'all')
             }
-            aria-label="Filter inquiries by status"
+            aria-label={t('admin.filterInquiries')}
             className="input-field h-9 w-auto py-1.5 text-[12px]"
           >
-            <option value="all">All statuses</option>
+            <option value="all">{t('admin.allStatuses')}</option>
             {INQUIRY_FILTERS.map((status) => (
               <option key={status} value={status}>
                 {t(`admin.statuses.${status}`)}
@@ -576,10 +576,10 @@ export default function Admin() {
             className="btn-outline px-3 py-1.5 text-[10.5px]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Export CSV
+            {t('admin.exportCsv')}
           </button>
           <span className="text-[10px] tabular-nums text-stone">
-            {visibleInquiries.length} of {inquiries.length}
+            {visibleInquiries.length} {t('admin.of')} {inquiries.length}
           </span>
         </div>
         {inquiries.length === 0 ? (
@@ -588,7 +588,7 @@ export default function Admin() {
           </p>
         ) : visibleInquiries.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-dashed border-hairline bg-white p-6 text-[11.5px] text-stone">
-            No inquiries match this search or status.
+            {t('admin.noInquiryMatch')}
           </p>
         ) : (
           <ul className="mt-3 divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white">
@@ -613,17 +613,17 @@ export default function Admin() {
             type="search"
             value={orderQuery}
             onChange={(event) => setOrderQuery(event.target.value)}
-            placeholder="Search reference, name, phone…"
-            aria-label="Search order drafts"
+            placeholder={t('admin.searchOrdersPlaceholder')}
+            aria-label={t('admin.searchOrders')}
             className="input-field h-9 max-w-xs py-1.5 text-[12px]"
           />
           <select
             value={orderStatus}
             onChange={(event) => setOrderStatus(event.target.value as OrderStatus | 'all')}
-            aria-label="Filter order drafts by status"
+            aria-label={t('admin.filterOrders')}
             className="input-field h-9 w-auto py-1.5 text-[12px]"
           >
-            <option value="all">All statuses</option>
+            <option value="all">{t('admin.allStatuses')}</option>
             {ORDER_FILTERS.map((status) => (
               <option key={status} value={status}>
                 {t(`admin.statuses.${status}`)}
@@ -637,10 +637,10 @@ export default function Admin() {
             className="btn-outline px-3 py-1.5 text-[10.5px]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Export CSV
+            {t('admin.exportCsv')}
           </button>
           <span className="text-[10px] tabular-nums text-stone">
-            {visibleOrders.length} of {orders.length}
+            {visibleOrders.length} {t('admin.of')} {orders.length}
           </span>
         </div>
         {orders.length === 0 ? (
@@ -649,7 +649,7 @@ export default function Admin() {
           </p>
         ) : visibleOrders.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-dashed border-hairline bg-white p-6 text-[11.5px] text-stone">
-            No order drafts match this search or status.
+            {t('admin.noOrderMatch')}
           </p>
         ) : (
           <ul className="mt-3 space-y-3">
@@ -701,11 +701,11 @@ export default function Admin() {
 
       <section className="mt-8" aria-labelledby="desk-misses">
         <h2 id="desk-misses" className="text-[15px] font-bold text-ink">
-          Top unanswered questions
+          {t('admin.topMisses')}
         </h2>
         {topMisses.length === 0 ? (
           <p className="mt-2 rounded-2xl border border-dashed border-hairline bg-white p-6 text-[11.5px] text-stone">
-            Nothing missed yet — Aseel has matched every question.
+            {t('admin.emptyMisses')}
           </p>
         ) : (
           <ul className="mt-3 divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white">
@@ -718,7 +718,7 @@ export default function Admin() {
                   </p>
                 </div>
                 <a href="#aseel" className="text-[10.5px] font-semibold text-emerald underline underline-offset-4">
-                  Turn into an answer
+                  {t('admin.turnIntoAnswer')}
                 </a>
               </li>
             ))}
@@ -741,13 +741,13 @@ export default function Admin() {
                 <div>
                   <p className="text-[12px] font-semibold text-ink">{followUp.name}</p>
                   <p className="text-[10px] text-stone">
-                    <span dir="ltr">{followUp.phone}</span> · {followUp.channel} ·{' '}
+                    <span dir="ltr">{followUp.phone}</span> · {t(`admin.channels.${followUp.channel}`)} ·{' '}
                     {formatDate(followUp.createdAt)}
                     {followUp.reference ? ` · ${followUp.reference}` : ''}
                   </p>
                 </div>
                 <span className="rounded-full bg-emerald-mist px-2 py-0.5 text-[9.5px] font-semibold text-emerald">
-                  Consent on file
+                  {t('admin.consentOnFile')}
                 </span>
               </li>
             ))}
@@ -756,14 +756,10 @@ export default function Admin() {
       </section>
 
       <section id="aseel" className="mt-10 border-t border-hairline pt-8">
-        <p className="eyebrow">Concierge assistant</p>
-        <h2 className="mt-1 text-[20px] font-bold text-emerald">
-          Aseel — knowledge base, transcripts &amp; controls
-        </h2>
+        <p className="eyebrow">{t('admin.aseelEyebrow')}</p>
+        <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.aseelTitle')}</h2>
         <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-          The bird that flies around the shop answers from the entries below. Every conversation is
-          stored on this device and mirrored to the shared inbox when the project is configured, so
-          you can read what visitors asked and turn misses into answers.
+          {t('admin.aseelBody')}
         </p>
         <div className="mt-4">
           <BotView />
@@ -771,14 +767,10 @@ export default function Admin() {
       </section>
 
       <section className="mt-10 border-t border-hairline pt-8">
-        <p className="eyebrow">Mascot intelligence</p>
-        <h2 className="mt-1 text-[20px] font-bold text-emerald">
-          Aseel's behaviour — live controls
-        </h2>
+        <p className="eyebrow">{t('admin.mascotEyebrow')}</p>
+        <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.mascotTitle')}</h2>
         <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-          The bird reads scrolling, reading, browsing and idle time, then answers each with its own
-          habit. These switches decide how visible, how talkative and how quick it is, and they apply
-          on the visitor's next hop — no redeploy.
+          {t('admin.mascotBody')}
         </p>
         <div className="mt-4">
           <MascotView />

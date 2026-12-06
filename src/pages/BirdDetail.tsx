@@ -41,10 +41,8 @@ export default function BirdDetail() {
   useTrackView('bird', bird?.id ?? '');
 
   useDocumentMeta({
-    title: bird
-      ? { en: `${bird.name.en} · Bird profile · PawNest` }
-      : { en: 'Birds · PawNest' },
-    description: bird ? bird.summary : { en: 'The PawNest collection.' },
+    title: bird ? `${L(bird.name)}${t('meta.birdProfile')}` : t('meta.birdsFallback'),
+    description: bird ? L(bird.summary) : t('meta.birdsFallbackDesc'),
     path: `/birds/${id}`,
     type: 'article',
     image: bird?.images[0],

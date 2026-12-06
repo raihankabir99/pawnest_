@@ -121,7 +121,7 @@ export default function AutomationView() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => updateAutomation({ mode: option.id })}
-                  className={`rounded-2xl border px-4 py-3 text-left transition ${
+                  className={`rounded-2xl border px-4 py-3 text-start transition ${
                     active
                       ? 'border-emerald bg-emerald-mist'
                       : 'border-hairline bg-white hover:border-emerald/40'
@@ -176,7 +176,7 @@ export default function AutomationView() {
                   >
                     <span
                       className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                        on ? 'left-[22px]' : 'left-0.5'
+                        on ? 'start-[22px]' : 'start-0.5'
                       }`}
                     />
                   </button>

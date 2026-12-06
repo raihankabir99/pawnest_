@@ -34,6 +34,25 @@
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   }
 
+  /* Arabic reads in Cairo across the whole interface. The editorial serif has
+     no Arabic glyphs, so headings switch too instead of falling back to a
+     default serif. Latin text keeps Jakarta/Cormorant unchanged. */
+  html[lang='ar'] body,
+  html[lang='ar'] :where(h1, h2, h3, h4, h5, h6, .font-editorial, .font-sans) {
+    font-family: 'Cairo', 'Noto Naskh Arabic', system-ui, sans-serif;
+  }
+
+  /* Arabic is a joined script: letter-spacing breaks the joins, so tracked-out
+     labels lose their tracking only while Arabic is active. */
+  html[lang='ar'] :where([class*='tracking-'], .eyebrow, .nav-link) {
+    letter-spacing: normal !important;
+  }
+
+  /* Latin digits, phone numbers and codes stay left-to-right inside Arabic. */
+  html[lang='ar'] :where(time, code, .tabular-nums) {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::selection {
     background: #e4d2a6;
     color: #082a20;
@@ -742,6 +761,12 @@ input[type='range'].range-gold::-moz-range-thumb {
   border-bottom: 1px solid #e2dbd0;
   background: rgba(255, 255, 255, 0.96);
   transform: rotate(45deg);
+}
+
+/* In RTL the bottom bars and sticky controls mirror, and those transforms must
+   follow the physical edge so a panel never slides in from the wrong side. */
+[dir='rtl'] .drawer-panel {
+  --drawer-shift: 24px;
 }
 
 .mascot-bubble-right {

@@ -6,13 +6,19 @@
  * counts, availability states and timestamps are all present here.
  */
 
-/** The boutique publishes one language: English, left to right. */
-export type Lang = 'en';
-export type Direction = 'ltr';
+/** The boutique publishes English (LTR) and Arabic (RTL). */
+export type Lang = 'en' | 'ar';
+export type Direction = 'ltr' | 'rtl';
 
-/** Copy belonging to a record. Kept as an object so editors can extend it. */
+/**
+ * Copy belonging to a record. English is always present — the seeded data, the
+ * CMS overlay and every Supabase row carry it. `ar` is optional: when a record
+ * (or the Arabic catalogue) has no translation, the English copy is shown
+ * rather than a blank or an invented sentence.
+ */
 export interface Bilingual {
   en: string;
+  ar?: string;
 }
 
 export type BirdSize = 'small' | 'medium' | 'large';

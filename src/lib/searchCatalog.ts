@@ -3,6 +3,7 @@ import { birds, familyLabels, temperamentLabels, vocalLabels } from '../data/bir
 import { categoryLabels, products, sizeLabels } from '../data/products';
 import { birdMeta } from '../data/birdMeta';
 import { createSearchIndex, searchScore, type SearchIndex } from './search';
+import { pickText } from '../i18n/localize';
 
 /**
  * One index per record, built once at module load. Both the predictive drawer
@@ -12,27 +13,43 @@ import { createSearchIndex, searchScore, type SearchIndex } from './search';
 
 function productDoc(product: Product): string[] {
   const category = categoryLabels[product.category];
+  // Both languages are indexed so an Arabic query matches an Arabic name and an
+  // English query still matches the original copy.
+  const ar = (value: { en: string; ar?: string }) => pickText(value, 'ar');
   return [
     product.name.en,
+    ar(product.name),
     product.sku,
     product.brand,
     product.shortDescription.en,
+    ar(product.shortDescription),
     category.en,
+    ar(category),
     ...(product.badges?.map((badge) => badge.en) ?? []),
+    ...(product.badges?.map(ar) ?? []),
     ...(product.sizes?.map((size) => sizeLabels[size].en) ?? []),
+    ...(product.sizes?.map((size) => ar(sizeLabels[size])) ?? []),
     ...(product.fitsSpecies?.map((family) => familyLabels[family].en) ?? []),
+    ...(product.fitsSpecies?.map((family) => ar(familyLabels[family])) ?? []),
   ];
 }
 
 function birdDoc(bird: Bird): string[] {
+  const ar = (value: { en: string; ar?: string }) => pickText(value, 'ar');
   return [
     bird.name.en,
+    ar(bird.name),
     bird.latinName,
     familyLabels[bird.family].en,
+    ar(familyLabels[bird.family]),
     bird.summary.en,
+    ar(bird.summary),
     vocalLabels[bird.vocal].en,
+    ar(vocalLabels[bird.vocal]),
     temperamentLabels[bird.temperament].en,
+    ar(temperamentLabels[bird.temperament]),
     birdMeta[bird.id]?.minHabitat.en,
+    birdMeta[bird.id] ? ar(birdMeta[bird.id].minHabitat) : undefined,
   ].filter((part): part is string => Boolean(part));
 }
 

@@ -25,6 +25,7 @@ export default {
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         editorial: ['"Cormorant Garamond"', 'Garamond', 'serif'],
+        arabic: ['Cairo', '"Noto Naskh Arabic"', 'system-ui', 'sans-serif'],
       },
       letterSpacing: {
         boutique: '0.22em',

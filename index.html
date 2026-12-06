@@ -3,6 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Applies a saved Arabic preference before first paint, so an Arabic
+         visitor never sees a flash of LTR English. Mirrors LocaleProvider. -->
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var urlLang = params.get("lang");
+          var stored = JSON.parse(window.localStorage.getItem("birdlovers.lang") || "null");
+          var lang = urlLang === "ar" || urlLang === "en" ? urlLang : stored;
+          if (lang === "ar") {
+            document.documentElement.lang = "ar";
+            document.documentElement.dir = "rtl";
+            document.documentElement.classList.add("is-rtl");
+          }
+        } catch (error) {}
+      })();
+    </script>
     <meta name="color-scheme" content="light" />
     <meta
       name="description"

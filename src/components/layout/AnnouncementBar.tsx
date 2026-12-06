@@ -3,6 +3,7 @@ import { Truck, Clock3 } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { waLink, waMessages } from '../../lib/whatsapp';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
+import LanguageSwitcher from './LanguageSwitcher';
 
 type AnnouncementIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 
@@ -44,6 +45,7 @@ export default function AnnouncementBar() {
             {t('common.whatsapp')}
           </a>
         </div>
+        <LanguageSwitcher variant="pill" className="shrink-0" />
       </div>
     </div>
   );

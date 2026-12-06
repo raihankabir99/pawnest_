@@ -254,7 +254,7 @@ export function Segmented<T extends string>({
         >
           {option.label}
           {option.count !== undefined && (
-            <span className={cx('ml-1.5 tabular-nums', value === option.id ? 'text-gold-soft' : 'text-stone/70')}>
+            <span className={cx('ms-1.5 tabular-nums', value === option.id ? 'text-gold-soft' : 'text-stone/70')}>
               {option.count}
             </span>
           )}
