@@ -2,7 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
 import BirdAvatar from './BirdAvatar';
-import { clampBirdPoint, chooseIdleGesture, getBirdFacingYaw } from '../../lib/birdbot-motion.mjs';
+import {
+  clampBirdPoint,
+  chooseIdleGesture,
+  getBirdCornerPoint,
+  getBirdFacingYaw,
+  getBirdSafeArcControl,
+  getBirdVerticalGlideTarget,
+  isBirdPathClear,
+  isBirdPointClear,
+} from '../../lib/birdbot-motion.mjs';
 import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcierge, type MascotBehavior } from '../../lib/assistant';
 import { useBotState, useMascotConfigReady } from '../../lib/botStore';
 import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
@@ -191,6 +200,72 @@ export default function BirdBotAssistant() {
       const max = Math.max(min, window.innerHeight - size() - (window.innerWidth < 640 ? 96 : 28));
       return Math.round(Math.max(min, Math.min(max, window.innerHeight * [0.2, 0.42, 0.64, 0.78][index])));
     };
+    const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
+    const safeMargins = () => ({
+      horizontal: 16,
+      top: window.innerWidth < 640 ? 112 : 124,
+      bottom: window.innerWidth < 640 ? 116 : 108,
+    });
+    const visibleControlRects = () => Array.from(
+      document.querySelectorAll<HTMLElement>('header, nav, button, a[href], [role="button"], [role="dialog"]'),
+    ).flatMap((element) => {
+      if (element.closest('.birdbot-launcher') || element.getAttribute('aria-hidden') === 'true') return [];
+      const style = window.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0 || rect.width === 0 || rect.height === 0) return [];
+      if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) return [];
+      return [{ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }];
+    });
+    type SafeFlight = { to: Point; control: Point };
+    const safeFlightTo = (
+      from: Point,
+      requested: Point,
+      margins: ReturnType<typeof safeMargins>,
+      verticalDirection?: 'up' | 'down',
+    ): SafeFlight | null => {
+      const bird = size();
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const step = bird + 28;
+      const inward = requested.x < width / 2 ? 1 : -1;
+      const vertical = verticalDirection === 'up' ? -1 : 1;
+      const offsets = verticalDirection
+        ? [{ x: 0, y: 0 }, { x: 0, y: vertical * step }, { x: 0, y: vertical * step * 2 }]
+        : [
+          { x: 0, y: 0 }, { x: 0, y: -step }, { x: 0, y: step },
+          { x: inward * step, y: 0 }, { x: -inward * step, y: 0 },
+          { x: inward * step * 2, y: 0 },
+          { x: inward * step, y: -step }, { x: inward * step, y: step },
+          { x: 0, y: -step * 2 }, { x: 0, y: step * 2 },
+        ];
+      const candidates: Point[] = [];
+      for (const offset of offsets) {
+        const point = clampBirdPoint(
+          { x: requested.x + offset.x, y: requested.y + offset.y },
+          width, height, bird, margins.horizontal, margins.top, margins.bottom,
+        );
+        if (!candidates.some((candidate) => Math.hypot(candidate.x - point.x, candidate.y - point.y) < 1)) candidates.push(point);
+      }
+
+      const obstacles = visibleControlRects();
+      for (const to of candidates) {
+        const dy = to.y - from.y;
+        if (verticalDirection && (verticalDirection === 'up' ? dy >= -24 : dy <= 24)) continue;
+        if (Math.hypot(to.x - from.x, dy) < 24 || !isBirdPointClear(to, bird, obstacles, 12)) continue;
+        const midpointX = (from.x + to.x) / 2;
+        const controls = [
+          ...[facing, -facing].map((side) => getBirdSafeArcControl(
+            from, to, width, height, bird, side, margins.horizontal, margins.top, margins.bottom,
+          )),
+          clampBirdPoint({ x: midpointX, y: margins.top }, width, height, bird, margins.horizontal, margins.top, margins.bottom),
+          clampBirdPoint({ x: midpointX, y: height - bird - margins.bottom }, width, height, bird, margins.horizontal, margins.top, margins.bottom),
+        ];
+        for (const control of controls) {
+          if (isBirdPathClear(from, to, control, bird, obstacles, 12)) return { to, control };
+        }
+      }
+      return null;
+    };
     const place = (): void => {
       el.style.insetInlineEnd = 'auto';
       el.style.bottom = 'auto';
@@ -199,25 +274,40 @@ export default function BirdBotAssistant() {
       el.style.transform = 'translate3d(0, 0, 0)';
       positionRef.current = { x, y };
     };
-    const flyTo = (requestedTarget: Point, duration: number): void => {
-      const to = clampBirdPoint(requestedTarget, window.innerWidth, window.innerHeight, size());
+    const flyTo = (requestedTarget: Point, duration: number, controlPoint?: Point, preserveFacing = false): void => {
+      let to = clampBirdPoint(requestedTarget, window.innerWidth, window.innerHeight, size());
       const from = { x, y };
-      const dx = to.x - x;
-      const dy = to.y - y;
+      let dx = to.x - x;
+      let dy = to.y - y;
       const distance = Math.hypot(dx, dy) || 1;
       const arc = (Math.random() * 2 - 1) * Math.min(135, 38 + distance * 0.22);
+      let control = controlPoint ?? {
+        x: (from.x + to.x) / 2 - (dy / distance) * arc,
+        y: (from.y + to.y) / 2 + (dx / distance) * arc,
+      };
+      const obstacles = visibleControlRects();
+      if (!isBirdPointClear(to, size(), obstacles, 12) || !isBirdPathClear(from, to, control, size(), obstacles, 12)) {
+        const safePath = safeFlightTo(from, to, safeMargins());
+        if (!safePath) {
+          nextHopAt = performance.now() + 2500;
+          return;
+        }
+        to = safePath.to;
+        control = safePath.control;
+        dx = to.x - x;
+        dy = to.y - y;
+      }
       flight = {
         from,
         to,
-        control: {
-          x: (from.x + to.x) / 2 - (dy / distance) * arc,
-          y: (from.y + to.y) / 2 + (dx / distance) * arc,
-        },
+        control,
         start: performance.now(),
         duration,
       };
-      facing = dx < 0 ? -1 : 1;
-      facingRef.current = facing;
+      if (!preserveFacing) {
+        facing = dx < 0 ? -1 : 1;
+        facingRef.current = facing;
+      }
       isFlyingRef.current = true;
       playClipRef.current('Fly');
     };
@@ -229,6 +319,47 @@ export default function BirdBotAssistant() {
         ? 10 + Math.random() * Math.max(1, width * 0.13)
         : width - bird - 10 - Math.random() * Math.max(1, width * 0.13);
       return clampBirdPoint({ x: targetX, y: laneY(Math.floor(Math.random() * 4)) }, width, window.innerHeight, bird);
+    };
+    const cornerTarget = (): Point => {
+      const margins = safeMargins();
+      const targets = corners.map((corner) => getBirdCornerPoint(
+        corner, window.innerWidth, window.innerHeight, size(), margins.horizontal, margins.top, margins.bottom,
+      ));
+      const usefulTargets = targets.filter((target) => Math.hypot(target.x - x, target.y - y) > Math.max(150, size() * 1.6));
+      const choices = usefulTargets.length ? usefulTargets : targets;
+      return choices[Math.floor(Math.random() * choices.length)] ?? targets[0];
+    };
+    const flyToCorner = (): void => {
+      const margins = safeMargins();
+      const from = { x, y };
+      const path = safeFlightTo(from, cornerTarget(), margins);
+      if (!path) {
+        nextHopAt = performance.now() + 2500;
+        return;
+      }
+      flyTo(path.to, 1750 + Math.random() * 650, path.control);
+    };
+    const flyVertical = (): void => {
+      const margins = safeMargins();
+      let direction: 'up' | 'down' = Math.random() < 0.5 ? 'up' : 'down';
+      const from = { x, y };
+      const findVerticalPath = (travel: 'up' | 'down'): SafeFlight | null => {
+        const requested = getBirdVerticalGlideTarget(
+          from, travel, window.innerWidth, window.innerHeight, size(), (Math.random() * 2 - 1) * 30,
+          margins.horizontal, margins.top, margins.bottom,
+        );
+        return safeFlightTo(from, requested, margins, travel);
+      };
+      let path = findVerticalPath(direction);
+      if (!path) {
+        direction = direction === 'up' ? 'down' : 'up';
+        path = findVerticalPath(direction);
+      }
+      if (!path) {
+        nextHopAt = performance.now() + 2500;
+        return;
+      }
+      flyTo(path.to, 1250 + Math.random() * 500, path.control, true);
     };
     const finishFlight = (now: number): void => {
       flight = null;
@@ -265,7 +396,10 @@ export default function BirdBotAssistant() {
           peekActive = true;
           flyTo({ x: window.innerWidth - size() - 18, y: laneY(1) }, 1800);
         } else {
-          flyTo(landing(), 2100 + Math.random() * 900);
+          const path = Math.random();
+          if (path < 0.25) flyToCorner();
+          else if (path < 0.5) flyVertical();
+          else flyTo(landing(), 2100 + Math.random() * 900);
         }
       }
 
@@ -471,10 +605,43 @@ export default function BirdBotAssistant() {
           const actions = new Map<string, AnimationAction>();
           for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
           idleAction = actions.get('Idle') ?? actions.values().next().value ?? null;
+          let restWingTarget = 1;
+          let restWingWeight = 0;
+          let appliedWingWeight = 0;
+          const wingFoldSpecs: Array<[string, number]> = [
+            ['wing_L_1', -0.26], ['wing_L_2', -0.13], ['wing_L_3', -0.08], ['wing_L_4', -0.04],
+            ['wing_R_1', 0.26], ['wing_R_2', 0.13], ['wing_R_3', 0.08], ['wing_R_4', 0.04],
+          ];
+          const wingFolds = wingFoldSpecs.flatMap(([name, angle]) => {
+            const bone = model?.getObjectByName(name);
+            return bone ? [{
+              bone,
+              fold: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), angle),
+            }] : [];
+          });
+          const restoreWingFold = (): void => {
+            if (appliedWingWeight === 0) return;
+            for (const entry of wingFolds) {
+              const inverse = new THREE.Quaternion().slerp(entry.fold, appliedWingWeight).invert();
+              entry.bone.quaternion.multiply(inverse);
+            }
+            appliedWingWeight = 0;
+          };
+          const applyWingFold = (delta: number): void => {
+            restWingWeight += (restWingTarget - restWingWeight) * Math.min(1, delta * 6);
+            if (Math.abs(restWingTarget - restWingWeight) < 0.001) restWingWeight = restWingTarget;
+            if (restWingWeight <= 0) return;
+            for (const entry of wingFolds) {
+              const offset = new THREE.Quaternion().slerp(entry.fold, restWingWeight);
+              entry.bone.quaternion.multiply(offset);
+            }
+            appliedWingWeight = restWingWeight;
+          };
           const play = (name: string): void => {
             if (reducedMotionRef.current || disposed || !mixer) return;
             const next = actions.get(name);
             if (!next) return;
+            restWingTarget = name === 'Idle' || name === 'Blink' || name === 'LookAround' ? 1 : 0;
             if (activeAction && activeAction !== next) activeAction.fadeOut(0.18);
             next.reset();
             if (name === 'Idle' || name === 'Fly' || name === 'Talk') {
@@ -504,6 +671,7 @@ export default function BirdBotAssistant() {
             if (disposed || completed !== activeAction || !idleAction || reducedMotionRef.current) return;
             if (completed !== idleAction) completed.stop();
             activeAction = idleAction;
+            restWingTarget = 1;
             idleAction.reset();
             idleAction.setLoop(THREE.LoopRepeat, Infinity);
             idleAction.fadeIn(0.18).play();
@@ -531,7 +699,9 @@ export default function BirdBotAssistant() {
             if (time - lastFrame < 1000 / 24) return;
             const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.1) : 1 / 24;
             lastFrame = time;
+            restoreWingFold();
             mixer.update(delta);
+            applyWingFold(delta);
             if (model) {
               const targetY = getBirdFacingYaw(facingRef.current, gazeTargetRef.current.x);
               const targetX = gazeTargetRef.current.y * 0.14;
@@ -543,6 +713,7 @@ export default function BirdBotAssistant() {
           renderFrameRef.current = renderFrame;
 
           // Render once before revealing the canvas, avoiding a blank flash.
+          applyWingFold(1);
           renderer.render(scene, camera);
           setThreeFailed(false);
           setThreeReady(true);
