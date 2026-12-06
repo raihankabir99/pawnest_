@@ -21,8 +21,9 @@ import { conciergeHandoff, waLink, waMessages } from '../../lib/whatsapp';
 import { track } from '../../lib/analytics';
 import { birds } from '../../data/birds';
 import { products } from '../../data/products';
-import { MASCOT_ASK_EVENT, announceConciergeClosed } from '../../lib/assistant';
+import { MASCOT_ASK_EVENT, announceConciergeClosed, signalMascotBehavior } from '../../lib/assistant';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
+import BirdAvatar from './BirdAvatar';
 import {
   playChirp,
   setSoundEnabled,
@@ -247,6 +248,8 @@ export default function ChatBot() {
     setMessages((prev) => [...prev, visitorMessage]);
     setDraft('');
     setThinking(true);
+    signalMascotBehavior('Listening');
+    window.setTimeout(() => signalMascotBehavior('Thinking'), 260);
 
     let activeId = conversationId;
     if (!activeId || !activeConversation) {
@@ -302,6 +305,8 @@ export default function ChatBot() {
           ...(sources.length > 0 ? { sources } : {}),
         };
         setMessages((prev) => [...prev, reply]);
+        signalMascotBehavior('Talk');
+        window.setTimeout(() => signalMascotBehavior('Idle'), 1500);
         appendBotMessage(conversation, {
           role: 'bot',
           text: answer,
@@ -348,9 +353,10 @@ export default function ChatBot() {
 
   return (
     <>
-      {/* Panel — opened by tapping the flying mascot. */}
+      {/* Panel — opened through the shared GLB/SVG assistant event bus. */}
       {open && (
         <section
+          id="aseel-panel"
           ref={panelRef}
           role="dialog"
           aria-modal="true"
@@ -371,14 +377,7 @@ export default function ChatBot() {
             />
             <div className="relative flex items-center gap-3">
               <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-gold/40 bg-emerald/80">
-                <img
-                  src="/brand/logo-avatar-256.png"
-                  alt="Aseel, PawNest assistant"
-                  width={44}
-                  height={44}
-                  decoding="async"
-                  className="h-9 w-9 rounded-full object-cover"
-                />
+                <BirdAvatar className="h-9 w-9" idPrefix="chat-header-bird" wave />
                 <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-emerald-deep bg-[#7FD1A8]" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -441,15 +440,7 @@ export default function ChatBot() {
               >
                 {message.role === 'bot' && (
                   <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-mist">
-                    <img
-                      src="/brand/logo-avatar-256.png"
-                      alt=""
-                      aria-hidden="true"
-                      width={24}
-                      height={24}
-                      decoding="async"
-                      className="h-6 w-6 object-cover"
-                    />
+                    <BirdAvatar className="h-6 w-6" idPrefix={`chat-message-bird-${message.id}`} decorative />
                   </span>
                 )}
                 <div
@@ -479,15 +470,7 @@ export default function ChatBot() {
             {thinking && (
               <div className="flex items-end gap-2">
                 <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-mist">
-                  <img
-                    src="/brand/logo-avatar-256.png"
-                    alt=""
-                    aria-hidden="true"
-                    width={24}
-                    height={24}
-                    decoding="async"
-                    className="h-6 w-6 object-cover"
-                  />
+                  <BirdAvatar className="h-6 w-6" idPrefix="chat-typing-bird" decorative />
                 </span>
                 <div className="bot-typing flex items-center gap-1 rounded-2xl rounded-bl-md border border-hairline bg-white px-3.5 py-3">
                   <span />

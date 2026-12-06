@@ -10,7 +10,7 @@ import Toast from './components/ui/Toast';
 import VisitBar from './components/layout/VisitBar';
 import CompareDrawer from './components/birds/CompareDrawer';
 import ChatBot from './components/bot/ChatBot';
-import FlyingMascot from './components/bot/FlyingMascot';
+import BirdBotAssistant from './components/bot/BirdBotAssistant';
 import { PageSkeleton } from './components/ui/Skeleton';
 import { loadMascotConfig } from './lib/botStore';
 import { installWhatsAppTracking } from './lib/analytics';
@@ -96,7 +96,7 @@ export default function App() {
       <CompareDrawer />
       <Toast />
       <VisitBar />
-      <FlyingMascot />
+      <BirdBotAssistant />
       <ChatBot />
     </div>
   );

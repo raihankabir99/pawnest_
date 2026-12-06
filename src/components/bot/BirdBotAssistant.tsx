@@ -1,0 +1,703 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
+import BirdAvatar from './BirdAvatar';
+import { clampBirdPoint, chooseIdleGesture, getBirdFacingYaw } from '../../lib/birdbot-motion.mjs';
+import { MASCOT_ASK_EVENT, MASCOT_CLOSED_EVENT, MASCOT_BEHAVIOR_EVENT, askConcierge, type MascotBehavior } from '../../lib/assistant';
+import { useBotState, useMascotConfigReady } from '../../lib/botStore';
+import { isSoundEnabled, playChirp, unlockSound } from '../../lib/mascotSound';
+
+const GREETING_KEY = 'birdlovers.mascot.3d-greeted';
+const PAGE_LINES = [
+  'Need a little help?',
+  'Looking for a feathered friend?',
+  'Ask me about birds, care, or a visit.',
+];
+
+function disposeGltfScene(root: Group): void {
+  root.traverse((object) => {
+    const mesh = object as typeof object & {
+      geometry?: { dispose: () => void };
+      material?: Material | Material[];
+      isMesh?: boolean;
+    };
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const material of materials) {
+      for (const value of Object.values(material as Material & Record<string, unknown>)) {
+        if (value && typeof value === 'object' && 'isTexture' in value) (value as Texture).dispose();
+      }
+      material.dispose();
+    }
+  });
+}
+
+/**
+ * Aseel's fixed storefront launcher. Three.js and the GLB load on demand; the
+ * inline SVG remains visible until a real 3D frame is ready or if loading fails.
+ */
+export default function BirdBotAssistant() {
+  const { pathname } = useLocation();
+  const bot = useBotState();
+  const mascot = bot.mascot;
+  const ready = useMascotConfigReady();
+  const isAdmin = pathname.startsWith('/admin');
+  const [threeReady, setThreeReady] = useState(false);
+  const [threeFailed, setThreeFailed] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [bubbleSide, setBubbleSide] = useState<'left' | 'right'>('right');
+  const launcherRef = useRef<HTMLDivElement | null>(null);
+  const positionRef = useRef({ x: 0, y: 0 });
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const chatOpenRef = useRef(false);
+  const reducedMotionRef = useRef(false);
+  const playClipRef = useRef<(name: string) => void>(() => undefined);
+  const animationFrameRef = useRef<number | null>(null);
+  const renderFrameRef = useRef<(time: number) => void>(() => undefined);
+  const bubbleTimerRef = useRef<number | null>(null);
+  const previousPathRef = useRef(pathname);
+  const gazeTargetRef = useRef({ x: 0, y: 0 });
+  const facingRef = useRef(1);
+  const isFlyingRef = useRef(false);
+
+  const showBubble = useCallback((text: string, duration = 4200) => {
+    if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    setBubbleSide(positionRef.current.x > window.innerWidth * 0.55 ? 'left' : 'right');
+    setBubble(text);
+    if (!isFlyingRef.current) playClipRef.current('Talk');
+    bubbleTimerRef.current = window.setTimeout(() => {
+      setBubble(null);
+      bubbleTimerRef.current = null;
+      if (!isFlyingRef.current && !chatOpenRef.current) playClipRef.current('Idle');
+    }, duration);
+  }, []);
+
+  // The same event bus drives the existing chatbot and this launcher. The GLB
+  // and fallback SVG share one button and therefore the same activation path.
+  useEffect(() => {
+    const onAsk = (): void => {
+      chatOpenRef.current = true;
+      setChatOpen(true);
+      // Keep the greeting bubble lifecycle independent from the chat panel.
+      // The launcher is hidden while the existing chat panel is open.
+      // Keep the animation mixer alive for chat-state signals; the launcher is
+      // visually hidden while the existing chat panel is open.
+    };
+    const onClosed = (): void => {
+      chatOpenRef.current = false;
+      setChatOpen(false);
+      playClipRef.current('Idle');
+      if (!document.hidden && !reducedMotionRef.current && renderFrameRef.current) {
+        animationFrameRef.current = window.requestAnimationFrame(renderFrameRef.current);
+      }
+    };
+    const onBehavior = (event: Event): void => {
+      const state = (event as CustomEvent<MascotBehavior>).detail;
+      if (state) playClipRef.current(state);
+    };
+    window.addEventListener(MASCOT_ASK_EVENT, onAsk);
+    window.addEventListener(MASCOT_CLOSED_EVENT, onClosed);
+    window.addEventListener(MASCOT_BEHAVIOR_EVENT, onBehavior);
+    return () => {
+      window.removeEventListener(MASCOT_ASK_EVENT, onAsk);
+      window.removeEventListener(MASCOT_CLOSED_EVENT, onClosed);
+      window.removeEventListener(MASCOT_BEHAVIOR_EVENT, onBehavior);
+    };
+  }, []);
+
+  // Route changes are normal navigation events, not visitor profiling.
+  useEffect(() => {
+    if (previousPathRef.current === pathname) return;
+    previousPathRef.current = pathname;
+    if (pathname.startsWith('/admin') || !mascot.enabled) return;
+    if (!chatOpenRef.current) {
+      showBubble('Hi! Welcome to this page. 👋', 3200);
+      playClipRef.current('Wave');
+    }
+  }, [pathname, mascot.enabled, mascot.chatter, showBubble]);
+
+  // Preserve the existing greeting/chatter settings without sending the bird
+  // flying around the page. The launcher stays in one predictable position.
+  useEffect(() => {
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled || chatOpen) return;
+    let greeted = false;
+    try {
+      greeted = window.sessionStorage.getItem(GREETING_KEY) === '1';
+    } catch {
+      greeted = false;
+    }
+
+    let greetingTimer: number | null = null;
+    if (mascot.greet && !greeted) {
+      greetingTimer = window.setTimeout(() => {
+        playClipRef.current('Wave');
+        showBubble('Hi! Welcome to PawNest!', 5200);
+        try {
+          window.sessionStorage.setItem(GREETING_KEY, '1');
+        } catch {
+          // Storage is optional; the greeting still works in private contexts.
+        }
+      }, 900);
+    }
+
+    let chatterTimer: number | null = null;
+    if (mascot.chatter) {
+      const delay = Math.max(20000, mascot.chatterSeconds * 1000);
+      chatterTimer = window.setInterval(() => {
+        if (!document.hidden && !chatOpenRef.current) {
+          showBubble(PAGE_LINES[Math.floor(Math.random() * PAGE_LINES.length)], 3600);
+        }
+      }, delay);
+    }
+    return () => {
+      if (greetingTimer !== null) window.clearTimeout(greetingTimer);
+      if (chatterTimer !== null) window.clearInterval(chatterTimer);
+    };
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.greet, mascot.chatter, mascot.chatterSeconds, chatOpen, pathname, showBubble]);
+
+
+  // Main-style roaming: the 3D launcher follows the same curved edge-to-edge
+  // flights, visitor awareness, scroll response and Peekaboo rhythm as the
+  // original SVG mascot. Only the shell moves; the existing GLB/chat stay intact.
+  useEffect(() => {
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled || chatOpen) return;
+    const el = launcherRef.current;
+    if (!el) return;
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motionQuery.matches) return;
+
+    type Point = { x: number; y: number };
+    type Flight = { from: Point; to: Point; control: Point; start: number; duration: number };
+    let x = window.innerWidth - 102;
+    let y = Math.max(70, window.innerHeight - 196);
+    let flight: Flight | null = null;
+    let raf = 0;
+    let nextHopAt = performance.now() + 900;
+    let peekReturnAt = 0;
+    let peekActive = false;
+    let facing = -1;
+    let pointer: Point | null = null;
+    let lastPointerReaction = 0;
+    let scrollTimer: number | null = null;
+    let isScrolling = false;
+    let disposed = false;
+
+    const size = (): number => el.getBoundingClientRect().width || (window.innerWidth < 640 ? 76 : 96);
+    const laneY = (index: number): number => {
+      const min = window.innerWidth < 640 ? 70 : 84;
+      const max = Math.max(min, window.innerHeight - size() - (window.innerWidth < 640 ? 96 : 28));
+      return Math.round(Math.max(min, Math.min(max, window.innerHeight * [0.2, 0.42, 0.64, 0.78][index])));
+    };
+    const place = (): void => {
+      el.style.insetInlineEnd = 'auto';
+      el.style.bottom = 'auto';
+      el.style.left = String(x) + 'px';
+      el.style.top = String(y) + 'px';
+      el.style.transform = 'translate3d(0, 0, 0)';
+      positionRef.current = { x, y };
+    };
+    const flyTo = (requestedTarget: Point, duration: number): void => {
+      const to = clampBirdPoint(requestedTarget, window.innerWidth, window.innerHeight, size());
+      const from = { x, y };
+      const dx = to.x - x;
+      const dy = to.y - y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const arc = (Math.random() * 2 - 1) * Math.min(135, 38 + distance * 0.22);
+      flight = {
+        from,
+        to,
+        control: {
+          x: (from.x + to.x) / 2 - (dy / distance) * arc,
+          y: (from.y + to.y) / 2 + (dx / distance) * arc,
+        },
+        start: performance.now(),
+        duration,
+      };
+      facing = dx < 0 ? -1 : 1;
+      facingRef.current = facing;
+      isFlyingRef.current = true;
+      playClipRef.current('Fly');
+    };
+    const landing = (): Point => {
+      const width = window.innerWidth;
+      const bird = size();
+      const left = Math.random() < 0.5;
+      const targetX = left
+        ? 10 + Math.random() * Math.max(1, width * 0.13)
+        : width - bird - 10 - Math.random() * Math.max(1, width * 0.13);
+      return clampBirdPoint({ x: targetX, y: laneY(Math.floor(Math.random() * 4)) }, width, window.innerHeight, bird);
+    };
+    const finishFlight = (now: number): void => {
+      flight = null;
+      isFlyingRef.current = false;
+      activityReturnLock = false;
+      playClipRef.current('Idle');
+      if (peekActive) {
+        showBubble('Peekaboo! 🐦', 2400);
+        peekReturnAt = now + 1900;
+      } else {
+        nextHopAt = now + 8500 + Math.random() * 5500;
+      }
+    };
+    const frame = (now: number): void => {
+      if (disposed || document.hidden) {
+        raf = window.requestAnimationFrame(frame);
+        return;
+      }
+      if (flight) {
+        const current = flight;
+        const t = Math.max(0, Math.min(1, (now - current.start) / current.duration));
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const inv = 1 - eased;
+        x = inv * inv * current.from.x + 2 * inv * eased * current.control.x + eased * eased * current.to.x;
+        y = inv * inv * current.from.y + 2 * inv * eased * current.control.y + eased * eased * current.to.y;
+        place();
+        if (t >= 1) finishFlight(now);
+      } else if (peekReturnAt && now >= peekReturnAt) {
+        peekReturnAt = 0;
+        peekActive = false;
+        flyTo(landing(), 1300);
+      } else if (!isScrolling && now >= nextHopAt) {
+        if (window.innerWidth >= 640 && Math.random() < 0.2) {
+          peekActive = true;
+          flyTo({ x: window.innerWidth - size() - 18, y: laneY(1) }, 1800);
+        } else {
+          flyTo(landing(), 2100 + Math.random() * 900);
+        }
+      }
+
+      const bounds = el.getBoundingClientRect();
+      if (pointer && Math.hypot(pointer.x - (bounds.left + bounds.width / 2), pointer.y - (bounds.top + bounds.height / 2)) < 145 &&
+          now - lastPointerReaction > 10000) {
+        lastPointerReaction = now;
+        showBubble('Hello there! 👋', 2300);
+        playClipRef.current('Happy');
+      }
+      el.style.setProperty('--bird-facing', String(facing));
+      raf = window.requestAnimationFrame(frame);
+    };
+
+    let lastActivityPoint: Point | null = null;
+    let activityReturnLock = false;
+    const returnToHome = (): void => {
+      if (!flight || disposed || chatOpenRef.current || activityReturnLock) return;
+      activityReturnLock = true;
+      const home = clampBirdPoint(
+        { x: window.innerWidth - size() - 18, y: window.innerHeight - size() - 112 },
+        window.innerWidth, window.innerHeight, size(),
+      );
+      flight = null;
+      isFlyingRef.current = false;
+      flyTo(home, 900);
+    };
+    const onPointerMove = (event: PointerEvent): void => {
+      if (event.pointerType !== 'touch') {
+        pointer = { x: event.clientX, y: event.clientY };
+        if (flight && lastActivityPoint && Math.hypot(event.clientX - lastActivityPoint.x, event.clientY - lastActivityPoint.y) > 12) returnToHome();
+        lastActivityPoint = { x: event.clientX, y: event.clientY };
+      }
+    };
+    const onUserActivity = (event: Event): void => {
+      if (event.target instanceof Node && el.contains(event.target)) return;
+      returnToHome();
+    };
+    const onPointerLeave = (): void => { pointer = null; };
+    // Scrolling must never reposition the fixed launcher. Pause new flights
+    // while the visitor scrolls, then resume with a single calm idle gesture.
+    const onScroll = (): void => {
+      isScrolling = true;
+      // Stop an in-progress flight at its current rendered position. The
+      // fixed mascot should not chase scroll events or dart to a new corner.
+      if (flight) {
+        flight = null;
+        isFlyingRef.current = false;
+        playClipRef.current('Idle');
+      }
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        if (disposed) return;
+        isScrolling = false;
+        if (!document.hidden && !chatOpenRef.current) {
+          playClipRef.current('LookAround');
+          nextHopAt = performance.now() + 8500;
+        }
+      }, 520);
+    };
+    const onResize = (): void => {
+      const safe = clampBirdPoint({ x, y }, window.innerWidth, window.innerHeight, size());
+      x = safe.x;
+      y = safe.y;
+      if (!flight) place();
+    };
+    const onVisibility = (): void => {
+      if (!document.hidden && !flight) nextHopAt = performance.now() + 2200;
+    };
+
+    place();
+    flyTo({ x: window.innerWidth - size() - 22, y: laneY(1) }, 1550);
+    raf = window.requestAnimationFrame(frame);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onUserActivity, { passive: true });
+    window.addEventListener('keydown', onUserActivity);
+    window.addEventListener('touchstart', onUserActivity, { passive: true });
+    window.addEventListener('blur', onPointerLeave);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(raf);
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onUserActivity);
+      window.removeEventListener('keydown', onUserActivity);
+      window.removeEventListener('touchstart', onUserActivity);
+      isFlyingRef.current = false;
+      window.removeEventListener('blur', onPointerLeave);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      el.style.left = '';
+      el.style.top = '';
+      el.style.insetInlineEnd = '';
+      el.style.bottom = '';
+      el.style.transform = '';
+      el.style.removeProperty('--bird-facing');
+    };
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, chatOpen, showBubble]);
+
+  // Three.js is dynamically imported and the model is fetched only on the
+  // storefront. Rendering is capped at 24 fps and halted when hidden or chatting.
+  useEffect(() => {
+    if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let disposed = false;
+    let renderer: WebGLRenderer | null = null;
+    let mixer: AnimationMixer | null = null;
+    let model: Group | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let motionQuery: MediaQueryList | null = null;
+    let lastFrame = 0;
+    let activeAction: AnimationAction | null = null;
+    let idleAction: AnimationAction | null = null;
+    let removeMotionListener: (() => void) | null = null;
+    let removeVisibilityListener: (() => void) | null = null;
+    reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setThreeReady(false);
+    setThreeFailed(false);
+
+    const disposeModel = (): void => {
+      if (!model) return;
+      disposeGltfScene(model);
+      model = null;
+    };
+
+    const cleanup = (): void => {
+      disposed = true;
+      if (animationFrameRef.current !== null) {
+        window.cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      resizeObserver?.disconnect();
+      removeMotionListener?.();
+      removeVisibilityListener?.();
+      mixer?.stopAllAction();
+      disposeModel();
+      if (renderer) {
+        renderer.dispose();
+        renderer.forceContextLoss();
+        renderer = null;
+      }
+      playClipRef.current = () => undefined;
+      renderFrameRef.current = () => undefined;
+    };
+
+    const start = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const [THREE, { GLTFLoader }] = await Promise.all([
+            import('three'),
+            import('three/examples/jsm/loaders/GLTFLoader.js'),
+          ]);
+          if (disposed) return;
+
+          renderer = new THREE.WebGLRenderer({
+            canvas,
+            alpha: true,
+            antialias: false,
+            powerPreference: 'low-power',
+            preserveDrawingBuffer: false,
+          });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 640 ? 1.25 : 1.5));
+          renderer.outputColorSpace = THREE.SRGBColorSpace;
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.05;
+          renderer.setClearColor(0x000000, 0);
+
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+          camera.position.set(0, 0.02, 3.45);
+          scene.add(new THREE.HemisphereLight(0xfff5df, 0x174333, 2.2));
+          const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+          keyLight.position.set(-2.4, 3.2, 4);
+          scene.add(keyLight);
+          const fillLight = new THREE.DirectionalLight(0xd7e9df, 0.8);
+          fillLight.position.set(3, 0.5, 2);
+          scene.add(fillLight);
+
+          const gltf = await new GLTFLoader().loadAsync('/models/birdbot.glb');
+          if (disposed) {
+            disposeGltfScene(gltf.scene);
+            return;
+          }
+          model = gltf.scene;
+          const bounds = new THREE.Box3().setFromObject(model);
+          const dimensions = bounds.getSize(new THREE.Vector3());
+          const center = bounds.getCenter(new THREE.Vector3());
+          const maxDimension = Math.max(dimensions.x, dimensions.y, dimensions.z) || 1;
+          const fitScale = 1.72 / maxDimension;
+          model.scale.setScalar(fitScale);
+          model.position.set(-center.x * fitScale, -center.y * fitScale - 0.03, -center.z * fitScale);
+          model.rotation.y = -0.12;
+          scene.add(model);
+
+          mixer = new THREE.AnimationMixer(model);
+          const actions = new Map<string, AnimationAction>();
+          for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
+          idleAction = actions.get('Idle') ?? actions.values().next().value ?? null;
+          const play = (name: string): void => {
+            if (reducedMotionRef.current || disposed || !mixer) return;
+            const next = actions.get(name);
+            if (!next) return;
+            if (activeAction && activeAction !== next) activeAction.fadeOut(0.18);
+            next.reset();
+            if (name === 'Idle' || name === 'Fly' || name === 'Talk') {
+              next.setLoop(THREE.LoopRepeat, Infinity);
+              next.clampWhenFinished = name === 'Idle';
+            } else if (name === 'Wave') {
+              next.setLoop(THREE.LoopRepeat, 3);
+              next.clampWhenFinished = true;
+            } else {
+              next.setLoop(THREE.LoopOnce, 1);
+              next.clampWhenFinished = true;
+            }
+            next.fadeIn(0.18).play();
+            activeAction = next;
+          };
+          playClipRef.current = play;
+
+          if (idleAction && !reducedMotionRef.current) {
+            idleAction.reset();
+            idleAction.setLoop(THREE.LoopRepeat, Infinity);
+            idleAction.clampWhenFinished = true;
+            idleAction.play();
+            activeAction = idleAction;
+          }
+          mixer.addEventListener('finished', (event) => {
+            const completed = event.action;
+            if (disposed || completed !== activeAction || !idleAction || reducedMotionRef.current) return;
+            if (completed !== idleAction) completed.stop();
+            activeAction = idleAction;
+            idleAction.reset();
+            idleAction.setLoop(THREE.LoopRepeat, Infinity);
+            idleAction.fadeIn(0.18).play();
+          });
+
+          const resize = (): void => {
+            const width = Math.max(1, canvas.clientWidth || 96);
+            const height = Math.max(1, canvas.clientHeight || 96);
+            renderer?.setSize(width, height, false);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+          };
+          if (typeof ResizeObserver !== 'undefined') {
+            resizeObserver = new ResizeObserver(resize);
+            resizeObserver.observe(canvas);
+          } else {
+            window.addEventListener('resize', resize);
+            resizeObserver = { disconnect: () => window.removeEventListener('resize', resize) } as ResizeObserver;
+          }
+          resize();
+
+          const renderFrame = (time: number): void => {
+            if (disposed || document.hidden || !renderer || !mixer || reducedMotionRef.current) return;
+            animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+            if (time - lastFrame < 1000 / 24) return;
+            const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.1) : 1 / 24;
+            lastFrame = time;
+            mixer.update(delta);
+            if (model) {
+              const targetY = getBirdFacingYaw(facingRef.current, gazeTargetRef.current.x);
+              const targetX = gazeTargetRef.current.y * 0.14;
+              model.rotation.y += (targetY - model.rotation.y) * Math.min(1, delta * 3.2);
+              model.rotation.x += (targetX - model.rotation.x) * Math.min(1, delta * 3.2);
+            }
+            renderer.render(scene, camera);
+          };
+          renderFrameRef.current = renderFrame;
+
+          // Render once before revealing the canvas, avoiding a blank flash.
+          renderer.render(scene, camera);
+          setThreeFailed(false);
+          setThreeReady(true);
+          if (!reducedMotionRef.current) animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+
+          motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+          const onMotionChange = (event: MediaQueryListEvent): void => {
+            reducedMotionRef.current = event.matches;
+            lastFrame = 0;
+            if (event.matches) {
+              if (animationFrameRef.current !== null) window.cancelAnimationFrame(animationFrameRef.current);
+              animationFrameRef.current = null;
+              activeAction?.stop();
+              activeAction = null;
+              renderer?.render(scene, camera);
+            } else {
+              play('Idle');
+              if (!chatOpenRef.current && !document.hidden) {
+                animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+              }
+            }
+          };
+          motionQuery.addEventListener('change', onMotionChange);
+          removeMotionListener = () => motionQuery?.removeEventListener('change', onMotionChange);
+
+          const onVisibility = (): void => {
+            if (document.hidden || reducedMotionRef.current) {
+              if (animationFrameRef.current !== null) window.cancelAnimationFrame(animationFrameRef.current);
+              animationFrameRef.current = null;
+            } else if (animationFrameRef.current === null) {
+              lastFrame = 0;
+              animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+            }
+          };
+          document.addEventListener('visibilitychange', onVisibility);
+          removeVisibilityListener = () => document.removeEventListener('visibilitychange', onVisibility);
+
+          // Small, randomized idle gestures keep the bird from feeling looped.
+          let idleTimer: number | null = null;
+          const scheduleIdleGesture = (): void => {
+            if (disposed) return;
+            idleTimer = window.setTimeout(() => {
+              if (!document.hidden && !reducedMotionRef.current && !chatOpenRef.current && !isFlyingRef.current) {
+                play(chooseIdleGesture(Math.random()));
+              }
+              scheduleIdleGesture();
+            }, 10000 + Math.random() * 7000);
+          };
+          scheduleIdleGesture();
+          const previousRemoveVisibility = removeVisibilityListener;
+          removeVisibilityListener = () => {
+            if (idleTimer !== null) window.clearTimeout(idleTimer);
+            previousRemoveVisibility?.();
+          };
+
+          const onPointerMove = (event: PointerEvent): void => {
+            if (event.pointerType === 'touch') return;
+            const rect = canvas.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const dx = event.clientX - centerX;
+            const dy = event.clientY - centerY;
+            const distance = Math.hypot(dx, dy);
+            const range = 340;
+            const influence = Math.max(0, 1 - distance / range);
+            gazeTargetRef.current = {
+              x: Math.max(-1, Math.min(1, (dx / range) * influence)),
+              y: Math.max(-1, Math.min(1, (dy / range) * influence)),
+            };
+          };
+          const onPointerLeave = (): void => { gazeTargetRef.current = { x: 0, y: 0 }; };
+          window.addEventListener('pointermove', onPointerMove, { passive: true });
+          window.addEventListener('blur', onPointerLeave);
+          const previousRemoveMotion = removeMotionListener;
+          removeMotionListener = () => {
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('blur', onPointerLeave);
+            previousRemoveMotion?.();
+          };
+
+
+        } catch {
+          if (!disposed) {
+            setThreeFailed(true);
+            setThreeReady(false);
+            cleanup();
+          }
+        }
+      })();
+    }, 420);
+
+    return () => {
+      window.clearTimeout(start);
+      cleanup();
+    };
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled]);
+
+  useEffect(() => {
+    if (chatOpen || !ready || isAdmin || !bot.settings.enabled || !mascot.enabled || threeFailed || !mascot.peekaboo) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden && !chatOpenRef.current) playClipRef.current('LookAround');
+    }, Math.max(32000, mascot.peekAfterSeconds * 2200));
+    return () => window.clearInterval(id);
+  }, [chatOpen, ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.peekaboo, mascot.peekAfterSeconds, threeFailed]);
+
+  useEffect(() => () => {
+    if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+  }, []);
+
+  const handleClick = (): void => {
+    showBubble("Let's chat! ✨", 1200);
+    unlockSound();
+    if (mascot.sound && isSoundEnabled()) playChirp();
+    playClipRef.current('Wave');
+    // Keep the chat responsive while allowing a brief visible greeting beat.
+    window.setTimeout(() => askConcierge(), 260);
+  };
+
+  if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return null;
+
+  return (
+    <div
+      ref={launcherRef}
+      className={`birdbot-launcher${chatOpen ? ' is-chat-open' : ''}`}
+      aria-hidden={chatOpen ? true : undefined}
+      data-three-fallback={threeFailed ? 'true' : 'false'}
+    >
+      <button
+        type="button"
+        className="birdbot-button"
+        onClick={handleClick}
+        onPointerEnter={() => playClipRef.current('LookAround')}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'touch') playClipRef.current('Happy');
+        }}
+        aria-label="Ask Aseel, the PawNest concierge"
+        aria-expanded={chatOpen}
+        aria-controls="aseel-panel"
+        tabIndex={chatOpen ? -1 : 0}
+      >
+        <span className={`birdbot-svg${threeReady && !threeFailed ? ' is-hidden' : ''}`}>
+          <BirdAvatar className="h-full w-full" idPrefix="birdbot-fallback" decorative />
+        </span>
+        <canvas
+          ref={canvasRef}
+          className={`birdbot-canvas${threeReady && !threeFailed ? ' is-ready' : ''}`}
+          aria-hidden="true"
+        />
+        <span className="birdbot-shadow" aria-hidden="true" />
+      </button>
+      {bubble && !chatOpen && (
+        <span className={`birdbot-bubble birdbot-bubble-${bubbleSide}`} aria-hidden="true">
+          {bubble}
+        </span>
+      )}
+    </div>
+  );
+}
