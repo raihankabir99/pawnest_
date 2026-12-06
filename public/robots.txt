@@ -5,3 +5,5 @@ Allow: /
 Disallow: /admin
 Disallow: /cart
 Disallow: /wishlist
+
+Sitemap: https://pawnest.example/sitemap.xml

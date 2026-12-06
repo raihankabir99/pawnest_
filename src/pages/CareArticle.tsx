@@ -15,6 +15,20 @@ export default function CareArticle() {
   const article = articleById(slug);
   const { t, L, lang } = useLocale();
 
+  const relatedBirds = (article?.relatedBirdIds ?? [])
+    .map((id) => birdById(id))
+    .filter((bird): bird is NonNullable<typeof bird> => Boolean(bird));
+  const relatedProducts = (article?.relatedProductIds ?? [])
+    .map((id) => productById(id))
+    .filter((product): product is NonNullable<typeof product> => Boolean(product));
+  const sortedArticles = [...articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const more = article ? sortedArticles.filter((item) => item.id !== article.id).slice(0, 3) : [];
+
+  const sectionArticles = article ? sortedArticles.filter((item) => item.category.en === article.category.en && item.id !== article.id) : [];
+  const sameSectionCount = sectionArticles.length;
+  const maxFirstSectionGuides = 5;
+  const featuredSectionCount = Math.min(sameSectionCount, maxFirstSectionGuides);
+
   useDocumentMeta({
     title: article
       ? { en: `${article.title.en} · Care Journal` }
@@ -25,6 +39,7 @@ export default function CareArticle() {
     path: `/journal/${slug}`,
     type: 'article',
     image: article?.hero,
+    noindex: !article,
     jsonLd: article
       ? [
           {
@@ -56,14 +71,6 @@ export default function CareArticle() {
       </div>
     );
   }
-
-  const relatedBirds = article.relatedBirdIds
-    .map((id) => birdById(id))
-    .filter((bird): bird is NonNullable<typeof bird> => Boolean(bird));
-  const relatedProducts = article.relatedProductIds
-    .map((id) => productById(id))
-    .filter((product): product is NonNullable<typeof product> => Boolean(product));
-  const more = articles.filter((item) => item.id !== article.id).slice(0, 3);
 
   return (
     <article className="pb-16">
@@ -142,7 +149,7 @@ export default function CareArticle() {
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone">{t('journal.relatedProducts')}</p>
-          <ul className="mt-3 space-y-2.5">
+          <ul className="mt-3 space-y-2.5"          >
             {relatedProducts.map((product) => (
               <li key={product.id}>
                 <Link
@@ -165,6 +172,9 @@ export default function CareArticle() {
               </li>
             ))}
           </ul>
+          {sameSectionCount > 0 && (
+            <p className="mt-3 text-[10.5px] text-stone">{featuredSectionCount} of {sameSectionCount} guide{sameSectionCount===1?'':(sameSectionCount===2?'s':'s')} in the same category are featured here.</p>
+          )}
 
           <Link
             to="/journal"

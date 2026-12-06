@@ -8,12 +8,14 @@ import PageHero from '../components/ui/PageHero';
 export default function CareJournal() {
   const { t, L, lang } = useLocale();
 
+  const sortedArticles = [...articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+
   useDocumentMeta({
     title: {
       en: 'Care Journal · PawNest',
     },
     description: {
-      en: 'Six bilingual care guides: African Greys for beginners, feeding, early illness signs, habitat sizing, enrichment and the first week.',
+      en: `${sortedArticles.length} bilingual care guides: ${sortedArticles.map((article) => article.title.en.toLowerCase()).join(', ')}.`,
     },
     path: '/journal',
     type: 'website',
@@ -21,7 +23,7 @@ export default function CareJournal() {
       '@context': 'https://schema.org',
       '@type': 'Blog',
       name: 'Care Journal',
-      blogPost: articles.map((article) => ({
+      blogPost: sortedArticles.map((article) => ({
         '@type': 'BlogPosting',
         headline: L(article.title),
         datePublished: article.publishedAt,
@@ -35,7 +37,7 @@ export default function CareJournal() {
 
       <div className="container-page py-8 sm:py-10">
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {articles.map((article) => (
+          {sortedArticles.map((article) => (
             <article
               key={article.id}
               className="group flex flex-col overflow-hidden rounded-[24px] border border-hairline bg-white transition duration-500 hover:-translate-y-1 hover:border-gold/45 hover:shadow-card"

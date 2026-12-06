@@ -17,6 +17,7 @@ type SwitchKey =
   | 'greet'
   | 'peekaboo'
   | 'sound'
+  | 'voice'
   | 'chatter'
   | 'slideOnScroll'
   | 'avoidContent';
@@ -43,6 +44,11 @@ const SWITCHES: Array<{ key: SwitchKey; label: string; hint: string }> = [
     key: 'sound',
     label: 'Peekaboo chirp',
     hint: 'Short three-note chirp with each Peekaboo. Browsers allow it only after the first click.',
+  },
+  {
+    key: 'voice',
+    label: 'Recorded bird voice',
+    hint: 'Plays public/sounds/bird-voice.m4a instead of the chirp. Falls back to the chirp if the clip cannot play.',
   },
   {
     key: 'chatter',
@@ -164,7 +170,8 @@ export default function MascotView() {
             {mascot.enabled ? 'Flying on the storefront' : 'Hidden from the storefront'}
           </span>
           <span className="text-[10.5px] text-stone">
-            {SWITCHES.filter((item) => item.key !== 'enabled' && mascot[item.key]).length} of 6 behaviours on
+            {SWITCHES.filter((item) => item.key !== 'enabled' && mascot[item.key]).length} of{' '}
+            {SWITCHES.filter((item) => item.key !== 'enabled').length} behaviours on
           </span>
         </div>
         <div className="flex items-center gap-3">

@@ -17,7 +17,6 @@ import { uuid } from './ids';
 import { SUPABASE_URL, isSupabaseConfigured, supabase } from './supabase';
 
 export type SubmissionTransport = 'endpoint' | 'supabase' | 'fallback';
-
 export interface SubmissionResult {
   transport: SubmissionTransport;
   ok: boolean;
@@ -26,6 +25,8 @@ export interface SubmissionResult {
   remoteId?: string;
   /** Human-readable reference echoed back by the intake function. */
   reference?: string;
+  /** Whether the failure is worth retrying on the next flush, e.g. a network drop or a 5xx/429. */
+  retryable?: boolean;
 }
 
 export type SubmissionKind =
@@ -104,15 +105,31 @@ function enqueue(kind: SubmissionKind, payload: unknown): void {
   writeOutbox([...existing, { kind, payload, at: new Date().toISOString() }]);
 }
 
+let flushing = false;
+
 async function flushOutbox(): Promise<void> {
-  const entries = readOutbox();
-  if (entries.length === 0) return;
-  const remaining: OutboxEntry[] = [];
-  for (const entry of entries) {
-    const result = await deliver(entry.kind, entry.payload);
-    if (!result.ok) remaining.push(entry);
+  if (flushing) return;
+  flushing = true;
+  try {
+    const entries = readOutbox();
+    if (entries.length === 0) return;
+    const remaining: OutboxEntry[] = [];
+    for (const entry of entries) {
+      const result = await deliver(entry.kind, entry.payload);
+      if (!result.ok) {
+        const error = result.error ?? '';
+        if (!result.retryable && !isRetryableError(error)) {
+          // terminal client error — drop the outbox entry so the queue does
+          // not retry a payload that will only fail again.
+          continue;
+        }
+        remaining.push(entry);
+      }
+    }
+    writeOutbox(remaining);
+  } finally {
+    flushing = false;
   }
-  writeOutbox(remaining);
 }
 
 function installOutboxFlush(): void {
@@ -129,11 +146,10 @@ function installOutboxFlush(): void {
  * ------------------------------------------------------------------ */
 
 function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unknown> {
-  const id = uuid();
   if (kind === 'inquiry') {
     const inquiry = payload as Inquiry;
     return {
-      id,
+      id: inquiry.id,
       name: clean(inquiry.fullName, 120),
       phone: normalisePhone(inquiry.phone),
       email: inquiry.email ? clean(inquiry.email, 200) : null,
@@ -149,7 +165,7 @@ function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unkn
   if (kind === 'order_draft') {
     const order = payload as StoredOrder;
     return {
-      id,
+      id: order.id ?? uuid(),
       reference_code: order.reference,
       customer_name: clean(order.customer.fullName, 120),
       customer_phone: normalisePhone(order.customer.phone),
@@ -172,7 +188,7 @@ function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unkn
   if (kind === 'newsletter') {
     const input = payload as { email: string; source_page?: string };
     return {
-      id,
+      id: input.email ?? '' ? uuid() : uuid(),
       email: clean(input.email, 200).toLowerCase(),
       source_page: input.source_page ? clean(input.source_page, 200) : null,
     };
@@ -180,7 +196,7 @@ function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unkn
   if (kind === 'follow_up') {
     const followUp = payload as FollowUpRequest;
     return {
-      id,
+      id: followUp.id ?? uuid(),
       name: clean(followUp.name, 120),
       phone: normalisePhone(followUp.phone),
       channel: followUp.channel,
@@ -190,6 +206,7 @@ function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unkn
   }
   const order = payload as StoredOrder;
   return {
+    id: order.id ?? uuid(),
     reference_code: order.reference,
     lines: order.lines,
   };
@@ -227,21 +244,28 @@ async function postEndpoint(
   kind: SubmissionKind,
   payload: unknown,
 ): Promise<SubmissionResult | null> {
+  if (payload === null || payload === undefined) return null;
   const endpoint = endpointFor(kind);
   if (!endpoint) return null;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   try {
+    const requestBody = payload === undefined ? {} : payload;
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ type: kind, payload, submittedAt: new Date().toISOString() }),
+      body: JSON.stringify({ type: kind, payload: requestBody, submittedAt: new Date().toISOString() }),
       signal: controller.signal,
       keepalive: true,
     });
     if (!response.ok) {
-      return { transport: 'endpoint', ok: false, error: `HTTP ${response.status}` };
+      return {
+        transport: 'endpoint',
+        ok: false,
+        error: `HTTP ${response.status}`,
+        retryable: isRetryableStatusCode(response.status),
+      };
     }
     const body = (await response.json().catch(() => ({}))) as {
       id?: string;
@@ -256,7 +280,7 @@ async function postEndpoint(
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed';
-    return { transport: 'endpoint', ok: false, error: message };
+    return { transport: 'endpoint', ok: false, error: message, retryable: true };
   } finally {
     clearTimeout(timer);
   }
@@ -273,18 +297,36 @@ async function insertSupabase(
     // No `.select()`: the anon role may INSERT but not read these tables, and a
     // RETURNING clause would be denied by RLS. The key is generated here.
     const { error } = await supabase.from(table).insert(row);
-    if (error) {
+          if (error) {
       // A retried draft already stored under the same reference/id is a success.
       if (error.code === '23505') {
         return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
       }
-      return { transport: 'supabase', ok: false, error: error.message };
+      return { transport: 'supabase', ok: false, error: error.message, retryable: false };
     }
     return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Insert failed';
-    return { transport: 'supabase', ok: false, error: message };
+    return { transport: 'supabase', ok: false, error: message, retryable: true };
   }
+}
+
+function isRetryableStatusCode(status: number): boolean {
+  if (status >= 500 && status < 600) return true;
+  if (status === 429) return true;
+  return false;
+}
+
+function isRetryableError(error: string): boolean {
+  if (/^HTTP \d+$/.test(error)) {
+    const status = Number(error.slice(5));
+    if (Number.isNaN(status)) return false;
+    if (status >= 500 && status < 600) return true;
+    if (status === 429) return true;
+    return false;
+  }
+  if (/fetch|network|abort|timeout|econnrefused|etonconnected|etimedout/i.test(error)) return true;
+  return false;
 }
 
 async function deliver(kind: SubmissionKind, payload: unknown): Promise<SubmissionResult> {
@@ -296,13 +338,17 @@ async function deliver(kind: SubmissionKind, payload: unknown): Promise<Submissi
 
   const configured = Boolean(config.endpoint) || isSupabaseConfigured;
   const error = endpointResult?.error ?? supabaseResult?.error;
+  const retryable = endpointResult?.retryable ?? supabaseResult?.retryable ?? true;
 
   if (configured) {
-    if (tableFor(kind)) enqueue(kind, payload);
-    installOutboxFlush();
-    return { transport: 'fallback', ok: false, error };
+    // Terminal 4xx failures are not queued — they will never succeed on retry.
+    if (retryable) {
+      if (tableFor(kind)) enqueue(kind, payload);
+      installOutboxFlush();
+    }
+    return { transport: 'fallback' as const, ok: false, error, retryable };
   }
-  return { transport: 'fallback', ok: false, error: 'No submission backend configured' };
+  return { transport: 'fallback' as const, ok: false, error: 'No submission backend configured', retryable: false };
 }
 
 /* ------------------------------------------------------------------ *

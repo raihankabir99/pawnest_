@@ -1,11 +1,13 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CalendarCheck, CheckCircle2, Loader2, Send } from 'lucide-react';
 import type { Inquiry } from '../../types';
+import type { ShowroomSlot } from '../../lib/showroom';
+import { uuid, nextInquiryReference } from '../../lib/ids';
 import { useLocale } from '../../context/LocaleContext';
 import { waLink, waMessages } from '../../lib/whatsapp';
 import { isValidSaudiPhone, submitInquiry, type SubmissionTransport } from '../../lib/submissions';
 import { addInquiry, updateInquiry } from '../../lib/inquiries';
-import { upcomingSlots } from '../../lib/showroom';
+import { isVisitSlotAvailable, upcomingSlots } from '../../lib/showroom';
 import { track } from '../../lib/analytics';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
@@ -13,6 +15,7 @@ interface Props {
   variant: 'bird' | 'visit';
   referenceId?: string;
   referenceName?: string;
+  reference?: string;
 }
 
 interface FormValues {
@@ -35,7 +38,7 @@ const EMPTY: FormValues = {
   message: '',
 };
 
-export default function InquiryForm({ variant, referenceId, referenceName }: Props) {
+export default function InquiryForm({ variant, referenceId, referenceName, reference }: Props) {
   const { t } = useLocale();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({});
@@ -43,22 +46,55 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
   const [delivery, setDelivery] = useState<SubmissionTransport | null>(null);
   const [whatsappHref, setWhatsappHref] = useState<string | null>(null);
   const [slotLabel, setSlotLabel] = useState<string | null>(null);
+  const inquiryReference = useRef<string>(reference ?? nextInquiryReference());
 
   // Booking slots come from the showroom hours table, so a visitor can only
   // pick a time the desk can actually honour.
-  const slots = useMemo(() => (variant === 'visit' ? upcomingSlots(new Date(), 6) : []), [variant]);
+  const [currentSlots, setCurrentSlots] = useState<ShowroomSlot[]>([]);
+
+function refreshSlots(): void {
+  setCurrentSlots(upcomingSlots(new Date(), 6));
+}
+
+useEffect(() => {
+  if (variant !== 'visit') return;
+  refreshSlots();
+  const timer = window.setInterval(refreshSlots, 60_000);
+  return () => window.clearInterval(timer);
+}, [variant]);
+
+useEffect(() => {
+  if (variant !== 'visit') return;
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') refreshSlots();
+  };
+  const onFocus = () => {
+    if (document.visibilityState === 'visible') refreshSlots();
+  };
+  window.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('focus', onFocus);
+  return () => {
+    window.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('focus', onFocus);
+  };
+}, [variant]);
+
+const slots = currentSlots;
 
   const setField = (field: keyof FormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
-  const pickSlot = (iso: string, date: string, label: string) => {
-    setValues((prev) => ({ ...prev, preferredDate: date }));
-    setSlotLabel(label);
-    setErrors((prev) => ({ ...prev, preferredDate: undefined }));
-    track('visit_slot_pick', { slot: iso, label });
-  };
+  const selectedSlot = useRef<ShowroomSlot | null>(null);
+
+const pickSlot = useCallback((slot: ShowroomSlot) => {
+  setValues((prev) => ({ ...prev, preferredDate: slot.date }));
+  setSlotLabel(slot.label);
+  selectedSlot.current = slot;
+  setErrors((prev) => ({ ...prev, preferredDate: undefined }));
+  track('visit_slot_pick', { slot: slot.iso, label: slot.label });
+}, []);
 
   const validate = (): boolean => {
     const next: Partial<Record<keyof FormValues, string>> = {};
@@ -67,6 +103,14 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
     if (variant === 'visit' && values.city.trim().length < 2) next.city = t('contact.required');
     if (values.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email.trim())) {
       next.email = 'Enter a valid email address';
+    }
+    if (variant === 'visit' && values.preferredDate && slots.length > 0) {
+      const selected = selectedSlot.current;
+      if (!selected) {
+        next.preferredDate = t('contact.visitSlotRequired');
+      } else if (!isVisitSlotAvailable(new Date(selected.iso), new Date())) {
+        next.preferredDate = t('contact.visitSlotExpired');
+      }
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -92,10 +136,11 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
     setStatus('sending');
 
     const inquiry: Inquiry = {
-      id: `inq-${Date.now()}`,
+      id: uuid(),
       type: variant === 'bird' ? 'bird' : 'visit',
       topic: variant === 'bird' ? 'bird' : values.visitType,
       referenceId,
+      reference: inquiryReference.current,
       fullName: values.fullName.trim(),
       phone: values.phone.trim(),
       email: values.email.trim() || undefined,
@@ -115,8 +160,7 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
     // The local record is written first: a missing or failing backend can never
     // cost the desk an inquiry, and the kiosk keeps working offline.
     addInquiry(inquiry);
-    setWhatsappHref(waLink(waMessages.inquiry(inquirySummary(inquiry))));
-
+    setWhatsappHref(waLink(waMessages.inquiry(inquirySummary(inquiry), inquiryReference.current)));
     const [result] = await Promise.all([
       submitInquiry(inquiry),
       new Promise((resolve) => window.setTimeout(resolve, 700)),
@@ -147,7 +191,7 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
         <p className="mx-auto mt-1.5 max-w-sm text-[12px] leading-relaxed text-stone">{t('contact.successBody')}</p>
         {delivery !== 'fallback' && (
           <p className="mx-auto mt-2 max-w-sm text-[11px] leading-relaxed text-emerald">
-            Saved to the shared inbox — the desk can already see it.
+            Saved to the shared inbox as ${inquiryReference.current} — the desk can already see it.
           </p>
         )}
         {delivery === 'fallback' && (
@@ -160,7 +204,11 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
           <a
             href={
               whatsappHref ??
-              waLink(referenceName ? waMessages.bird(referenceName) : waMessages.visit())
+              waLink(
+                referenceName
+                  ? waMessages.bird(referenceName)
+                  : waMessages.visit(),
+              )
             }
             target="_blank"
             rel="noopener noreferrer"
@@ -255,12 +303,12 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
             </span>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {slots.map((slot) => {
-                const selected = values.preferredDate === slot.date && slotLabel === slot.label;
+                const selected = selectedSlot.current?.iso === slot.iso;
                 return (
                   <button
                     key={slot.iso}
                     type="button"
-                    onClick={() => pickSlot(slot.iso, slot.date, slot.label)}
+                    onClick={() => pickSlot(slot)}
                     aria-pressed={selected}
                     className={`rounded-full border px-2.5 py-1.5 text-[10.5px] font-medium transition ${
                       selected
@@ -299,16 +347,36 @@ export default function InquiryForm({ variant, referenceId, referenceName }: Pro
               <label htmlFor="visit-date" className="field-label">
                 {t('contact.date')}
               </label>
-              <input
-                id="visit-date"
-                type="date"
-                value={values.preferredDate}
-                onChange={(event) => {
-                  setField('preferredDate', event.target.value);
-                  setSlotLabel(null);
-                }}
-                className="input-field"
-              />
+              {slots.length > 0 && (
+                <input
+                  id="visit-date"
+                  type="date"
+                  min={slots[0].minDate}
+                  max={slots[slots.length - 1].maxDate}
+                  value={values.preferredDate}
+                  onChange={(event) => {
+                    setField('preferredDate', event.target.value);
+                    setSlotLabel(null);
+                    if (slots[0].iso !== selectedSlot.current?.iso) {
+                      selectedSlot.current = null;
+                    }
+                  }}
+                  className="input-field"
+                />
+              )}
+              {slots.length === 0 && (
+                <input
+                  id="visit-date"
+                  type="date"
+                  value={values.preferredDate}
+                  onChange={(event) => {
+                    setField('preferredDate', event.target.value);
+                    setSlotLabel(null);
+                    if (selectedSlot.current) selectedSlot.current = null;
+                  }}
+                  className="input-field"
+                />
+              )}
             </div>
           </div>
 

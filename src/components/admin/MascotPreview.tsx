@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Play, Volume2, VolumeX } from 'lucide-react';
 import BirdAvatar from '../bot/BirdAvatar';
 import { useBotState } from '../../lib/botStore';
-import { playChirp, unlockSound, useSoundEnabled } from '../../lib/mascotSound';
+import { playBirdVoice, playChirp, unlockSound, useSoundEnabled } from '../../lib/mascotSound';
 
 type Side = 'left' | 'right';
 type PreviewPose = 'soar' | 'rest' | 'perk';
@@ -81,7 +81,11 @@ export default function MascotPreview() {
           type="button"
           onClick={() => {
             unlockSound();
-            window.setTimeout(playChirp, 160);
+            // The desk hears exactly what a visitor hears, chirp fallback aside.
+            window.setTimeout(() => {
+              if (mascot.voice && playBirdVoice()) return;
+              playChirp();
+            }, 160);
           }}
           disabled={!mascot.sound || !soundOn}
           title={chirpTitle}
