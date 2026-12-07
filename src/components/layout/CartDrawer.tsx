@@ -63,7 +63,7 @@ export default function CartDrawer() {
             <div className="border-b border-hairline bg-white px-5 py-3">
               <p className="text-[11px] text-stone">
                 {remaining > 0
-                  ? `Add ${formatSAR(remaining)} for free Al Ahsa delivery`
+                  ? t('cartPage.freeDeliveryRemaining', { amount: formatSAR(remaining) })
                   : t('cartPage.freeDelivery')}
               </p>
               <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-sand">

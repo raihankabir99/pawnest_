@@ -12,6 +12,7 @@ import CompareDrawer from './components/birds/CompareDrawer';
 import ChatBot from './components/bot/ChatBot';
 import BirdBotAssistant from './components/bot/BirdBotAssistant';
 import { PageSkeleton } from './components/ui/Skeleton';
+import { useLocale } from './context/LocaleContext';
 import { loadMascotConfig } from './lib/botStore';
 import { installWhatsAppTracking } from './lib/analytics';
 import { initSubmissions } from './lib/submissions';
@@ -41,6 +42,8 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  const { t } = useLocale();
+
   // The shipped mascot configuration is fetched once; the bird stays hidden
   // until it settles, so no visitor sees a flash of the wrong behaviour.
   useEffect(() => {
@@ -61,7 +64,7 @@ export default function App() {
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-emerald focus:px-4 focus:py-2 focus:text-[12px] focus:text-ivory"
       >
-        Skip to content
+        {t('common.skipToContent')}
       </a>
 
       <ScrollToTop />

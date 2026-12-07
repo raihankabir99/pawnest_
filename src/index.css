@@ -34,6 +34,25 @@
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   }
 
+  /* Arabic reads in Cairo across the whole interface. The editorial serif has
+     no Arabic glyphs, so headings switch too instead of falling back to a
+     default serif. Latin text keeps Jakarta/Cormorant unchanged. */
+  html[lang='ar'] body,
+  html[lang='ar'] :where(h1, h2, h3, h4, h5, h6, .font-editorial, .font-sans) {
+    font-family: 'Cairo', 'Noto Naskh Arabic', system-ui, sans-serif;
+  }
+
+  /* Arabic is a joined script: letter-spacing breaks the joins, so tracked-out
+     labels lose their tracking only while Arabic is active. */
+  html[lang='ar'] :where([class*='tracking-'], .eyebrow, .nav-link) {
+    letter-spacing: normal !important;
+  }
+
+  /* Latin digits, phone numbers and codes stay left-to-right inside Arabic. */
+  html[lang='ar'] :where(time, code, .tabular-nums) {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::selection {
     background: #e4d2a6;
     color: #082a20;
@@ -744,6 +763,12 @@ input[type='range'].range-gold::-moz-range-thumb {
   transform: rotate(45deg);
 }
 
+/* In RTL the bottom bars and sticky controls mirror, and those transforms must
+   follow the physical edge so a panel never slides in from the wrong side. */
+[dir='rtl'] .drawer-panel {
+  --drawer-shift: 24px;
+}
+
 .mascot-bubble-right {
   left: 58%;
 }
@@ -820,8 +845,21 @@ input[type='range'].range-gold::-moz-range-thumb {
   pointer-events: none;
 }
 
+.birdbot-button.is-dragging {
+  cursor: grabbing;
+}
+
+.birdbot-button.is-dragging .birdbot-shadow {
+  opacity: 0.45;
+}
+
 .birdbot-button {
   position: relative;
+  /* The shell is a drag handle: a touch that starts on it moves the bird, not
+     the page. Clicks and the long-press trick still work. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
   display: block;
   width: 100%;
   height: 100%;
@@ -900,7 +938,10 @@ input[type='range'].range-gold::-moz-range-thumb {
   font-size: 11px;
   font-weight: 600;
   line-height: 1.45;
-  pointer-events: none;
+  /* The bubble belongs to the bird: a tap on it opens the same chat the bird
+     does. It stays small and anchored above a safe edge corner. */
+  pointer-events: auto;
+  cursor: pointer;
   backdrop-filter: blur(6px);
   animation: mascot-bubble-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -930,6 +971,36 @@ input[type='range'].range-gold::-moz-range-thumb {
   transform: rotate(45deg);
 }
 
+/* The bird is the launcher, but a page with no legal perch hides it. This chip
+   keeps the chat reachable and is placed by the same no-overlap rules, so it
+   only ever appears in a genuine gap in the page. */
+.birdbot-mini {
+  position: fixed;
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #e2dbd0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 10px 26px -14px rgba(8, 42, 32, 0.45);
+  color: #14432f;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+  animation: birdbot-mini-in 180ms ease both;
+}
+
+.birdbot-mini:focus-visible {
+  outline: 2px solid #c5a059;
+  outline-offset: 3px;
+}
+
+@keyframes birdbot-mini-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (min-width: 640px) {
   .birdbot-launcher {
     inset-inline-end: 1.5rem;
@@ -951,7 +1022,8 @@ input[type='range'].range-gold::-moz-range-thumb {
   .birdbot-launcher,
   .birdbot-svg,
   .birdbot-canvas,
-  .birdbot-bubble {
+  .birdbot-bubble,
+  .birdbot-mini {
     transition: none !important;
     animation: none !important;
   }

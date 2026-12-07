@@ -196,8 +196,7 @@ const pickSlot = useCallback((slot: ShowroomSlot) => {
         )}
         {delivery === 'fallback' && (
           <p className="mx-auto mt-2 max-w-sm text-[11px] leading-relaxed text-terracotta">
-            This inquiry is saved on this device. Send it on WhatsApp now so the desk receives it
-            today — your message is already written for you.
+            {t('contact.savedLocally')}
           </p>
         )}
         <div className="mt-4 flex flex-col items-center justify-center gap-2 sm:flex-row">
@@ -299,7 +298,7 @@ const pickSlot = useCallback((slot: ShowroomSlot) => {
           <div>
             <span className="field-label flex items-center gap-1.5">
               <CalendarCheck className="h-3 w-3 text-gold-ink" aria-hidden="true" />
-              Next available visits
+              {t('contact.nextVisits')}
             </span>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {slots.map((slot) => {

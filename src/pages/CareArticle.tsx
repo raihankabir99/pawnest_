@@ -30,12 +30,8 @@ export default function CareArticle() {
   const featuredSectionCount = Math.min(sameSectionCount, maxFirstSectionGuides);
 
   useDocumentMeta({
-    title: article
-      ? { en: `${article.title.en} · Care Journal` }
-      : { en: 'Care Journal' },
-    description: article
-      ? article.excerpt
-      : { en: 'Care guides from PawNest.' },
+    title: article ? `${L(article.title)}${t('meta.journalSuffix')}` : t('meta.journalFallback'),
+    description: article ? L(article.excerpt) : t('meta.journalFallbackDesc'),
     path: `/journal/${slug}`,
     type: 'article',
     image: article?.hero,

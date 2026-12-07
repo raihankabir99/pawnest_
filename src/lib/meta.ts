@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import type { Bilingual } from '../types';
+import { useLocale } from '../context/LocaleContext';
+import { pickText } from '../i18n/localize';
 import { SHOWROOM, openingHoursJsonLd } from './showroom';
 
 type Localised = Bilingual | string;
@@ -19,6 +21,15 @@ const JSON_LD_ID = 'birdlovers-route-jsonld';
 
 /** Social card for routes that do not have a photograph of their own. */
 const DEFAULT_SOCIAL_IMAGE = '/images/hero-macaw.jpg';
+
+/**
+ * The language lives in a query parameter rather than a path prefix, so the
+ * Arabic document has its own real, shareable URL to point `hreflang` at.
+ */
+function localisedPath(path: string, lang: 'en' | 'ar'): string {
+  if (lang !== 'ar') return path;
+  return `${path}${path.includes('?') ? '&' : '?'}lang=ar`;
+}
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string): void {
   let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -45,26 +56,32 @@ function upsertLink(rel: string, href: string, hreflang?: string): void {
 }
 
 /**
- * Sets title, description, Open Graph, canonical, ar/en alternates and an
- * optional JSON-LD graph for the current route. Re-runs when the language
- * changes, so a swap updates every tag in place.
+ * Sets title, description, Open Graph, canonical, en/ar alternates and an
+ * optional JSON-LD graph for the current route in the active language. Both
+ * languages resolve to a real URL (`/path` and `/path?lang=ar`), so the
+ * alternates are honest rather than three names for one document.
  */
 export function useDocumentMeta({ title, description, path, image, type = 'website', jsonLd, noindex }: MetaOptions): void {
-  const pick = (value: Localised) => (typeof value === 'string' ? value : value.en);
+  const { lang } = useLocale();
+  const pageTitle = pickText(title, lang);
+  const pageDescription = pickText(description, lang);
 
   useEffect(() => {
     const origin = window.location.origin;
-    const canonical = `${origin}${path}`;
-    const pageTitle = pick(title);
-    const pageDescription = pick(description);
+    const canonicalPath = localisedPath(path, lang);
+    const canonical = `${origin}${canonicalPath}`;
 
     document.title = pageTitle;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+
     upsertMeta('name', 'description', pageDescription);
     upsertMeta('property', 'og:site_name', 'PawNest');
     upsertMeta('property', 'og:title', pageTitle);
     upsertMeta('property', 'og:description', pageDescription);
     upsertMeta('property', 'og:type', type);
-    upsertMeta('property', 'og:locale', 'en_SA');
+    upsertMeta('property', 'og:locale', lang === 'ar' ? 'ar_SA' : 'en_SA');
+    upsertMeta('property', 'og:locale:alternate', lang === 'ar' ? 'en_SA' : 'ar_SA');
     upsertMeta('property', 'og:url', canonical);
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', pageTitle);
@@ -85,8 +102,9 @@ export function useDocumentMeta({ title, description, path, image, type = 'websi
     );
 
     upsertLink('canonical', canonical);
-    upsertLink('alternate', canonical, 'en');
-    upsertLink('alternate', canonical, 'x-default');
+    upsertLink('alternate', `${origin}${localisedPath(path, 'en')}`, 'en');
+    upsertLink('alternate', `${origin}${localisedPath(path, 'ar')}`, 'ar');
+    upsertLink('alternate', `${origin}${localisedPath(path, 'en')}`, 'x-default');
 
     const existing = document.getElementById(JSON_LD_ID);
     if (existing) existing.remove();
@@ -104,7 +122,7 @@ export function useDocumentMeta({ title, description, path, image, type = 'websi
     };
     // `title`/`description`/`jsonLd` are freshly constructed objects per render,
     // so the hook keys off their serialised content instead of identity.
-  }, [path, type, image, noindex, pick(title), pick(description), JSON.stringify(jsonLd ?? null)]);
+  }, [path, type, image, noindex, lang, pageTitle, pageDescription, JSON.stringify(jsonLd ?? null)]);
 }
 
 /**

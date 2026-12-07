@@ -37,10 +37,8 @@ export default function ProductDetail() {
   useTrackView('product', product?.id ?? '');
 
   useDocumentMeta({
-    title: product
-      ? { en: `${product.name.en} · PawNest` }
-      : { en: 'Shop · PawNest' },
-    description: product ? product.shortDescription : { en: 'The PawNest shop.' },
+    title: product ? `${L(product.name)} · PawNest` : t('meta.productFallback'),
+    description: product ? L(product.shortDescription) : t('meta.productFallbackDesc'),
     path: `/product/${id}`,
     type: 'product',
     image: product?.images[0],

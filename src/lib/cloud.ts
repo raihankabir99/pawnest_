@@ -10,7 +10,7 @@
  * Everything here degrades to `null` when Supabase is not configured.
  */
 import { setKnowledgeSyncHandler } from './botStore';
-import type { BotCategory, BotConversation, BotEntry, BotMiss } from './botStore';
+import type { BotCategory, BotConversation, BotEntry, BotMiss, MascotSettings } from './botStore';
 import type { CartLine, Inquiry, OrderStatus, StoredOrder } from '../types';
 import {
   STORAGE_KEYS,
@@ -538,6 +538,72 @@ export async function pushKnowledge(entries: BotEntry[]): Promise<boolean> {
     { onConflict: 'question' },
   );
   return !error;
+}
+
+/**
+ * The shared mascot configuration. One row, readable by everyone, writable only
+ * by a staff session (RLS). A project without the mascot migration simply
+ * returns null and the storefront keeps its local configuration.
+ */
+export interface RemoteMascotConfig {
+  settings: Record<string, unknown>;
+  homeRequestAt: string | null;
+  updatedAt: string | null;
+}
+
+export async function pullMascotConfig(): Promise<RemoteMascotConfig | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('mascot_config')
+    .select('settings, home_request_at, updated_at')
+    .eq('id', 'global')
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    settings: (data.settings ?? {}) as Record<string, unknown>,
+    homeRequestAt: typeof data.home_request_at === 'string' ? data.home_request_at : null,
+    updatedAt: typeof data.updated_at === 'string' ? data.updated_at : null,
+  };
+}
+
+/**
+ * Publish the desk's mascot settings. Requires a signed-in staff session; the
+ * browser never uses a service-role key and the anon key cannot write.
+ */
+export async function pushMascotConfig(
+  settings: MascotSettings,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured in this build.' };
+  const { data: sessionData } = await supabase.auth.getSession();
+  const user = sessionData?.session?.user;
+  if (!user) {
+    return { ok: false, error: 'Sign in with a staff account to publish settings to every device.' };
+  }
+  const { error } = await supabase.from('mascot_config').upsert(
+    {
+      id: 'global',
+      settings,
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' },
+  );
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+/** Ask every open storefront to fly home. Staff-only through RLS. */
+export async function pushMascotHomeRequest(): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured in this build.' };
+  const { data: sessionData } = await supabase.auth.getSession();
+  const user = sessionData?.session?.user;
+  if (!user) {
+    return { ok: false, error: 'Sign in with a staff account to send this to every device.' };
+  }
+  const { error } = await supabase
+    .from('mascot_config')
+    .update({ home_request_at: new Date().toISOString(), updated_by: user.id })
+    .eq('id', 'global');
+  return error ? { ok: false, error: error.message } : { ok: true };
 }
 
 /** Registers the read-through cache and the KB push handler for the desk. */

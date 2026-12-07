@@ -7,6 +7,7 @@ import { waLink, waMessages } from '../../lib/whatsapp';
 import { navLinks } from '../../data/content';
 import BrandMark from '../brand/BrandMark';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
+import LanguageSwitcher from './LanguageSwitcher';
 
 export default function MobileMenu() {
   const { menuOpen, closeMenu } = useStore();
@@ -101,6 +102,12 @@ export default function MobileMenu() {
         </nav>
 
         <div className="space-y-2 border-t border-hairline p-4">
+          <div className="mb-3 flex items-center justify-between rounded-2xl bg-sand px-4 py-2.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone">
+              {t('language.label')}
+            </span>
+            <LanguageSwitcher variant="block" className="!p-1" />
+          </div>
           <a
             href={waLink(waMessages.general())}
             target="_blank"

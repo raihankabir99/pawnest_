@@ -11,8 +11,9 @@ const INQUIRY_STATUSES: Array<Inquiry['status']> = ['new', 'contacted', 'closed'
 const ORDER_STATUSES: OrderStatus[] = ['draft', 'sent_whatsapp', 'confirmed'];
 
 function ContactLinks({ name, phone }: { name: string; phone: string }) {
+  const { t } = useLocale();
   if (!phone) {
-    return <span className="text-[10.5px] text-stone">No phone number on this record.</span>;
+    return <span className="text-[10.5px] text-stone">{t('admin.noContact')}</span>;
   }
   return (
     <span className="flex flex-wrap items-center gap-2">
@@ -30,7 +31,7 @@ function ContactLinks({ name, phone }: { name: string; phone: string }) {
         className="inline-flex items-center gap-1 rounded-full bg-[#0B6E4F] px-2.5 py-1 text-[10px] font-semibold text-ivory transition hover:bg-emerald-deep"
       >
         <WhatsAppIcon className="h-3 w-3" aria-hidden="true" />
-        Reply on WhatsApp
+        {t('admin.replyWhatsapp')}
       </a>
     </span>
   );
@@ -53,7 +54,7 @@ export function InquiryCard({ inquiry, onStatus, onNotes }: InquiryCardProps) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[12.5px] font-bold text-ink">
-            {inquiry.fullName || 'Unnamed inquiry'}
+            {inquiry.fullName || t('admin.unnamed')}
           </p>
           <p className="mt-0.5 text-[10.5px] text-stone">
             {inquiry.type}
@@ -219,7 +220,7 @@ export function OrderCard({ order, onStatus, onConfirm }: OrderCardProps) {
 
       <p className="mt-2 flex items-center gap-1 text-[9.5px] text-stone">
         <Clock3 className="h-3 w-3" aria-hidden="true" />
-        Stock and delivery are confirmed by the desk before handover.
+        {t('admin.stockNote')}
       </p>
     </li>
   );

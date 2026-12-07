@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { UserReview } from '../types';
 import { STORAGE_KEYS, driver } from '../lib/persistence';
+import { announceMascotAction } from '../lib/mascotEvents';
 
 interface ReviewsValue {
   reviews: UserReview[];
@@ -29,6 +30,8 @@ export function ReviewsProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setReviews((prev) => [review, ...prev].slice(0, 100));
+    // Stored successfully — only now may the bird thank the reviewer.
+    announceMascotAction('review-submit');
     return review;
   }, []);
 

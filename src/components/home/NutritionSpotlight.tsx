@@ -102,7 +102,7 @@ export default function NutritionSpotlight() {
 
           <p className="mt-3 flex items-center gap-1.5 text-[10.5px] text-stone">
             <Stethoscope className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />
-            {'Recipes recommended by avian veterinarians.'}
+            {t('nutrition.vetNote')}
           </p>
         </div>
       </div>

@@ -89,6 +89,9 @@ export interface BotSettings {
  * How Aseel moves and reads the room. Everything here is live-editable from
  * the admin desk; the mascot reads the stored record on every hop.
  */
+export type MascotReducedMotion = 'static' | 'gentle';
+export type MascotIntensity = 'calm' | 'normal' | 'lively';
+
 export interface MascotSettings {
   enabled: boolean;
   greet: boolean;
@@ -103,6 +106,30 @@ export interface MascotSettings {
   slideSeconds: number;
   peekAfterSeconds: number;
   chatterSeconds: number;
+  /** Preferred bottom corner (mirrored for RTL) instead of any safe perch. */
+  defaultCorner: boolean;
+  /** Autonomous roaming. Idle gestures still play when this is off. */
+  autonomous: boolean;
+  /** Centre of the calm 10–60s gap between autonomous moves. */
+  moveIntervalSeconds: number;
+  /** Visitor drag. Turned off, the shell stays where the desk put it. */
+  dragEnabled: boolean;
+  /** How long a manually placed bird stays put. */
+  manualHoldSeconds: number;
+  /** Deliberate double-tap/two-click returns the bird home. */
+  doubleTapReturn: boolean;
+  /** How long it rests at home after a double-tap. */
+  doubleTapHoldSeconds: number;
+  /** Confirmed cart/review celebrations. */
+  rewardAnimations: boolean;
+  /** Speech bubbles. Off leaves the bird silent but interactive. */
+  bubbles: boolean;
+  /** Autonomous movement on phone-width viewports. */
+  mobileMovement: boolean;
+  /** What prefers-reduced-motion means: fully static, or gentle idle only. */
+  reducedMotion: MascotReducedMotion;
+  /** Gesture frequency for idle flourishes and travel. */
+  animationIntensity: MascotIntensity;
 }
 
 export interface BotState {
@@ -150,6 +177,18 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   slideSeconds: 1.5,
   peekAfterSeconds: 9,
   chatterSeconds: 55,
+  defaultCorner: true,
+  autonomous: true,
+  moveIntervalSeconds: 20,
+  dragEnabled: true,
+  manualHoldSeconds: 60,
+  doubleTapReturn: true,
+  doubleTapHoldSeconds: 30,
+  rewardAnimations: true,
+  bubbles: true,
+  mobileMovement: true,
+  reducedMotion: 'static',
+  animationIntensity: 'normal',
 };
 
 /* ------------------------------------------------------------------
@@ -163,6 +202,9 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
  * ------------------------------------------------------------------ */
 
 export const MASCOT_OVERRIDES_KEY = 'birdlovers.mascot.overrides.v1';
+export const MASCOT_REMOTE_KEY = 'birdlovers.mascot.remote.v1';
+export const MASCOT_HOME_KEY = 'birdlovers.mascot.homeRequest.v1';
+export const MASCOT_HOME_EVENT = 'pawnest:mascot-home';
 const MASCOT_MIGRATED_KEY = 'birdlovers.mascot.migrated.v1';
 export const MASCOT_CONFIG_FILE = 'public/mascot.config.json';
 
@@ -175,6 +217,13 @@ const MASCOT_FLAGS = [
   'voice',
   'slideOnScroll',
   'avoidContent',
+  'defaultCorner',
+  'autonomous',
+  'dragEnabled',
+  'doubleTapReturn',
+  'rewardAnimations',
+  'bubbles',
+  'mobileMovement',
 ] as const;
 
 const MASCOT_NUMBER_BOUNDS = {
@@ -182,12 +231,26 @@ const MASCOT_NUMBER_BOUNDS = {
   slideSeconds: [0.6, 2.5],
   peekAfterSeconds: [5, 40],
   chatterSeconds: [20, 180],
+  moveIntervalSeconds: [10, 60],
+  manualHoldSeconds: [10, 300],
+  doubleTapHoldSeconds: [5, 120],
 } as const;
+
+const MASCOT_ENUMS = {
+  reducedMotion: ['static', 'gentle'],
+  animationIntensity: ['calm', 'normal', 'lively'],
+} as const;
+
+type MascotEnumKey = keyof typeof MASCOT_ENUMS;
 
 type MascotNumberKey = keyof typeof MASCOT_NUMBER_BOUNDS;
 
 let globalMascot: Partial<MascotSettings> = {};
 let localOverrides: Partial<MascotSettings> = {};
+// The desk's shared settings. Layered under the local preview so an admin's own
+// browser shows exactly what they are editing, while visitors follow remote.
+let remoteMascot: Partial<MascotSettings> = {};
+let remoteHomeRequestAt = '';
 let configReady = false;
 let configLoading: Promise<void> | null = null;
 let hasShippedConfig = false;
@@ -210,6 +273,11 @@ export function sanitiseMascot(input: unknown): Partial<MascotSettings> {
       out[key] = clampNumber(value, min, max);
     }
   }
+  for (const key of Object.keys(MASCOT_ENUMS) as MascotEnumKey[]) {
+    const value = raw[key];
+    const allowed: readonly string[] = MASCOT_ENUMS[key];
+    if (typeof value === 'string' && allowed.includes(value)) out[key] = value;
+  }
   return out as Partial<MascotSettings>;
 }
 
@@ -218,6 +286,7 @@ function materialiseMascot(): MascotSettings {
   return sanitiseMascot({
     ...DEFAULT_MASCOT_SETTINGS,
     ...globalMascot,
+    ...remoteMascot,
     ...localOverrides,
   }) as MascotSettings;
 }
@@ -296,6 +365,9 @@ export function loadMascotConfig(): Promise<void> {
   configLoading = (async () => {
     if (isBrowser()) {
       localOverrides = readOverrides();
+      const cachedRemote = readRemoteMascotCache();
+      remoteMascot = cachedRemote.settings;
+      remoteHomeRequestAt = cachedRemote.homeRequestAt;
       migrateLegacyMascot();
     }
     try {
@@ -1044,6 +1116,86 @@ export function updateMascotSettings(patch: Partial<MascotSettings>): void {
   writeOverrides();
   const state = readBotState();
   persist({ ...state, mascot: materialiseMascot() });
+}
+
+/** Cached copy of the shared settings, so a storefront survives an offline load. */
+export function readRemoteMascotCache(): { settings: Partial<MascotSettings>; homeRequestAt: string } {
+  if (!isBrowser()) return { settings: {}, homeRequestAt: '' };
+  try {
+    const raw = window.localStorage.getItem(MASCOT_REMOTE_KEY);
+    if (!raw) return { settings: {}, homeRequestAt: '' };
+    const parsed = JSON.parse(raw) as { settings?: unknown; homeRequestAt?: unknown };
+    return {
+      settings: sanitiseMascot(parsed?.settings),
+      homeRequestAt: typeof parsed?.homeRequestAt === 'string' ? parsed.homeRequestAt : '',
+    };
+  } catch {
+    return { settings: {}, homeRequestAt: '' };
+  }
+}
+
+/**
+ * Apply settings pulled from the shared desk. Remote values sit above the
+ * shipped JSON but below this browser's own admin preview, and the home request
+ * is a monotonic timestamp: an older poll can never replay an old command.
+ */
+export function applyRemoteMascot(input: unknown, homeRequestAt?: string | null): void {
+  remoteMascot = sanitiseMascot(input);
+  const nextHome = typeof homeRequestAt === 'string' ? homeRequestAt : '';
+  if (isBrowser()) {
+    try {
+      window.localStorage.setItem(
+        MASCOT_REMOTE_KEY,
+        JSON.stringify({ settings: remoteMascot, homeRequestAt: nextHome }),
+      );
+    } catch {
+      /* private mode: settings still apply in memory */
+    }
+  }
+  const state = readBotState();
+  persist({ ...state, mascot: materialiseMascot() });
+  if (nextHome && nextHome !== remoteHomeRequestAt) {
+    remoteHomeRequestAt = nextHome;
+    notifyHomeRequest(nextHome);
+  }
+}
+
+function notifyHomeRequest(at: string): void {
+  if (!isBrowser()) return;
+  try {
+    window.dispatchEvent(new CustomEvent(MASCOT_HOME_EVENT, { detail: { at } }));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The desk's "return home" command for this device (used without Supabase). */
+export function broadcastMascotHome(at = new Date().toISOString()): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(MASCOT_HOME_KEY, at);
+  } catch {
+    /* ignore */
+  }
+  notifyHomeRequest(at);
+}
+
+/** Listens for cross-tab and remote home commands. */
+export function subscribeMascotHome(handler: (at: string) => void): () => void {
+  if (!isBrowser()) return () => undefined;
+  const onCustom = (event: Event): void => {
+    const at = (event as CustomEvent<{ at?: string }>).detail?.at;
+    if (at) handler(at);
+  };
+  const onStorage = (event: StorageEvent): void => {
+    if (event.key === MASCOT_HOME_KEY && event.newValue) handler(event.newValue);
+  };
+  window.addEventListener(MASCOT_HOME_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(MASCOT_HOME_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 /** Drop every local override and follow the shipped configuration again. */
