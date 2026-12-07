@@ -824,6 +824,7 @@ const dict: Record<string, Leaf> = {
     pageLine3: { en: 'Ask me about birds, care, or a visit.' },
     trickTitle: { en: 'Ask Aseel — press and hold for a trick' },
     aria: { en: 'Ask Aseel, the PawNest concierge' },
+    miniChat: { en: 'Open the chat' },
   },
   recently: {
     productsTitle: { en: 'Recently viewed' },

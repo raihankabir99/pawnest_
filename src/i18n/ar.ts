@@ -663,6 +663,7 @@ export const arDict: Record<string, string> = {
   'mascot.pageLine3': 'اسألني عن الطيور أو العناية أو الزيارة.',
   'mascot.trickTitle': 'اسأل عسيل — اضغط مطوّلًا لعرض حركة',
   'mascot.aria': 'اسأل عسيل، مساعد PawNest',
+  'mascot.miniChat': 'افتح المحادثة',
   'recently.productsTitle': 'شوهدت مؤخرًا',
   'recently.birdsTitle': 'طيور شاهدتها',
 

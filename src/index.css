@@ -845,8 +845,21 @@ input[type='range'].range-gold::-moz-range-thumb {
   pointer-events: none;
 }
 
+.birdbot-button.is-dragging {
+  cursor: grabbing;
+}
+
+.birdbot-button.is-dragging .birdbot-shadow {
+  opacity: 0.45;
+}
+
 .birdbot-button {
   position: relative;
+  /* The shell is a drag handle: a touch that starts on it moves the bird, not
+     the page. Clicks and the long-press trick still work. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
   display: block;
   width: 100%;
   height: 100%;
@@ -958,6 +971,36 @@ input[type='range'].range-gold::-moz-range-thumb {
   transform: rotate(45deg);
 }
 
+/* The bird is the launcher, but a page with no legal perch hides it. This chip
+   keeps the chat reachable and is placed by the same no-overlap rules, so it
+   only ever appears in a genuine gap in the page. */
+.birdbot-mini {
+  position: fixed;
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #e2dbd0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 10px 26px -14px rgba(8, 42, 32, 0.45);
+  color: #14432f;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+  animation: birdbot-mini-in 180ms ease both;
+}
+
+.birdbot-mini:focus-visible {
+  outline: 2px solid #c5a059;
+  outline-offset: 3px;
+}
+
+@keyframes birdbot-mini-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (min-width: 640px) {
   .birdbot-launcher {
     inset-inline-end: 1.5rem;
@@ -979,7 +1022,8 @@ input[type='range'].range-gold::-moz-range-thumb {
   .birdbot-launcher,
   .birdbot-svg,
   .birdbot-canvas,
-  .birdbot-bubble {
+  .birdbot-bubble,
+  .birdbot-mini {
     transition: none !important;
     animation: none !important;
   }
