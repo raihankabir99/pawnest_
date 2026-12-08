@@ -173,3 +173,19 @@ test('FaqAccordion covers all 10 bilingual Q&A topics, About omits LightingContr
     assert.ok(arSrc.includes(`'${key}'`), `Missing Arabic translation for ${key}`);
   }
 });
+
+test('ProductCard places compact Wishlist and Quick Bag icons at top-end without bottom image overlay pill', () => {
+  const cardSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/ProductCard.tsx'), 'utf8');
+  assert.doesNotMatch(cardSrc, /addToCartShort/);
+  assert.doesNotMatch(cardSrc, /bottom-3/);
+  assert.match(cardSrc, /start-2\.5 top-2\.5/);
+  assert.match(cardSrc, /end-2\.5 top-2\.5/);
+  assert.match(cardSrc, /aria-pressed=\{saved\}/);
+  assert.match(cardSrc, /disabled=\{outOfStock \|\| isAdding\}/);
+  assert.match(cardSrc, /event\.stopPropagation\(\)/);
+  assert.match(cardSrc, /product\.stock <= 0/);
+  assert.match(cardSrc, /product\.rating > 0 && product\.reviewCount > 0/);
+  assert.match(cardSrc, /line-clamp-2/);
+  assert.match(cardSrc, /tabular-nums/);
+});
+

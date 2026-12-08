@@ -1,7 +1,8 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Plus, Star } from 'lucide-react';
+import { Check, Heart, ShoppingBag, Star } from 'lucide-react';
 import type { Product } from '../../types';
+import { categoryLabels } from '../../data/products';
 import { useLocale } from '../../context/LocaleContext';
 import { useStore } from '../../context/StoreContext';
 import { discountPercent, formatSAR } from '../../lib/format';
@@ -9,136 +10,194 @@ import ResponsiveImage from './ResponsiveImage';
 
 /**
  * Memoised: a filter change, a price-slider tick or a locale update above the
- * grid must not re-render 22 unchanged cards. The card still follows the store
+ * grid must not re-render unchanged cards. The card still follows the store
  * through context, so the bag and wishlist stay live.
  */
 function ProductCard({ product }: { product: Product }) {
   const { t, L } = useLocale();
   const { addToCart, toggleWishlist, isWishlisted, notify } = useStore();
+
+  const [isAdding, setIsAdding] = useState(false);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
   const saved = isWishlisted('product', product.id);
+  const outOfStock = product.stock <= 0;
+  const lowStock = product.stock > 0 && product.stock <= 5;
   const discount = discountPercent(product.price, product.compareAt);
-  const badge = product.badges?.[0];
+  const primaryBadge = product.badges?.[0];
   const secondaryImage = product.images[1];
+  const hasRealRating = typeof product.rating === 'number' && product.rating > 0 && product.reviewCount > 0;
+  const productName = L(product.name);
+  const categoryName = L(categoryLabels[product.category]);
+
+  const handleToggleWishlist = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleWishlist('product', product.id);
+    notify(saved ? t('toast.wishlistRemoved') : t('toast.wishlistAdded'));
+  };
+
+  const handleQuickAdd = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (outOfStock || isAdding) return;
+
+    setIsAdding(true);
+    addToCart(product.id);
+    notify(t('toast.addedToCart'));
+
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setIsAdding(false);
+    }, 700);
+  };
+
+  const stockLabel = outOfStock
+    ? t('common.outOfStock')
+    : lowStock
+      ? t('common.lowStock')
+      : t('common.inStock');
+
+  const stockTone = outOfStock
+    ? 'text-terracotta font-semibold'
+    : lowStock
+      ? 'text-gold-ink font-medium'
+      : 'text-emerald/85 font-medium';
 
   return (
     <article
       data-mascot-hover="true"
-      className="group relative flex flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-500 hover:-translate-y-1 hover:border-gold/40 hover:shadow-card"
+      className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-300 hover:-translate-y-0.5 hover:border-gold/45 hover:shadow-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <div className="relative aspect-[4/5] overflow-hidden bg-sand">
-        <Link to={`/product/${product.id}`} aria-label={L(product.name)} className="block h-full w-full">
+        <Link
+          to={`/product/${product.id}`}
+          aria-label={productName}
+          className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
+        >
           <ResponsiveImage
             src={product.images[0]}
-            alt={L(product.name)}
+            alt={productName}
             sizes="(min-width: 1280px) 300px, (min-width: 640px) 45vw, 46vw"
-            className="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.05]"
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           {secondaryImage && (
             <ResponsiveImage
               src={secondaryImage}
               alt=""
               sizes="(min-width: 1280px) 300px, (min-width: 640px) 45vw, 46vw"
-              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100"
+              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 motion-reduce:transition-none"
             />
           )}
         </Link>
 
-        {(badge || discount > 0) && (
-          <div className="pointer-events-none absolute start-3 top-3">
-            {badge ? (
-              <span className="inline-flex h-6 items-center rounded-full bg-emerald px-2.5 text-[10px] font-semibold tracking-wide text-ivory shadow-sm">
-                {L(badge)}
+        {(primaryBadge || discount > 0) && (
+          <div className="pointer-events-none absolute start-2.5 top-2.5 z-10 max-w-[calc(100%-5.75rem)] sm:start-3 sm:top-3 sm:max-w-[calc(100%-6.5rem)]">
+            {primaryBadge ? (
+              <span className="inline-flex h-6 max-w-full items-center truncate rounded-full bg-emerald/92 px-2.5 text-[9.5px] font-semibold tracking-wide text-ivory shadow-sm backdrop-blur-sm sm:text-[10px]">
+                {L(primaryBadge)}
               </span>
             ) : (
-              <span className="inline-flex h-6 items-center rounded-full bg-terracotta px-2.5 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow-sm">
+              <span className="inline-flex h-6 items-center rounded-full bg-terracotta/95 px-2.5 text-[9.5px] font-semibold tabular-nums tracking-wide text-white shadow-sm sm:text-[10px]">
                 −{discount}%
               </span>
             )}
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            toggleWishlist('product', product.id);
-            notify(saved ? t('toast.wishlistRemoved') : t('toast.wishlistAdded'));
-          }}
-          aria-label={`${t('common.wishlist')}: ${L(product.name)}`}
-          aria-pressed={saved}
-          className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-ivory/90 text-emerald backdrop-blur transition hover:border-terracotta hover:text-terracotta"
-        >
-          <Heart className={`h-3.5 w-3.5 ${saved ? 'fill-terracotta text-terracotta' : ''}`} aria-hidden="true" />
-        </button>
-
-        <div className="absolute inset-x-3 bottom-3 translate-y-0 opacity-100 transition duration-300 sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+        <div className="absolute end-2.5 top-2.5 z-10 flex items-center gap-1.5 sm:end-3 sm:top-3">
           <button
             type="button"
-            onClick={() => {
-              addToCart(product.id);
-              notify(t('toast.addedToCart'));
-            }}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-ivory/95 py-2.5 text-[11.5px] font-semibold text-emerald shadow-lift backdrop-blur transition hover:bg-emerald hover:text-ivory"
+            onClick={handleToggleWishlist}
+            aria-label={`${t('common.wishlist')}: ${productName}`}
+            aria-pressed={saved}
+            className={`relative flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition after:absolute after:-inset-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:h-9 sm:w-9 ${
+              saved
+                ? 'border-terracotta/45 bg-ivory text-terracotta shadow-sm'
+                : 'border-hairline bg-ivory/92 text-emerald hover:border-terracotta/50 hover:bg-white hover:text-terracotta'
+            }`}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('common.addToCartShort')}
+            <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${saved ? 'fill-terracotta' : ''}`} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleQuickAdd}
+            disabled={outOfStock || isAdding}
+            aria-busy={isAdding}
+            aria-label={
+              outOfStock
+                ? `${t('common.outOfStock')}: ${productName}`
+                : isAdding
+                  ? `${t('common.added')}: ${productName}`
+                  : `${t('common.addToCart')}: ${productName}`
+            }
+            title={outOfStock ? t('common.outOfStock') : t('common.addToCart')}
+            className={`relative flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition after:absolute after:-inset-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:h-9 sm:w-9 ${
+              outOfStock
+                ? 'cursor-not-allowed border-hairline bg-ivory/75 text-stone/55'
+                : isAdding
+                  ? 'border-emerald bg-emerald text-gold-soft shadow-sm'
+                  : 'border-emerald/25 bg-ivory/92 text-emerald hover:border-emerald hover:bg-emerald hover:text-ivory'
+            }`}
+          >
+            {isAdding ? (
+              <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+            ) : (
+              <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="truncate text-[9.5px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
-            {product.brand}
-          </span>
-          <span className="flex shrink-0 items-center gap-1 text-[10px] text-stone">
-            <Star className="h-3 w-3 fill-gold text-gold" aria-hidden="true" />
-            {product.rating.toFixed(1)}
-          </span>
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] text-gold-ink sm:text-[10px]">
+            <span>{product.brand}</span>
+            <span className="text-stone/60" aria-hidden="true"> · </span>
+            <span className="text-stone">{categoryName}</span>
+          </p>
+          {hasRealRating && (
+            <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium tabular-nums text-stone">
+              <Star className="h-3 w-3 fill-gold text-gold" aria-hidden="true" />
+              <span>{product.rating.toFixed(1)}</span>
+            </span>
+          )}
         </div>
 
-        <Link
-          to={`/product/${product.id}`}
-          className="line-clamp-2 text-[13px] font-semibold leading-snug text-ink transition hover:text-emerald"
-        >
-          {L(product.name)}
-        </Link>
+        <h3 className="min-h-[2.65em] text-[13px] font-semibold leading-[1.32] text-ink sm:text-[13.5px]">
+          <Link
+            to={`/product/${product.id}`}
+            className="line-clamp-2 rounded-sm transition hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            {productName}
+          </Link>
+        </h3>
 
-        <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-stone">
+        <p className="mt-1.5 min-h-[3.2em] line-clamp-2 text-[11px] leading-[1.6] text-stone sm:text-[11.5px]">
           {L(product.shortDescription)}
         </p>
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-          <div>
-            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-              <span className="text-[14px] font-bold tabular-nums text-emerald">
-                {formatSAR(product.price)}
-              </span>
-              {product.compareAt && (
-                <span className="text-[10.5px] tabular-nums text-stone/70 line-through">
-                  {formatSAR(product.compareAt)}
-                </span>
-              )}
-              {badge && discount > 0 && (
-                <span className="text-[10px] font-semibold tabular-nums text-terracotta">
-                  −{discount}%
-                </span>
-              )}
-            </div>
-            <span className="mt-0.5 block text-[10px] text-stone">
-              {product.stock > 0 ? t('common.inStock') : t('common.outOfStock')}
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-1 border-t border-hairline/75 pt-3">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="text-[13.5px] font-bold tabular-nums text-emerald sm:text-[14.5px]">
+              {formatSAR(product.price)}
             </span>
+            {product.compareAt && product.compareAt > product.price && (
+              <span className="text-[10px] tabular-nums text-stone/75 line-through sm:text-[10.5px]">
+                {formatSAR(product.compareAt)}
+              </span>
+            )}
+            {primaryBadge && discount > 0 && (
+              <span className="text-[10px] font-semibold tabular-nums text-terracotta">
+                −{discount}%
+              </span>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              addToCart(product.id);
-              notify(t('toast.addedToCart'));
-            }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald text-ivory transition hover:bg-gold hover:text-emerald-deep sm:hidden"
-            aria-label={`${t('common.addToCart')}: ${L(product.name)}`}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-          </button>
+
+          <span className={`text-[10px] ${stockTone}`}>{stockLabel}</span>
         </div>
       </div>
     </article>
