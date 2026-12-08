@@ -272,20 +272,47 @@ export interface ProductQuestion {
   createdAt: string;
 }
 
+export type ClinicVerificationStatus =
+  | 'pending'
+  | 'under_review'
+  | 'verified'
+  | 'rejected'
+  | 'expired'
+  | 'suspended';
+
+export type ClinicSpecialtyCategory =
+  | 'avian'
+  | 'aquatic'
+  | 'tortoise_exotic'
+  | 'general';
+
 export interface VetClinic {
   id: string;
   remoteId?: string;
   name: string;
   city: string;
+  area?: string;
   address: string;
   phone?: string;
   mapsUrl?: string;
   openingHours?: string;
+  specialties: ClinicSpecialtyCategory[];
   services: string[];
   description?: string;
+  verificationStatus: ClinicVerificationStatus;
   verified: boolean;
   verifiedAt?: string | null;
+  verifiedBy?: string | null;
+  verifiedByLabel?: string | null;
+  identitySource?: string;
+  addressSource?: string;
+  contactSource?: string;
+  specialtySource?: string;
+  evidenceReference?: string;
+  reviewDueAt?: string | null;
+  statusReason?: string;
   active: boolean;
+  cloudSynced?: boolean;
   createdAt: string;
   updatedAt: string;
 }

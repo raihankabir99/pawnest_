@@ -55,7 +55,7 @@ import type { Inquiry, OrderStatus, StoredOrder } from '../types';
 
 type AdminTab = 'desk' | 'moderation' | 'storefront' | 'clinics' | 'bot' | 'mascot';
 
-const DEMO_CODE = 'boutique-2026';
+const DEV_DEMO_CODE = 'boutique-2026';
 
 const INQUIRY_FILTERS: Array<Inquiry['status']> = ['new', 'contacted', 'closed'];
 const ORDER_FILTERS: OrderStatus[] = [
@@ -70,12 +70,26 @@ const ORDER_FILTERS: OrderStatus[] = [
 
 const csvDate = (): string => new Date().toISOString().slice(0, 10);
 
-function accessCode(): string {
+function configuredPasscode(): string {
   const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
-  return env?.VITE_ADMIN_PASSCODE ?? DEMO_CODE;
+  return (env?.VITE_ADMIN_PASSCODE ?? '').trim();
+}
+
+function isProdBuild(): boolean {
+  const env = (import.meta as ImportMeta & { env?: { PROD?: boolean } }).env;
+  return Boolean(env?.PROD);
+}
+
+function accessCode(): string | null {
+  const configured = configuredPasscode();
+  if (configured) return configured;
+  // Never rely on the default demo code in production builds or when Supabase cloud auth is active.
+  if (!isProdBuild() && !isCloudEnabled) return DEV_DEMO_CODE;
+  return null;
 }
 
 function readSession(): boolean {
+  if (!accessCode()) return false;
   return driver.read<boolean>(STORAGE_KEYS.adminSession, false) === true;
 }
 
@@ -182,7 +196,8 @@ export default function Admin() {
 
   const submitCode = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (code.trim() !== accessCode()) {
+    const expected = accessCode();
+    if (!expected || code.trim() !== expected) {
       setCodeError(true);
       return;
     }
@@ -332,14 +347,16 @@ export default function Admin() {
               {t('admin.signIn')}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setUseLocal(true)}
-              className="mt-3 inline-flex items-center gap-1 text-[10.5px] font-semibold text-stone underline underline-offset-4"
-            >
-              <Unplug className="h-3 w-3" aria-hidden="true" />
-              {t('admin.localFallback')}
-            </button>
+            {accessCode() && (
+              <button
+                type="button"
+                onClick={() => setUseLocal(true)}
+                className="mt-3 inline-flex items-center gap-1 text-[10.5px] font-semibold text-stone underline underline-offset-4"
+              >
+                <Unplug className="h-3 w-3" aria-hidden="true" />
+                {t('admin.localFallback')}
+              </button>
+            )}
           </form>
         ) : (
           <form onSubmit={submitCode} className="w-full max-w-sm rounded-[24px] border border-hairline bg-white p-6">
@@ -349,29 +366,37 @@ export default function Admin() {
             <h1 className="mt-3 text-[18px] font-bold text-emerald">{t('admin.title')}</h1>
             <p className="mt-1 text-[11.5px] leading-relaxed text-stone">{t('admin.subtitle')}</p>
 
-            <label htmlFor="admin-code" className="field-label mt-4">
-              {t('admin.passcode')}
-            </label>
-            <input
-              id="admin-code"
-              type="password"
-              value={code}
-              onChange={(event) => {
-                setCode(event.target.value);
-                setCodeError(false);
-              }}
-              placeholder={t('admin.passcodePlaceholder')}
-              className="input-field"
-              autoComplete="current-password"
-            />
-            {codeError && (
-              <p role="alert" className="mt-2 text-[11px] text-terracotta">
-                {t('admin.wrong')}
+            {accessCode() ? (
+              <>
+                <label htmlFor="admin-code" className="field-label mt-4">
+                  {t('admin.passcode')}
+                </label>
+                <input
+                  id="admin-code"
+                  type="password"
+                  value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value);
+                    setCodeError(false);
+                  }}
+                  placeholder={t('admin.passcodePlaceholder')}
+                  className="input-field"
+                  autoComplete="current-password"
+                />
+                {codeError && (
+                  <p role="alert" className="mt-2 text-[11px] text-terracotta">
+                    {t('admin.wrong')}
+                  </p>
+                )}
+                <button type="submit" className="btn-primary mt-4 w-full">
+                  {t('admin.unlock')}
+                </button>
+              </>
+            ) : (
+              <p role="alert" className="mt-4 rounded-xl border border-terracotta/25 bg-terracotta/5 p-3 text-[11px] leading-relaxed text-terracotta">
+                {t('admin.localDisabled')}
               </p>
             )}
-            <button type="submit" className="btn-primary mt-4 w-full">
-              {t('admin.unlock')}
-            </button>
 
             {isCloudEnabled ? (
               <button
@@ -587,7 +612,7 @@ export default function Admin() {
 
       {tab === 'clinics' && (
         <div className="mt-6">
-          <ClinicsManager />
+          <ClinicsManager cloudAuthorized={cloudUnlocked} />
         </div>
       )}
 
