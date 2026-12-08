@@ -13,7 +13,7 @@ import ResponsiveImage from './ResponsiveImage';
  * through context, so the bag and wishlist stay live.
  */
 function ProductCard({ product }: { product: Product }) {
-  const { t, L, lang } = useLocale();
+  const { t, L } = useLocale();
   const { addToCart, toggleWishlist, isWishlisted, notify } = useStore();
   const saved = isWishlisted('product', product.id);
   const discount = discountPercent(product.price, product.compareAt);
@@ -43,20 +43,19 @@ function ProductCard({ product }: { product: Product }) {
           )}
         </Link>
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3">
-          <div className="flex flex-col gap-1.5">
-            {badge && (
-              <span className="rounded-full bg-emerald px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-wider text-ivory">
+        {(badge || discount > 0) && (
+          <div className="pointer-events-none absolute start-3 top-3">
+            {badge ? (
+              <span className="inline-flex h-6 items-center rounded-full bg-emerald px-2.5 text-[10px] font-semibold tracking-wide text-ivory shadow-sm">
                 {L(badge)}
               </span>
-            )}
-            {discount > 0 && (
-              <span className="rounded-full bg-terracotta px-2.5 py-1 text-[9.5px] font-bold text-white">
+            ) : (
+              <span className="inline-flex h-6 items-center rounded-full bg-terracotta px-2.5 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow-sm">
                 −{discount}%
               </span>
             )}
           </div>
-        </div>
+        )}
 
         <button
           type="button"
@@ -110,13 +109,18 @@ function ProductCard({ product }: { product: Product }) {
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-3">
           <div>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
               <span className="text-[14px] font-bold tabular-nums text-emerald">
                 {formatSAR(product.price)}
               </span>
               {product.compareAt && (
                 <span className="text-[10.5px] tabular-nums text-stone/70 line-through">
                   {formatSAR(product.compareAt)}
+                </span>
+              )}
+              {badge && discount > 0 && (
+                <span className="text-[10px] font-semibold tabular-nums text-terracotta">
+                  −{discount}%
                 </span>
               )}
             </div>

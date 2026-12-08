@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   addBundleLineSafely,
   isCampaignExpired,
@@ -119,4 +122,48 @@ test('sanitizeMapsUrl permits only http(s) URLs and rejects javascript/invalid s
   assert.equal(sanitizeMapsUrl('javascript:alert(1)'), undefined);
   assert.equal(sanitizeMapsUrl('data:text/html,hi'), undefined);
   assert.equal(sanitizeMapsUrl(''), undefined);
+});
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+test('DEFAULT_ROYAL_BUNDLE ships with no invented countdown date', () => {
+  const configSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/lib/storefrontConfig.ts'), 'utf8');
+  assert.match(configSrc, /campaignEndsAt:\s*null/);
+  assert.doesNotMatch(configSrc, /Date\.now\(\)\s*\+\s*\(/);
+});
+
+test('Hero removes LightingControl and manual chevron/dot navigation while VisitConcierge avoids duplicate Maps buttons', () => {
+  const heroSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/home/Hero.tsx'), 'utf8');
+  assert.doesNotMatch(heroSrc, /LightingControl/);
+  assert.doesNotMatch(heroSrc, /ChevronLeft|ChevronRight/);
+  assert.doesNotMatch(heroSrc, /data-mood=/);
+
+  const visitSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/home/VisitConcierge.tsx'), 'utf8');
+  const mapsLinks = visitSrc.match(/href=\{SHOWROOM_MAPS\}/g) ?? [];
+  assert.equal(mapsLinks.length, 1);
+});
+
+test('FaqAccordion covers all 8 bilingual Q&A topics and EN/AR keys remain synchronized', () => {
+  const faqSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/FaqAccordion.tsx'), 'utf8');
+  const faqIds = faqSrc.match(/id:\s*'[^']+'/g) ?? [];
+  assert.equal(faqIds.length, 8);
+  assert.match(faqSrc, /aria-expanded=\{isOpen\}/);
+  assert.match(faqSrc, /aria-controls=\{panelId\}/);
+
+  const arSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/ar.ts'), 'utf8');
+  for (const key of [
+    'lighting.morningShort',
+    'lighting.goldenShort',
+    'lighting.eveningShort',
+    'categories.departmentsLabel',
+    'story.ctaStory',
+    'story.ctaShop',
+    'story.ctaJournal',
+    'faq.eyebrow',
+    'faq.title',
+    'faq.subtitle',
+    'about.foundedBadge',
+  ]) {
+    assert.ok(arSrc.includes(`'${key}'`), `Missing Arabic translation for ${key}`);
+  }
 });

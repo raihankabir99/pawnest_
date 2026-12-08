@@ -56,7 +56,7 @@ export default function CartDrawer() {
             <ShoppingBag className="h-[18px] w-[18px] text-emerald" aria-hidden="true" />
             <h2 className="text-[15px] font-bold text-ink">{t('common.cart')}</h2>
             <span className="rounded-full bg-sand px-2 py-0.5 text-[11px] font-semibold text-stone">
-              {t('cartPage.itemsInBag').replace('{count}', String(lineCount))}
+              <strong className="font-bold text-ink">{lineCount}</strong> {t('cartPage.itemsInBag')}
             </span>
           </div>
           <button type="button" onClick={closeCart} className="btn-icon" aria-label={t('common.close')}>
@@ -193,7 +193,7 @@ export default function CartDrawer() {
             </ul>
 
             <div className="border-t border-hairline bg-white px-5 py-4">
-              {promoResult.valid && discountAmount > 0 && (
+              {promoResult.valid && discountAmount > 0 ? (
                 <div className="mb-1.5 flex items-center justify-between text-[11.5px] text-emerald">
                   <span className="inline-flex items-center gap-1 font-semibold">
                     <Tag className="h-3 w-3" aria-hidden="true" />
@@ -201,6 +201,21 @@ export default function CartDrawer() {
                   </span>
                   <span className="font-semibold tabular-nums">-{formatSAR(discountAmount)}</span>
                 </div>
+              ) : (
+                <p className="mb-2 flex items-center gap-1.5 text-[10.5px] text-stone">
+                  <Tag className="h-3 w-3 shrink-0 text-gold-ink" aria-hidden="true" />
+                  <span>
+                    {cartSubtotal < 150
+                      ? L({
+                          en: `Add ${formatSAR(150 - cartSubtotal)} more to apply code AHSA25 (25% off).`,
+                          ar: `أضف ${formatSAR(150 - cartSubtotal)} لتطبيق رمز AHSA25 (خصم 25%).`,
+                        })
+                      : L({
+                          en: 'Code AHSA25 (25% off) can be applied at checkout.',
+                          ar: 'يمكنك تطبيق رمز الخصم AHSA25 (25%) في صفحة السلة.',
+                        })}
+                  </span>
+                </p>
               )}
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-stone">{t('common.subtotal')}</span>

@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom';
-import { Clock, MapPin, Navigation, Phone, Truck } from 'lucide-react';
+import { Clock, MapPin, Navigation, Phone, Stethoscope, Truck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { deliveryZones } from '../../data/content';
 import { formatSAR } from '../../lib/format';
+import { SHOWROOM } from '../../lib/showroom';
 import { SHOWROOM_MAPS, SHOWROOM_PHONE, waLink, waMessages } from '../../lib/whatsapp';
 import SectionHeading from '../ui/SectionHeading';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
 export default function VisitConcierge() {
-  const { t, L, lang } = useLocale();
+  const { t, L } = useLocale();
 
   return (
     <section className="bg-ivory py-16 sm:py-20">
@@ -45,24 +46,16 @@ export default function VisitConcierge() {
                 <path d="M200 -10 C 230 60, 190 130, 240 210" stroke="rgba(250,248,245,0.12)" strokeWidth="1.2" fill="none" />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="relative flex h-12 w-12 items-center justify-center">
-                  <span className="absolute inset-0 animate-ping rounded-full bg-gold/20" aria-hidden="true" />
-                  <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-gold text-emerald-deep">
+                <span className="relative flex h-11 w-11 items-center justify-center">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gold text-emerald-deep shadow-card">
                     <MapPin className="h-5 w-5" aria-hidden="true" />
                   </span>
                 </span>
                 <p className="mt-2.5 text-[11px] font-semibold text-ivory">{t('visit.mapLabel')}</p>
-                <p className="text-[9.5px] text-ivory/50">26.42° N · 49.59° E</p>
+                <p className="text-[9.5px] text-ivory/55" dir="ltr">
+                  {SHOWROOM.coordinates.lat} · {SHOWROOM.coordinates.lng}
+                </p>
               </div>
-              <a
-                href={SHOWROOM_MAPS}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="absolute end-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-ivory/95 px-3 py-1.5 text-[10px] font-semibold text-emerald-deep transition hover:bg-gold"
-              >
-                <Navigation className="h-3 w-3" aria-hidden="true" />
-                {t('visit.mapCta')}
-              </a>
             </div>
 
             <div className="p-5 sm:p-6">
@@ -94,7 +87,7 @@ export default function VisitConcierge() {
                     href={waLink(waMessages.visit())}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#A82006] px-4 py-3 text-[11.5px] font-bold text-ivory shadow-sm transition hover:bg-[#8F1A05]"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-terracotta px-4 py-2.5 text-[11.5px] font-bold text-ivory shadow-sm transition hover:bg-terracotta/90"
                   >
                     <WhatsAppIcon className="h-4 w-4 shrink-0 text-ivory" aria-hidden="true" />
                     <span>{t('visit.appointmentCta')}</span>
@@ -102,7 +95,7 @@ export default function VisitConcierge() {
 
                   <a
                     href={`tel:${SHOWROOM_PHONE}`}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-[#141816]/90 px-4 py-3 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-[#1C221F]"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-emerald-deep/75 px-4 py-2.5 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-emerald-deep"
                   >
                     <Phone className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                     <span>{t('visit.callCta')}</span>
@@ -112,25 +105,23 @@ export default function VisitConcierge() {
                     href={SHOWROOM_MAPS}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-gold/30 bg-[#0A2C22] px-4 py-3 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-[#0E3B2E]"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-gold/35 bg-emerald-deep/55 px-4 py-2.5 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-emerald-deep"
                   >
                     <Navigation className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                     <span>{t('visit.mapCta')}</span>
                   </a>
 
-                  <a
-                    href={SHOWROOM_MAPS}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-[#141816]/90 px-4 py-3 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-[#1C221F]"
+                  <Link
+                    to="/clinics"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-emerald-deep/75 px-4 py-2.5 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-emerald-deep"
                   >
-                    <MapPin className="h-4 w-4 shrink-0 text-terracotta" aria-hidden="true" />
-                    <span>Google Maps</span>
-                  </a>
+                    <Stethoscope className="h-4 w-4 shrink-0 text-gold-soft" aria-hidden="true" />
+                    <span>{t('nav.clinics')}</span>
+                  </Link>
                 </div>
               </div>
 
-              <p className="mt-3 text-[10px] leading-relaxed text-ivory/45">{t('visit.hoursNote')}</p>
+              <p className="mt-3 text-[10px] leading-relaxed text-ivory/50">{t('visit.hoursNote')}</p>
             </div>
           </div>
 

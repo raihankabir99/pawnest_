@@ -226,7 +226,7 @@
 
 @keyframes drawer-in {
   from {
-    transform: translateX(102%);
+    transform: translateX(var(--drawer-enter-x, 102%));
   }
   to {
     transform: translateX(0);
@@ -763,10 +763,9 @@ input[type='range'].range-gold::-moz-range-thumb {
   transform: rotate(45deg);
 }
 
-/* In RTL the bottom bars and sticky controls mirror, and those transforms must
-   follow the physical edge so a panel never slides in from the wrong side. */
+/* In RTL the drawers and sticky controls mirror to the physical left edge. */
 [dir='rtl'] .drawer-panel {
-  --drawer-shift: 24px;
+  --drawer-enter-x: -102%;
 }
 
 .mascot-bubble-right {

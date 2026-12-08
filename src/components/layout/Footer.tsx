@@ -90,6 +90,7 @@ export default function Footer() {
               <li><Link to="/journal" className="transition hover:text-gold-soft">{t('nav.journal')}</Link></li>
               <li><Link to="/clinics" className="transition hover:text-gold-soft">{t('nav.clinics')}</Link></li>
               <li><Link to="/about" className="transition hover:text-gold-soft">{t('nav.about')}</Link></li>
+              <li><Link to="/about#faq" className="transition hover:text-gold-soft">{t('footer.faq')}</Link></li>
               <li><Link to="/contact" className="transition hover:text-gold-soft">{t('nav.contact')}</Link></li>
               <li><Link to="/wishlist" className="transition hover:text-gold-soft">{t('common.wishlist')}</Link></li>
               <li><Link to="/cart" className="transition hover:text-gold-soft">{t('common.cart')}</Link></li>

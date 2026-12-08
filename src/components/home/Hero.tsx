@@ -1,49 +1,57 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, MapPin, Sparkles } from 'lucide-react';
-import type { LightingMood } from '../../types';
+import { MapPin, Sparkles } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
 import Arrow from '../ui/Arrow';
 import ResponsiveImage from '../ui/ResponsiveImage';
-import LightingControl from './LightingControl';
 
-interface Props {
-  mood: LightingMood;
-}
-
-export default function Hero({ mood }: Props) {
-  const { t, L, isRTL } = useLocale();
+export default function Hero() {
+  const { t, L } = useLocale();
   const { heroCarousel } = useStorefrontConfig();
 
   const visibleSlides = heroCarousel.slides.filter((slide) => slide.visible);
   const slides = visibleSlides.length > 0 ? visibleSlides : heroCarousel.slides.slice(0, 1);
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [pausedByUser, setPausedByUser] = useState(false);
+  const [isInteracting, setIsInteracting] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const [tabVisible, setTabVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState === 'visible',
+  );
 
   const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
   const activeSlide = slides[safeIndex];
 
   useEffect(() => {
-    if (slides.length <= 1 || !heroCarousel.autoplay || pausedByUser) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    const onVisibilityChange = () => setTabVisible(document.visibilityState === 'visible');
 
-    const delay = Math.max(2500, heroCarousel.intervalMs || 5500);
+    setReducedMotion(media.matches);
+    media.addEventListener('change', onMotionChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      media.removeEventListener('change', onMotionChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (slides.length <= 1 || !heroCarousel.autoplay || isInteracting || reducedMotion || !tabVisible) {
+      return;
+    }
+
+    const delay = Math.max(3000, heroCarousel.intervalMs || 5500);
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, delay);
 
     return () => window.clearInterval(timer);
-  }, [slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, pausedByUser]);
-
-  const goTo = (nextIndex: number) => {
-    setPausedByUser(true);
-    setActiveIndex(((nextIndex % slides.length) + slides.length) % slides.length);
-  };
-
-  const PrevIcon = isRTL ? ChevronRight : ChevronLeft;
-  const NextIcon = isRTL ? ChevronLeft : ChevronRight;
+  }, [slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, isInteracting, reducedMotion, tabVisible]);
 
   return (
     <section className="relative overflow-hidden bg-ivory">
@@ -59,20 +67,20 @@ export default function Hero({ mood }: Props) {
       />
       <div className="weave pointer-events-none absolute inset-0 opacity-[0.35]" aria-hidden="true" />
 
-      <div className="container-page relative grid items-center gap-10 pb-20 pt-10 sm:pt-14 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14 lg:pb-24 lg:pt-16">
+      <div className="container-page relative grid items-center gap-10 pb-16 pt-10 sm:pt-14 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:pb-20 lg:pt-14">
         <div className="animate-fade-up">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-white/70 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-white/75 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur">
               <MapPin className="h-3 w-3" aria-hidden="true" />
               {t('hero.locationBadge')}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-white/60 px-3 py-1.5 text-[10.5px] font-medium text-stone">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-white/65 px-3 py-1.5 text-[10.5px] font-medium text-stone">
               <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
               {t('hero.since')}
             </span>
           </div>
 
-          <h1 className="mt-5 font-editorial text-[42px] font-medium leading-[1.02] tracking-[-0.015em] text-emerald sm:text-[56px] lg:text-[66px]">
+          <h1 className="mt-5 font-editorial text-[40px] font-medium leading-[1.03] tracking-[-0.015em] text-emerald sm:text-[54px] lg:text-[64px]">
             {t('hero.titleLine1')}
             <span className="mt-1 block italic text-terracotta">{t('hero.titleLine2')}</span>
             <span className="mt-1 block text-ink">{t('hero.titleAccent')}</span>
@@ -111,23 +119,22 @@ export default function Hero({ mood }: Props) {
               </div>
             ))}
           </dl>
-
-          <div className="mt-7">
-            <LightingControl mood={mood} />
-          </div>
         </div>
 
         <div
           className="relative animate-fade-up [animation-delay:120ms]"
-          onMouseEnter={() => setPausedByUser(true)}
-          onFocus={() => setPausedByUser(true)}
+          onMouseEnter={() => setIsInteracting(true)}
+          onMouseLeave={() => setIsInteracting(false)}
+          onFocus={() => setIsInteracting(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setIsInteracting(false);
+            }
+          }}
           aria-roledescription="carousel"
           aria-label={L({ en: 'Featured species showcase', ar: 'معرض الأنواع المختارة' })}
         >
-          <div
-            className="mood-stage relative overflow-hidden rounded-t-[230px] rounded-b-[26px] border border-hairline bg-sand shadow-lift"
-            data-mood={mood}
-          >
+          <div className="relative overflow-hidden rounded-t-[230px] rounded-b-[26px] border border-hairline bg-sand shadow-card">
             <div className="aspect-[4/5] w-full sm:aspect-[5/6] lg:aspect-[4/5]">
               {activeSlide && (
                 <ResponsiveImage
@@ -136,81 +143,36 @@ export default function Hero({ mood }: Props) {
                   alt={L(activeSlide.alt)}
                   priority
                   sizes="(min-width: 1024px) 620px, 100vw"
-                  className="mood-media h-full w-full object-cover transition-opacity duration-500"
+                  className="h-full w-full object-cover transition-opacity duration-500"
                 />
               )}
             </div>
-            <div className="mood-scrim" aria-hidden="true" />
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-emerald-deep/45 via-emerald-deep/10 to-transparent"
+              aria-hidden="true"
+            />
             <div className="pointer-events-none absolute inset-0 rounded-t-[230px] ring-1 ring-inset ring-white/20" aria-hidden="true" />
-
-            {slides.length > 1 && (
-              <div className="absolute bottom-4 end-4 z-20 flex items-center gap-2 sm:bottom-5 sm:end-5">
-                <button
-                  type="button"
-                  onClick={() => goTo(safeIndex - 1)}
-                  aria-label={L({ en: 'Previous slide', ar: 'الشريحة السابقة' })}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-ivory/40 bg-emerald-deep/75 text-ivory backdrop-blur transition hover:bg-emerald-deep"
-                >
-                  <PrevIcon className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <div className="flex items-center gap-1.5 rounded-full border border-ivory/30 bg-emerald-deep/65 px-2.5 py-1.5 backdrop-blur">
-                  {slides.map((slide, index) => (
-                    <button
-                      key={slide.id}
-                      type="button"
-                      onClick={() => goTo(index)}
-                      aria-label={L({
-                        en: `Slide ${index + 1}: ${slide.title.en}`,
-                        ar: `الشريحة ${index + 1}: ${slide.title.ar ?? slide.title.en}`,
-                      })}
-                      aria-current={index === safeIndex ? 'true' : undefined}
-                      className={`h-2 rounded-full transition-all ${
-                        index === safeIndex
-                          ? 'w-5 bg-gold'
-                          : 'w-2 bg-ivory/45 hover:bg-ivory/80'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => goTo(safeIndex + 1)}
-                  aria-label={L({ en: 'Next slide', ar: 'الشريحة التالية' })}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-ivory/40 bg-emerald-deep/75 text-ivory backdrop-blur transition hover:bg-emerald-deep"
-                >
-                  <NextIcon className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            )}
           </div>
 
           {activeSlide && (
-            <div className="relative z-10 mx-3 -mt-14 rounded-2xl border border-gold/35 bg-ivory/95 p-4 shadow-lift backdrop-blur-md sm:absolute sm:bottom-5 sm:start-5 sm:mx-0 sm:mt-0 sm:w-[274px] sm:p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-gold-ink">
-                  {L(activeSlide.badge)}
-                </p>
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald" aria-hidden="true" />
-              </div>
-              <p className="mt-1.5 text-[13.5px] font-bold leading-snug text-ink">
+            <div className="relative z-10 mx-3 -mt-10 rounded-2xl border border-gold/25 bg-ivory/95 p-3.5 shadow-card backdrop-blur-md sm:absolute sm:bottom-3.5 sm:start-3.5 sm:mx-0 sm:mt-0 sm:w-[252px] sm:p-3.5">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
+                {L(activeSlide.badge)}
+              </p>
+              <p className="mt-1 text-[13px] font-bold leading-snug text-ink">
                 {L(activeSlide.title)}
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-stone">
+              <p className="mt-0.5 text-[10.5px] leading-snug text-stone">
                 {L(activeSlide.specLabel)} · {L(activeSlide.specDetail)}
               </p>
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-2.5">
+              <div className="mt-2.5 border-t border-hairline pt-2">
                 <Link
                   to={activeSlide.ctaHref || '/shop'}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1.5 text-[10px] font-semibold text-gold-soft transition hover:bg-emerald-deep"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1 text-[10px] font-semibold text-gold-soft transition hover:bg-emerald-deep"
                 >
                   <span>{L(activeSlide.ctaLabel)}</span>
                   <Arrow className="h-3 w-3" />
                 </Link>
-                {slides.length > 1 && (
-                  <span className="text-[10px] font-semibold tabular-nums text-stone">
-                    {safeIndex + 1} / {slides.length}
-                  </span>
-                )}
               </div>
             </div>
           )}

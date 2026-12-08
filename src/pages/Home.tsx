@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LightingMood } from '../types';
 import { LIGHTING_CYCLE_MS, LIGHTING_MOODS } from '../components/home/LightingControl';
 import Hero from '../components/home/Hero';
@@ -15,24 +15,55 @@ import VisitConcierge from '../components/home/VisitConcierge';
 import { localBusinessJsonLd, useDocumentMeta } from '../lib/meta';
 
 export default function Home() {
-  // Shared by the hero and the architectural habitat showcase so a visitor can
-  // judge a habitat under the same light in both places. The moods advance on
-  // their own, every three seconds, with no manual controls.
   const [mood, setMood] = useState<LightingMood>(LIGHTING_MOODS[0].id);
+  const [manualMood, setManualMood] = useState(false);
+
+  const handleSelectMood = useCallback((nextMood: LightingMood) => {
+    setManualMood(true);
+    setMood(nextMood);
+  }, []);
 
   useEffect(() => {
-    // A visitor who asked for reduced motion gets one calm, fixed mood instead
-    // of a scene that changes every three seconds.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = window.setInterval(() => {
-      setMood((current) => {
-        const index = LIGHTING_MOODS.findIndex((item) => item.id === current);
-        return LIGHTING_MOODS[(index + 1) % LIGHTING_MOODS.length].id;
-      });
-    }, LIGHTING_CYCLE_MS);
+    if (manualMood) return;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (media.matches) return;
 
-    return () => window.clearInterval(timer);
-  }, []);
+    let timer: number | undefined;
+
+    const startTimer = () => {
+      window.clearInterval(timer);
+      if (document.visibilityState !== 'visible' || media.matches) return;
+      timer = window.setInterval(() => {
+        setMood((current) => {
+          const index = LIGHTING_MOODS.findIndex((item) => item.id === current);
+          return LIGHTING_MOODS[(index + 1) % LIGHTING_MOODS.length].id;
+        });
+      }, LIGHTING_CYCLE_MS);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        startTimer();
+      } else {
+        window.clearInterval(timer);
+      }
+    };
+
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      if (event.matches) window.clearInterval(timer);
+      else startTimer();
+    };
+
+    startTimer();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    media.addEventListener('change', onMotionChange);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      media.removeEventListener('change', onMotionChange);
+    };
+  }, [manualMood]);
 
   useDocumentMeta({
     title: {
@@ -46,9 +77,6 @@ export default function Home() {
     jsonLd: localBusinessJsonLd,
   });
 
-  // The salon mood advances every few seconds. These sections take no mood
-  // prop, so keeping their elements stable means a lighting change re-renders
-  // the hero and the habitat showcase only — not the whole home page.
   const aboveHabitat = useMemo(
     () => (
       <>
@@ -62,11 +90,9 @@ export default function Home() {
     [],
   );
 
-  const belowHabitat = useMemo(
+  const afterStory = useMemo(
     () => (
       <>
-        <OffersSection />
-        <StoryTrust />
         <Testimonials />
         <VisitConcierge />
       </>
@@ -76,10 +102,12 @@ export default function Home() {
 
   return (
     <>
-      <Hero mood={mood} />
+      <Hero />
       {aboveHabitat}
-      <HabitatShowcase mood={mood} />
-      {belowHabitat}
+      <HabitatShowcase mood={mood} onSelectMood={handleSelectMood} />
+      <OffersSection />
+      <StoryTrust mood={mood} onSelectMood={handleSelectMood} />
+      {afterStory}
     </>
   );
 }

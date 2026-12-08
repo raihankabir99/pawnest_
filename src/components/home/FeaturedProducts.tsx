@@ -5,7 +5,27 @@ import SectionHeading from '../ui/SectionHeading';
 
 export default function FeaturedProducts() {
   const { t } = useLocale();
-  const featured = products.filter((product) => product.featured).slice(0, 4);
+  const featuredPool = products.filter((product) => product.featured);
+  const distinctFeatured: typeof featuredPool = [];
+  const seenImages = new Set<string>();
+
+  for (const item of featuredPool) {
+    const primaryImage = item.images[0];
+    if (primaryImage && !seenImages.has(primaryImage)) {
+      seenImages.add(primaryImage);
+      distinctFeatured.push(item);
+      if (distinctFeatured.length === 4) break;
+    }
+  }
+
+  if (distinctFeatured.length < 4) {
+    for (const item of featuredPool) {
+      if (!distinctFeatured.some((picked) => picked.id === item.id)) {
+        distinctFeatured.push(item);
+        if (distinctFeatured.length === 4) break;
+      }
+    }
+  }
 
   return (
     <section className="border-y border-hairline bg-white/60 py-16 sm:py-20">
@@ -18,7 +38,7 @@ export default function FeaturedProducts() {
         />
 
         <div className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-          {featured.map((product) => (
+          {distinctFeatured.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>

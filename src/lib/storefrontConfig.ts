@@ -124,7 +124,7 @@ const DEFAULT_ROYAL_BUNDLE: RoyalBundleConfig = {
   price: 2350,
   compareAt: 2700,
   promoCode: 'AHSA25',
-  campaignEndsAt: new Date(Date.now() + (2 * 86400 + 14 * 3600 + 32 * 60 + 33) * 1000).toISOString(),
+  campaignEndsAt: null,
   availabilityLabel: { en: 'Available while stocked in Al Hofuf', ar: 'متوفر حسب المخزون في الهفوف' },
   productIds: ['ahsa-domed-salon-cage', 'cold-pressed-grey-pellets', 'olive-wood-foraging-ladder'],
   includes: [

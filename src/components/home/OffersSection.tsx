@@ -12,43 +12,35 @@ import ResponsiveImage from '../ui/ResponsiveImage';
 import SectionHeading from '../ui/SectionHeading';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
-function getCountdownParts(endsAt: string | null | undefined, nowMs: number) {
-  if (!endsAt) return null;
-  const endMs = Date.parse(endsAt);
-  if (!Number.isFinite(endMs)) return null;
-  const diff = Math.max(0, endMs - nowMs);
-  const totalSeconds = Math.floor(diff / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const mins = Math.floor((totalSeconds % 3600) / 60);
-  const secs = totalSeconds % 60;
-  return {
-    days: String(days).padStart(2, '0'),
-    hours: String(hours).padStart(2, '0'),
-    mins: String(mins).padStart(2, '0'),
-    secs: String(secs).padStart(2, '0'),
-  };
-}
-
 export default function OffersSection() {
   const { t, L } = useLocale();
-  const { addToCart, addBundleToCart, hasBundle, applyPromoCode, notify, openCart } = useStore();
-  const { royalBundle } = useStorefrontConfig();
+  const {
+    cartSubtotal,
+    promoResult,
+    addToCart,
+    addBundleToCart,
+    hasBundle,
+    applyPromoCode,
+    notify,
+    openCart,
+  } = useStore();
+  const { royalBundle, promoCodes } = useStorefrontConfig();
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const [copiedPromo, setCopiedPromo] = useState(false);
   const copyTimerRef = useRef<number | undefined>(undefined);
 
-  const bundleExpired = isCampaignExpired(royalBundle.campaignEndsAt, nowMs);
+  const bundleExpired = isCampaignExpired(royalBundle.campaignEndsAt);
   const bundleSaving = discountPercent(royalBundle.price, royalBundle.compareAt);
   const bundleInBag = hasBundle(royalBundle.id);
-  const countdown = getCountdownParts(royalBundle.campaignEndsAt, nowMs);
-
-  useEffect(() => {
-    if (!royalBundle.campaignEndsAt || bundleExpired) return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [royalBundle.campaignEndsAt, bundleExpired]);
+  const promoRule = promoCodes.find(
+    (item) => item.code.toUpperCase() === String(royalBundle.promoCode ?? '').trim().toUpperCase(),
+  );
+  const minSubtotal = Number(promoRule?.minSubtotal ?? 150);
+  const promoApplied =
+    Boolean(royalBundle.promoCode) &&
+    promoResult.valid &&
+    promoResult.promo?.code.toUpperCase() === royalBundle.promoCode?.toUpperCase();
+  const amountNeeded = Math.max(0, minSubtotal - cartSubtotal);
 
   useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
 
@@ -74,8 +66,8 @@ export default function OffersSection() {
     } else {
       notify(
         L({
-          en: `Promo code ${royalBundle.promoCode} copied — valid on eligible orders over 150 SAR.`,
-          ar: `تم نسخ رمز الخصم ${royalBundle.promoCode} — صالح للطلبات المؤهلة فوق 150 ر.س.`,
+          en: `Promo code ${royalBundle.promoCode} copied — eligible once bag subtotal reaches ${formatSAR(minSubtotal)}.`,
+          ar: `تم نسخ رمز الخصم ${royalBundle.promoCode} — يُطبّق عند بلوغ المجموع الفرعي ${formatSAR(minSubtotal)}.`,
         }),
       );
     }
@@ -100,28 +92,21 @@ export default function OffersSection() {
     }
   };
 
-  const metricBoxes = countdown
-    ? [
-        { value: countdown.days, label: L({ en: 'Days', ar: 'أيام' }) },
-        { value: countdown.hours, label: L({ en: 'Hours', ar: 'ساعات' }) },
-        { value: countdown.mins, label: L({ en: 'Mins', ar: 'دقائق' }) },
-        { value: countdown.secs, label: L({ en: 'Secs', ar: 'ثوانٍ' }) },
-      ]
-    : [
-        {
-          value: String(royalBundle.includes.length).padStart(2, '0'),
-          label: L({ en: 'Pieces', ar: 'قطع' }),
-        },
-        {
-          value: bundleSaving > 0 ? `${bundleSaving}%` : '—',
-          label: L({ en: 'Savings', ar: 'التوفير' }),
-        },
-        { value: '01', label: L({ en: 'Per Bag', ar: 'للحقيبة' }) },
-        {
-          value: L({ en: 'Ahsa', ar: 'الأحساء' }),
-          label: L({ en: 'Stocked', ar: 'متوفر' }),
-        },
-      ];
+  const metricBoxes = [
+    {
+      value: String(royalBundle.includes.length).padStart(2, '0'),
+      label: L({ en: 'Pieces', ar: 'قطع' }),
+    },
+    {
+      value: bundleSaving > 0 ? `${bundleSaving}%` : '—',
+      label: L({ en: 'Bundle Saving', ar: 'توفير الباقة' }),
+    },
+    { value: '01', label: L({ en: 'Per Bag', ar: 'للحقيبة' }) },
+    {
+      value: L({ en: 'Ahsa', ar: 'الأحساء' }),
+      label: L({ en: 'Stocked', ar: 'متوفر' }),
+    },
+  ];
 
   return (
     <section className="relative overflow-hidden bg-emerald-deep py-16 sm:py-20">
@@ -148,19 +133,9 @@ export default function OffersSection() {
               />
               <div
                 className="absolute inset-0"
-                style={{ background: 'linear-gradient(180deg, rgba(8,42,32,0.12) 0%, rgba(8,42,32,0.72) 100%)' }}
+                style={{ background: 'linear-gradient(180deg, rgba(8,42,32,0.08) 0%, rgba(8,42,32,0.68) 100%)' }}
                 aria-hidden="true"
               />
-              <div className="absolute inset-x-4 top-4 flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-gold px-3 py-1 text-[10px] font-bold text-emerald-deep">
-                  {L(royalBundle.badge)}
-                </span>
-                {bundleSaving > 0 && (
-                  <span className="rounded-full bg-ivory/95 px-3 py-1 text-[10px] font-bold text-terracotta">
-                    {t('offers.savings')} {bundleSaving}%
-                  </span>
-                )}
-              </div>
 
               {royalBundle.campaignEndsAt && (
                 <div className="absolute bottom-4 start-4 inline-flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/85 px-3 py-1.5 text-[10px] font-medium text-ivory backdrop-blur">
@@ -181,7 +156,7 @@ export default function OffersSection() {
                     {bundleSaving > 0 ? ` · ${t('offers.savings')} ${bundleSaving}%` : ''}
                   </span>
                 </span>
-                <span className="text-[10.5px] font-medium tracking-wide text-gold-soft/80">
+                <span className="text-[10.5px] font-medium tracking-wide text-gold-soft/85">
                   {L(royalBundle.availabilityLabel)}
                 </span>
               </div>
@@ -206,9 +181,9 @@ export default function OffersSection() {
                 {metricBoxes.map((box) => (
                   <div
                     key={box.label}
-                    className="flex min-w-[60px] flex-col items-center justify-center rounded-xl border border-gold/25 bg-emerald/85 px-3 py-2 text-center"
+                    className="flex min-w-[66px] flex-col items-center justify-center rounded-xl border border-gold/25 bg-emerald/85 px-3 py-2 text-center"
                   >
-                    <span className="text-[17px] font-bold leading-none tabular-nums text-ivory">
+                    <span className="text-[16px] font-bold leading-none tabular-nums text-ivory">
                       {box.value}
                     </span>
                     <span className="mt-1 text-[10px] font-medium text-gold-soft/80">
@@ -230,13 +205,32 @@ export default function OffersSection() {
                     )}
                     <span>
                       {L({ en: 'Promo Code:', ar: 'رمز الخصم:' })}{' '}
-                      <span className="font-mono font-bold tracking-wider text-ivory">
+                      <span className="font-mono font-bold tracking-wider text-ivory" dir="ltr">
                         {royalBundle.promoCode}
                       </span>
                     </span>
                   </button>
                 )}
               </div>
+
+              {royalBundle.promoCode && (
+                <p className="mt-2.5 text-[11px] leading-relaxed text-gold-soft/80">
+                  {promoApplied
+                    ? L({
+                        en: `${royalBundle.promoCode} is active on your current bag.`,
+                        ar: `الرمز ${royalBundle.promoCode} مفعّل حاليًا على حقيبتك.`,
+                      })
+                    : cartSubtotal === 0 || amountNeeded === 0
+                      ? L({
+                          en: `Code ${royalBundle.promoCode} takes ${promoRule?.value ?? 25}% off eligible orders of ${formatSAR(minSubtotal)} or more at checkout.`,
+                          ar: `يمنحك الرمز ${royalBundle.promoCode} خصم ${promoRule?.value ?? 25}% للطلبات المؤهلة بقيمة ${formatSAR(minSubtotal)} فأكثر عند الدفع.`,
+                        })
+                      : L({
+                          en: `Add ${formatSAR(amountNeeded)} more to your bag to qualify for ${royalBundle.promoCode}.`,
+                          ar: `أضف ${formatSAR(amountNeeded)} إضافية لتفعيل الرمز ${royalBundle.promoCode}.`,
+                        })}
+                </p>
+              )}
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-ivory/12 pt-5 sm:mt-auto sm:pt-6">
                 <div className="flex items-baseline gap-2.5">

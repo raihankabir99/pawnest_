@@ -1,20 +1,33 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { BadgeCheck, HeartHandshake, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react';
+import type { LightingMood } from '../types';
 import { useLocale } from '../context/LocaleContext';
 import { aboutStandards, boutiqueStats, trustPillars } from '../data/content';
 import { breadcrumbJsonLd, localBusinessJsonLd, useDocumentMeta } from '../lib/meta';
 import PageHero from '../components/ui/PageHero';
 import Arrow from '../components/ui/Arrow';
+import FaqAccordion from '../components/ui/FaqAccordion';
+import LightingControl from '../components/home/LightingControl';
 
 const ICONS = [Stethoscope, ShieldCheck, Sparkles, HeartHandshake];
 
 export default function About() {
-  const { t, L, lang } = useLocale();
+  const { t, L } = useLocale();
+  const { hash } = useLocation();
+  const [mood, setMood] = useState<LightingMood>('morning');
+
+  useEffect(() => {
+    if (hash === '#faq') {
+      const target = document.getElementById('faq');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [hash]);
 
   useDocumentMeta({
     title: { en: 'Our story · PawNest · Al Hofuf, Al Ahsa' },
     description: {
-      en: 'Since 2014 in Al Hofuf, PawNest raises and helps raise parrots to written veterinary, habitat and handover standards.',
+      en: 'Since 2014 in Al Hofuf, PawNest supports thoughtful care across birds, small aquarium fish, tortoises, and vetted habitats.',
     },
     path: '/about',
     image: '/images/salon-interior.jpg',
@@ -25,7 +38,7 @@ export default function About() {
         '@type': 'AboutPage',
         name: 'About PawNest',
         description:
-          'The story, standards and veterinary oversight behind the PawNest avian boutique in Al Hofuf, Al Ahsa.',
+          'The story, standards, multi-species care ethos, and showroom experience behind PawNest in Al Hofuf, Al Ahsa.',
       },
       breadcrumbJsonLd([
         { name: 'Home', path: '/' },
@@ -40,22 +53,35 @@ export default function About() {
 
       <section className="bg-ivory py-14 sm:py-16">
         <div className="container-page grid items-center gap-10 lg:grid-cols-[1fr_1fr] lg:gap-14">
-          <div className="relative">
-            <div className="overflow-hidden rounded-t-[190px] rounded-b-[24px] border border-hairline bg-sand">
-              <div className="aspect-[4/5]">
-                <img
-                  src="/images/salon-interior.jpg"
-                  alt={'The Al Hofuf showroom salon'}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
+          <div>
+            <div className="relative">
+              <div
+                className="mood-stage overflow-hidden rounded-t-[190px] rounded-b-[24px] border border-hairline bg-sand"
+                data-mood={mood}
+              >
+                <div className="aspect-[4/5]">
+                  <img
+                    src="/images/salon-interior.jpg"
+                    alt={L({
+                      en: 'The Al Hofuf showroom salon',
+                      ar: 'معرض PawNest في الهفوف',
+                    })}
+                    loading="lazy"
+                    className="mood-media h-full w-full object-cover"
+                  />
+                </div>
+                <div className="mood-scrim" aria-hidden="true" />
+              </div>
+              <div className="absolute bottom-4 start-4 rounded-2xl border border-gold/40 bg-ivory/95 px-4 py-3 shadow-card backdrop-blur">
+                <p className="font-editorial text-[24px] leading-none text-emerald">2014</p>
+                <p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-stone">
+                  {t('about.foundedBadge')}
+                </p>
               </div>
             </div>
-            <div className="absolute bottom-4 start-4 rounded-2xl border border-gold/40 bg-ivory/95 px-4 py-3 shadow-lift backdrop-blur">
-              <p className="font-editorial text-[24px] leading-none text-emerald">2014</p>
-              <p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-stone">
-                {'Founded in Al Hofuf'}
-              </p>
+
+            <div className="mt-5 rounded-2xl border border-hairline bg-white/85 p-4">
+              <LightingControl mood={mood} onSelectMood={setMood} compact showHeading />
             </div>
           </div>
 
@@ -69,6 +95,7 @@ export default function About() {
             </h2>
             <p className="mt-4 text-[13px] leading-[1.95] text-stone">{t('about.philosophyBody')}</p>
             <p className="mt-3 text-[13px] leading-[1.95] text-stone">{t('about.heritageBody')}</p>
+            <p className="mt-3 text-[13px] leading-[1.95] text-stone">{t('story.paragraph2')}</p>
 
             <div className="mt-6 grid grid-cols-3 gap-4 border-t border-hairline pt-5">
               {boutiqueStats.map((stat) => (
@@ -103,6 +130,12 @@ export default function About() {
               );
             })}
           </div>
+        </div>
+      </section>
+
+      <section className="bg-ivory py-14 sm:py-16">
+        <div className="container-page">
+          <FaqAccordion />
         </div>
       </section>
 

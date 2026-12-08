@@ -436,7 +436,7 @@ export default function Cart() {
                     </button>
                   </div>
 
-                  {promoResult.valid && promoResult.promo && (
+                  {promoResult.valid && promoResult.promo ? (
                     <div className="mt-2 flex items-center justify-between rounded-lg bg-emerald-mist px-3 py-1.5 text-[11px] text-emerald">
                       <span>
                         {promoResult.promo.code} · {L(promoResult.promo.label)}
@@ -453,11 +453,40 @@ export default function Cart() {
                         {L({ en: 'Remove', ar: 'إزالة' })}
                       </button>
                     </div>
-                  )}
-
-                  {promoFeedback && !promoResult.valid && (
+                  ) : promoResult.reason === 'min_subtotal' && promoResult.promo && typeof promoResult.promo.minSubtotal === 'number' ? (
+                    <p role="status" className="mt-1.5 text-[10.5px] text-stone">
+                      {L({
+                        en: `${promoResult.promo.code} requires ${formatSAR(promoResult.promo.minSubtotal)} (${formatSAR(Math.max(0, promoResult.promo.minSubtotal - cartSubtotal))} more).`,
+                        ar: `الرمز ${promoResult.promo.code} يتطلب ${formatSAR(promoResult.promo.minSubtotal)} (تبقّى ${formatSAR(Math.max(0, promoResult.promo.minSubtotal - cartSubtotal))}).`,
+                      })}
+                    </p>
+                  ) : promoFeedback ? (
                     <p role="alert" className="mt-1.5 text-[10.5px] text-terracotta">
                       {promoFeedback.text}
+                    </p>
+                  ) : cartSubtotal >= 150 ? (
+                    <p className="mt-1.5 text-[10.5px] text-stone">
+                      {L({
+                        en: 'Eligible for AHSA25 (25% off) — ',
+                        ar: 'طلبك مؤهل لرمز AHSA25 (خصم 25%) — ',
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPromoInput('AHSA25');
+                          applyPromoCode('AHSA25');
+                        }}
+                        className="font-semibold text-emerald underline underline-offset-2"
+                      >
+                        {L({ en: 'Apply AHSA25', ar: 'تطبيق AHSA25' })}
+                      </button>
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-[10.5px] text-stone">
+                      {L({
+                        en: `Add ${formatSAR(150 - cartSubtotal)} more to use code AHSA25.`,
+                        ar: `أضف ${formatSAR(150 - cartSubtotal)} لاستخدام الرمز AHSA25.`,
+                      })}
                     </p>
                   )}
                 </div>

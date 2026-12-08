@@ -136,24 +136,27 @@ const dict: Record<string, Leaf> = {
     subtitle: {
       en: 'Three true salon moods cycle automatically, showing how plumage colour and habitat presence shift in your own space before you buy.',
     },
-    morningLabel: { en: 'Morning Oasis Light' },
+    morningLabel: { en: 'Morning Oasis' },
+    morningShort: { en: 'Morning Oasis' },
     morningDesc: {
-      en: 'Crisp daylight that lifts plumage clarity and stone-and-brass lines.',
+      en: 'Crisp daylight tone showing natural plumage, timber grain, and brass lines.',
     },
     goldenLabel: { en: 'Golden Afternoon' },
+    goldenShort: { en: 'Golden Afternoon' },
     goldenDesc: {
-      en: 'Warm amber afternoon light casting champagne rim highlights.',
+      en: 'Warm amber afternoon tone with soft champagne edge highlights.',
     },
     eveningLabel: { en: 'Evening Sanctuary' },
+    eveningShort: { en: 'Evening' },
     eveningDesc: {
-      en: 'A calm twilight salon with soft golden accents for evening rest.',
+      en: 'Calm twilight tone with gentle warm accents for quiet indoor evenings.',
     },
-    active: { en: 'Now previewing' },
+    active: { en: 'Preview' },
     autoCycle: { en: 'Auto' },
     note: {
-      en: 'A lighting simulation only — final colours vary slightly between screens.',
+      en: 'Visual preview only — ambient room light and screen colour vary in person.',
     },
-    previewCta: { en: 'Change the light' },
+    previewCta: { en: 'Select lighting preview' },
   },
   categories: {
     eyebrow: { en: 'The boutique' },
@@ -162,6 +165,7 @@ const dict: Record<string, Leaf> = {
       en: 'From choosing a companion to building its home and table — every house curated to one standard.',
     },
     exploreSection: { en: 'Explore section' },
+    departmentsLabel: { en: 'Browse by species and accessories' },
   },
   featured: {
     eyebrow: { en: 'Boutique selection' },
@@ -227,18 +231,28 @@ const dict: Record<string, Leaf> = {
     savings: { en: 'Saving' },
   },
   story: {
-    eyebrow: { en: 'Our story' },
-    title: { en: 'From the Al Hofuf oasis to homes across the Kingdom' },
+    eyebrow: { en: 'Our Sanctuary Ethos' },
+    title: { en: 'Thoughtful Care, Rooted in Understanding' },
     paragraph1: {
-      en: 'PawNest began in 2014 in a small room on a family farm in Al Hofuf, when its founder decided to raise African Greys the way horses are raised: with health records, calm handling, and no tolerance for compromise.',
+      en: 'PawNest began in 2014 in Al Hofuf, Al Ahsa with a simple rule: responsible ownership starts before anything comes home. For birds, that means written health records, proper species sizing, balanced pellets, and calm introduction sessions.',
     },
     paragraph2: {
-      en: 'Today the showroom draws bird keepers from Dammam, Riyadh and Jeddah, yet the method has not changed: we know every bird by name, and we refuse any sale that does not serve both the bird and its keeper.',
+      en: 'The same principle guides our small aquarium fish setups, tortoise habitats, and everyday nutrition and enrichment — practical guidance on water clarity, UVB lighting, spacious enclosures, and matched food and accessories so every keeper prepares with confidence.',
     },
+    ctaStory: { en: 'Read Our Story' },
+    ctaShop: { en: 'Explore Pet Care' },
+    ctaJournal: { en: 'Visit Care Journal' },
     founder: { en: 'Abdullah Al Hassan' },
     founderTitle: { en: 'Founder · Head of Care' },
     pillarsEyebrow: { en: 'Pillars of trust' },
     pillarsTitle: { en: 'What every order carries' },
+  },
+  faq: {
+    eyebrow: { en: 'Frequently Asked Questions' },
+    title: { en: 'Quick & Comprehensive Answers' },
+    subtitle: {
+      en: 'Clear answers on birds, aquarium setups, tortoises, WhatsApp inquiries, and visiting Al Hofuf.',
+    },
   },
   reviews: {
     eyebrow: { en: 'Client voices' },
@@ -461,11 +475,12 @@ const dict: Record<string, Leaf> = {
     eyebrow: { en: 'About PawNest' },
     title: { en: 'A boutique built on patience' },
     subtitle: {
-      en: 'Since 2014 in Al Hofuf, we raise and help raise parrots to standards we treat as duty, not marketing.',
+      en: 'Since 2014 in Al Hofuf, we raise and help care for birds, small aquarium fish, and tortoises to written habitat and nutrition standards.',
     },
+    foundedBadge: { en: 'Founded in Al Hofuf' },
     philosophyTitle: { en: 'Our care philosophy' },
     philosophyBody: {
-      en: 'We refuse to sell a bird to a home without prepared space, and we never hand over a bird without a written health file. Every parrot passes three stages: veterinary screening, a behaviour settling period, then an introduction session with its keeper before handover.',
+      en: 'We refuse to place a bird in a home without prepared space, and we never hand over a bird without a written health file. Every parrot passes veterinary screening, a behaviour settling period, and an introduction session with its keeper before handover.',
     },
     heritageTitle: { en: 'Al Ahsa heritage' },
     heritageBody: {
