@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -19,12 +19,13 @@ import {
   vocalLabels,
 } from '../data/birds';
 import { birdMeta } from '../data/birdMeta';
-import { compatibleHabitats } from '../lib/searchCatalog';
+import { pairedProductsForBird } from '../lib/searchCatalog';
 import { waLink, waMessages } from '../lib/whatsapp';
 import { useDismiss } from '../lib/useDismiss';
 import { breadcrumbJsonLd, useDocumentMeta } from '../lib/meta';
 import { useTrackView } from '../lib/recentlyViewed';
 import BirdCard from '../components/ui/BirdCard';
+import ProductCard from '../components/ui/ProductCard';
 import WhatsAppIcon from '../components/ui/WhatsAppIcon';
 import InquiryForm from '../components/forms/InquiryForm';
 import ReviewsSection from '../components/reviews/ReviewsSection';
@@ -34,7 +35,7 @@ import { formatSAR } from '../lib/format';
 export default function BirdDetail() {
   const { id = '' } = useParams();
   const bird = birdById(id);
-  const { t, L, lang } = useLocale();
+  const { t, L } = useLocale();
   const { toggleWishlist, isWishlisted, notify, toggleCompare, isComparing, openCompare, compare } = useStore();
   const [lightbox, setLightbox] = useState(false);
   useDismiss(lightbox, () => setLightbox(false));
@@ -73,6 +74,11 @@ export default function BirdDetail() {
     setLightbox(false);
   }, [id]);
 
+  const pairedProducts = useMemo(
+    () => (bird ? pairedProductsForBird(bird, 3) : []),
+    [bird],
+  );
+
   if (!bird) {
     return (
       <div className="container-page py-24 text-center">
@@ -86,38 +92,37 @@ export default function BirdDetail() {
   const saved = isWishlisted('bird', bird.id);
   const comparing = isComparing(bird.id);
   const meta = birdMeta[bird.id];
-  const habitats = compatibleHabitats(bird.family);
   const others = birds.filter((item) => item.id !== bird.id).slice(0, 3);
+  const birdName = L(bird.name);
 
-  const specs: Array<{ label: string; value: string; dir?: 'ltr' | 'rtl' }> = [
-    { label: t('birdPage.details.latin'), value: bird.latinName, dir: 'ltr' },
-    { label: t('birdPage.details.family'), value: L(familyLabels[bird.family]) },
-    { label: t('birdPage.details.lifespan'), value: L(bird.lifespan) },
-    { label: t('birdPage.details.origin'), value: L(bird.origin) },
-    { label: t('birdPage.details.size'), value: L(birdSizeLabels[bird.size]) },
-    { label: t('birdPage.details.vocal'), value: L(vocalLabels[bird.vocal]) },
+  // Only verified fields present in the bird dataset (never invent missing sex/metrics)
+  const verifiedSpecs: Array<{ label: string; value: string; dir?: 'ltr' | 'rtl' }> = [
     { label: t('birdPage.details.temperament'), value: L(temperamentLabels[bird.temperament]) },
-    { label: t('birdPage.details.age'), value: L(bird.ageLabel) },
+    { label: t('birdPage.details.vocal'), value: L(vocalLabels[bird.vocal]) },
+    ...(bird.lifespan?.en ? [{ label: t('birdPage.details.lifespan'), value: L(bird.lifespan) }] : []),
+    ...(bird.ageLabel?.en ? [{ label: t('birdPage.details.age'), value: L(bird.ageLabel) }] : []),
+    { label: t('birdPage.details.size'), value: L(birdSizeLabels[bird.size]) },
+    ...(bird.origin?.en ? [{ label: t('birdPage.details.origin'), value: L(bird.origin) }] : []),
   ];
 
   return (
     <>
-      <div className="container-page pb-28 pt-6 lg:pb-16 lg:pt-8">
-        <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone">
+      <div className="container-page pb-28 pt-5 sm:pt-6 lg:pb-16 lg:pt-8">
+        <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-[11px] text-stone sm:mb-5">
           <Link to="/" className="transition hover:text-emerald">{t('common.home')}</Link>
           <span aria-hidden="true">/</span>
           <Link to="/birds" className="transition hover:text-emerald">{t('nav.birds')}</Link>
           <span aria-hidden="true">/</span>
-          <span className="text-ink/70">{L(bird.name)}</span>
+          <span className="max-w-[200px] truncate text-ink/75 sm:max-w-none">{birdName}</span>
         </nav>
 
-        <div className="grid gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12">
+        <div className="grid gap-7 sm:gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12">
           <div className="lg:sticky lg:top-24 lg:self-start">
-            <div className="relative overflow-hidden rounded-t-[190px] rounded-b-[24px] border border-hairline bg-sand">
-              <div className="aspect-[4/5] w-full">
+            <div className="relative overflow-hidden rounded-t-[170px] rounded-b-[24px] border border-hairline bg-sand sm:rounded-t-[190px]">
+              <div className="aspect-[4/4.2] w-full sm:aspect-[4/5]">
                 <img
                   src={bird.images[0]}
-                  alt={`${L(bird.name)} — ${bird.latinName}`}
+                  alt={`${birdName} — ${bird.latinName}`}
                   loading="eager"
                   className="h-full w-full object-cover"
                 />
@@ -125,56 +130,77 @@ export default function BirdDetail() {
               <button
                 type="button"
                 onClick={() => setLightbox(true)}
-                className="absolute bottom-3 end-3 inline-flex items-center gap-1.5 rounded-full bg-ivory/92 px-3 py-1.5 text-[10px] font-semibold text-emerald backdrop-blur transition hover:bg-white"
+                className="absolute bottom-3 end-3 inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-ivory/92 px-3 py-1.5 text-[10.5px] font-semibold text-emerald backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
               >
                 <Maximize2 className="h-3 w-3" aria-hidden="true" />
                 {t('birdPage.galleryTitle')}
               </button>
-              <span className="absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-emerald-deep/90 px-2.5 py-1 text-[9.5px] font-semibold text-gold-soft backdrop-blur">
-                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                {t('birdsShowcase.inquiryBadge')}
-              </span>
             </div>
 
-            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-hairline bg-white p-4 text-[11px]">
-              {specs.map((spec) => (
-                <div key={spec.label}>
-                  <dt className="text-stone">{spec.label}</dt>
-                  <dd className="mt-0.5 font-semibold text-ink" dir={spec.dir}>
-                    {spec.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {bird.traits.length > 0 && (
+              <p className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] font-medium text-stone">
+                {bird.traits.map((trait, index) => (
+                  <span key={trait.en} className="inline-flex items-center gap-2">
+                    {index > 0 && <span className="text-gold-ink/70" aria-hidden="true">·</span>}
+                    <span>{L(trait)}</span>
+                  </span>
+                ))}
+              </p>
+            )}
 
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {bird.traits.map((trait) => (
-                <span key={trait.en} className="chip">{L(trait)}</span>
-              ))}
+            <div className="mt-5">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-stone">
+                {t('birdPage.specsTitle')}
+              </h2>
+              <dl className="mt-2.5 grid grid-cols-2 gap-2.5">
+                {verifiedSpecs.map((spec) => (
+                  <div
+                    key={spec.label}
+                    className="rounded-xl border border-hairline bg-white/85 px-3.5 py-3"
+                  >
+                    <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-stone">
+                      {spec.label}
+                    </dt>
+                    <dd className="mt-1 text-[12px] font-semibold text-ink" dir={spec.dir}>
+                      {spec.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
 
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-ink">
-              {L(familyLabels[bird.family])} · {bird.latinName}
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold-ink">
+              {L(familyLabels[bird.family])} <span className="text-stone/60" aria-hidden="true">·</span>{' '}
+              <span dir="ltr" className="normal-case italic text-stone">{bird.latinName}</span>
             </p>
-            <h1 className="mt-2 text-[26px] font-bold leading-snug text-ink sm:text-[32px]">{L(bird.name)}</h1>
+            <h1 className="mt-2 text-balance text-[25px] font-bold leading-snug text-ink sm:text-[32px]">
+              {birdName}
+            </h1>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-mist px-3 py-1.5 text-[10.5px] font-semibold text-emerald">
-                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+            <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('common.availableForInquiry')}
               </span>
-              <span className="rounded-full border border-hairline px-3 py-1.5 text-[10.5px] font-medium text-stone">
-                {t('common.priceOnRequest')}
-              </span>
+              <span className="text-stone/50" aria-hidden="true">·</span>
+              <span className="font-medium text-stone">{t('common.priceOnRequest')}</span>
+              {meta && (
+                <>
+                  <span className="text-stone/50" aria-hidden="true">·</span>
+                  <span className="tabular-nums text-stone">
+                    {t('birdPage.budgetFrom')} {formatSAR(meta.priceFrom)}
+                  </span>
+                </>
+              )}
             </div>
 
-            <p className="mt-4 text-[13px] leading-[1.9] text-stone">{L(bird.summary)}</p>
+            <p className="mt-4 text-[13.5px] leading-[1.85] text-stone">{L(bird.summary)}</p>
 
             <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
               <a
-                href={waLink(waMessages.bird(L(bird.name)))}
+                href={waLink(waMessages.bird(birdName))}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-whatsapp w-full"
@@ -186,6 +212,9 @@ export default function BirdDetail() {
                 <CalendarCheck className="h-4 w-4" aria-hidden="true" />
                 {t('visit.appointmentCta')}
               </a>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -193,14 +222,14 @@ export default function BirdDetail() {
                   notify(saved ? t('toast.wishlistRemoved') : t('toast.wishlistAdded'));
                 }}
                 aria-pressed={saved}
-                className={`inline-flex items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-[11px] font-semibold transition sm:col-span-2 ${
+                className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-[11.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                   saved
-                    ? 'border-terracotta bg-terracotta/5 text-terracotta'
-                    : 'border-hairline text-stone hover:border-terracotta hover:text-terracotta'
+                    ? 'border-terracotta/60 bg-terracotta/5 text-terracotta'
+                    : 'border-hairline bg-white text-stone hover:border-terracotta hover:text-terracotta'
                 }`}
               >
-                <Heart className={`h-3.5 w-3.5 ${saved ? 'fill-terracotta' : ''}`} aria-hidden="true" />
-                {saved ? t('toast.wishlistRemoved') : t('common.wishlist')}
+                <Heart className={`h-3.5 w-3.5 shrink-0 ${saved ? 'fill-terracotta' : ''}`} aria-hidden="true" />
+                <span className="truncate">{saved ? t('toast.wishlistRemoved') : t('common.wishlist')}</span>
               </button>
 
               <button
@@ -217,85 +246,52 @@ export default function BirdDetail() {
                   }
                 }}
                 aria-pressed={comparing}
-                className={`inline-flex items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-[11px] font-semibold transition sm:col-span-2 ${
+                className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-[11.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                   comparing
                     ? 'border-emerald bg-emerald-mist text-emerald'
-                    : 'border-hairline text-stone hover:border-emerald/40 hover:text-emerald'
+                    : 'border-hairline bg-white text-stone hover:border-emerald/45 hover:text-emerald'
                 }`}
               >
-                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                {comparing ? t('compare.added') : t('compare.add')}
-                {compare.length > 0 && (
-                  <span className="rounded-full bg-emerald px-2 py-0.5 text-[9px] font-bold text-ivory">
-                    {compare.length}
-                  </span>
-                )}
+                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {comparing ? t('compare.added') : t('compare.add')}
+                  {compare.length > 0 ? ` (${compare.length})` : ''}
+                </span>
               </button>
             </div>
 
-            <p className="mt-3 text-[10.5px] leading-relaxed text-stone">{t('birdPage.inquiryNote')}</p>
+            <p className="mt-3 text-[11px] leading-relaxed text-stone">{t('birdPage.inquiryNote')}</p>
 
             <div className="mt-7 space-y-5 border-t border-hairline pt-6">
               <section>
                 <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.temperamentTitle')}</h2>
-                <p className="mt-1.5 text-[12px] leading-[1.9] text-stone">{L(bird.temperamentNote)}</p>
+                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.temperamentNote)}</p>
               </section>
 
               <section>
                 <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.dietTitle')}</h2>
-                <p className="mt-1.5 text-[12px] leading-[1.9] text-stone">{L(bird.diet)}</p>
+                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.diet)}</p>
               </section>
 
               <section>
                 <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.careTitle')}</h2>
-                <p className="mt-1.5 text-[12px] leading-[1.9] text-stone">{L(bird.care)}</p>
+                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.care)}</p>
               </section>
+
+              {meta && (
+                <section className="border-t border-hairline/80 pt-5">
+                  <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.minHabitat')}</h2>
+                  <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(meta.minHabitat)}</p>
+                </section>
+              )}
 
               <section className="rounded-2xl border border-gold/35 bg-sand p-4">
                 <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-emerald">
                   <ShieldCheck className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />
                   {t('birdPage.healthTitle')}
                 </h2>
-                <p className="mt-1.5 text-[12px] leading-[1.9] text-stone">{L(bird.health)}</p>
+                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.health)}</p>
               </section>
-
-              {meta && (
-                <section className="rounded-2xl border border-hairline bg-white p-4">
-                  <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.minHabitat')}</h2>
-                  <p className="mt-1.5 text-[12px] leading-[1.9] text-stone">{L(meta.minHabitat)}</p>
-                  <p className="mt-1 text-[10.5px] text-stone/85">
-                    {t('birdPage.budgetFrom')}: {formatSAR(meta.priceFrom)} · {t(`compare.tiers.${meta.tier}`)}
-                  </p>
-                  {habitats.length > 0 && (
-                    <ul className="mt-3 space-y-2 border-t border-hairline pt-3">
-                      {habitats.slice(0, 3).map((habitat) => (
-                        <li key={habitat.id}>
-                          <Link
-                            to={`/product/${habitat.id}`}
-                            className="flex items-center gap-2.5 rounded-xl border border-hairline bg-ivory p-2 transition hover:border-gold/45"
-                          >
-                            <img
-                              src={habitat.images[0]}
-                              alt={L(habitat.name)}
-                              width={48}
-                              height={48}
-                              loading="lazy"
-                              className="h-12 w-12 rounded-lg object-cover"
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="line-clamp-1 text-[11.5px] font-semibold text-ink">{L(habitat.name)}</span>
-                              <span className="text-[10.5px] tabular-nums text-stone">
-                                {formatSAR(habitat.price)}
-                              </span>
-                            </span>
-                            <ArrowLeftRight className="h-3.5 w-3.5 rtl:-scale-x-100 text-gold-ink" aria-hidden="true" />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )}
             </div>
 
             <ReviewsSection targetType="bird" targetId={bird.id} />
@@ -304,11 +300,27 @@ export default function BirdDetail() {
               <h2 className="text-[15px] font-bold text-ink">{t('birdPage.inquiryTitle')}</h2>
               <p className="mt-1 text-[11.5px] leading-relaxed text-stone">{t('birdPage.inquiryDesc')}</p>
               <div className="mt-4">
-                <InquiryForm variant="bird" referenceId={bird.id} referenceName={L(bird.name)} />
+                <InquiryForm variant="bird" referenceId={bird.id} referenceName={birdName} />
               </div>
             </div>
           </div>
         </div>
+
+        {pairedProducts.length > 0 && (
+          <section className="mt-14 border-t border-hairline pt-10" aria-labelledby="bird-pairs-well-heading">
+            <div>
+              <h2 id="bird-pairs-well-heading" className="text-[20px] font-bold text-emerald sm:text-[24px]">
+                {t('product.related')}
+              </h2>
+              <p className="mt-1 text-[12.5px] text-stone">{t('birdPage.pairsWellSub')}</p>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-3">
+              {pairedProducts.map((item) => (
+                <ProductCard key={item.id} product={item} />
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="mt-14 border-t border-hairline pt-10">
           <h2 className="text-[20px] font-bold text-emerald sm:text-[24px]">{t('birdPage.otherBirds')}</h2>
@@ -324,20 +336,20 @@ export default function BirdDetail() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-lg lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[10px] text-stone">{L(familyLabels[bird.family])}</p>
-            <p className="truncate text-[12.5px] font-bold text-ink">{L(bird.name)}</p>
+            <p className="truncate text-[12.5px] font-bold text-ink">{birdName}</p>
           </div>
           <a
-            href={waLink(waMessages.bird(L(bird.name)))}
+            href={waLink(waMessages.bird(birdName))}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B6E4F] px-4 text-[12px] font-semibold text-white"
+            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B6E4F] px-3.5 text-[12px] font-semibold text-white"
           >
-            <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
-            {t('common.whatsapp')}
+            <WhatsAppIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('common.whatsapp')}</span>
           </a>
           <a
             href="#inquiry-form"
@@ -365,7 +377,7 @@ export default function BirdDetail() {
           </button>
           <img
             src={bird.images[0]}
-            alt={`${L(bird.name)} — ${bird.latinName}`}
+            alt={`${birdName} — ${bird.latinName}`}
             className="max-h-full max-w-full rounded-2xl object-contain"
           />
         </div>

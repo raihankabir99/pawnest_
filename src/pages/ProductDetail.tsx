@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Heart, Plus, ShieldCheck, Star, Truck, ZoomIn } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
-import { categoryLabels, productById, products, sizeLabels } from '../data/products';
+import { categoryLabels, productById, sizeLabels } from '../data/products';
+import { birds, familyLabels } from '../data/birds';
+import { pairedProductsForProduct } from '../lib/searchCatalog';
 import { discountPercent, formatSAR } from '../lib/format';
 import { waLink, waMessages } from '../lib/whatsapp';
+import { breadcrumbJsonLd, useDocumentMeta } from '../lib/meta';
+import { useTrackView } from '../lib/recentlyViewed';
+import type { BirdSize } from '../types';
 import ProductCard from '../components/ui/ProductCard';
 import QuantityStepper from '../components/ui/QuantityStepper';
 import Arrow from '../components/ui/Arrow';
@@ -13,26 +18,30 @@ import ReviewsSection from '../components/reviews/ReviewsSection';
 import RecentlyViewedStrip from '../components/ui/RecentlyViewedStrip';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import WhatsAppIcon from '../components/ui/WhatsAppIcon';
-import { birds, familyLabels } from '../data/birds';
-import { breadcrumbJsonLd, useDocumentMeta } from '../lib/meta';
-import { useTrackView } from '../lib/recentlyViewed';
 
 export default function ProductDetail() {
   const { id = '' } = useParams();
   const product = productById(id);
-  const { t, L, lang } = useLocale();
+  const { t, L } = useLocale();
   const { addToCart, openCart, notify, toggleWishlist, isWishlisted } = useStore();
 
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const [selectedSize, setSelectedSize] = useState<BirdSize | undefined>(product?.sizes?.[0]);
   const [zoom, setZoom] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
     setActiveImage(0);
     setQuantity(1);
+    setSelectedSize(product?.sizes?.[0]);
     setZoom(false);
-  }, [id]);
+    setJustAdded(false);
+  }, [id, product?.sizes]);
+
+  useEffect(() => () => window.clearTimeout(addedTimerRef.current), []);
 
   useTrackView('product', product?.id ?? '');
 
@@ -51,18 +60,25 @@ export default function ProductDetail() {
             description: L(product.shortDescription),
             sku: product.sku,
             brand: { '@type': 'Brand', name: product.brand },
-            aggregateRating: {
-              '@type': 'AggregateRating',
-              ratingValue: product.rating,
-              reviewCount: product.reviewCount,
-            },
+            ...(product.rating > 0 && product.reviewCount > 0
+              ? {
+                  aggregateRating: {
+                    '@type': 'AggregateRating',
+                    ratingValue: product.rating,
+                    reviewCount: product.reviewCount,
+                  },
+                }
+              : {}),
             offers: {
               '@type': 'Offer',
               priceCurrency: 'SAR',
               price: product.price,
               availability:
                 product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-              url: `${window.location.origin}/product/${product.id}`,
+              url:
+                typeof window !== 'undefined'
+                  ? `${window.location.origin}/product/${product.id}`
+                  : `/product/${product.id}`,
             },
           },
           breadcrumbJsonLd([
@@ -75,10 +91,7 @@ export default function ProductDetail() {
   });
 
   const related = useMemo(
-    () =>
-      product
-        ? products.filter((item) => item.id !== product.id && item.category === product.category).slice(0, 3)
-        : [],
+    () => (product ? pairedProductsForProduct(product, 3) : []),
     [product],
   );
 
@@ -95,21 +108,73 @@ export default function ProductDetail() {
   }
 
   const saved = isWishlisted('product', product.id);
+  const outOfStock = product.stock <= 0;
+  const lowStock = product.stock > 0 && product.stock <= 5;
   const discount = discountPercent(product.price, product.compareAt);
   const gallery = product.images;
+  const hasRealRating = typeof product.rating === 'number' && product.rating > 0 && product.reviewCount > 0;
+  const productName = L(product.name);
 
   const handleAdd = () => {
+    if (outOfStock) return;
     addToCart(product.id, quantity);
     notify(t('toast.addedToCart'));
+    setJustAdded(true);
+    window.clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 900);
   };
+
+  const whatsappText = waMessages.product(
+    selectedSize ? `${productName} (${L(sizeLabels[selectedSize])})` : productName,
+    product.sku,
+    formatSAR(product.price),
+  );
+
+  const structuredSpecs = [
+    ...product.specs.map((spec) => ({
+      label: L(spec.label),
+      value: L(spec.value),
+    })),
+    ...(product.sizes && product.sizes.length > 0
+      ? [
+          {
+            label: t('product.sizesTitle'),
+            value: product.sizes.map((size) => L(sizeLabels[size])).join(' · '),
+          },
+        ]
+      : []),
+    ...(product.fitsSpecies && product.fitsSpecies.length > 0
+      ? [
+          {
+            label: t('habitats.compatible'),
+            value: product.fitsSpecies.map((family) => L(familyLabels[family])).join(' · '),
+          },
+        ]
+      : []),
+  ];
+
+  const stockLabel = outOfStock
+    ? t('common.outOfStock')
+    : lowStock
+      ? `${t('common.lowStock')} — ${product.stock} ${t('product.stockLeft')}`
+      : `${t('common.inStock')} — ${product.stock} ${t('product.stockLeft')}`;
+
+  const stockTone = outOfStock
+    ? 'text-terracotta font-semibold'
+    : lowStock
+      ? 'text-gold-ink font-semibold'
+      : 'text-emerald font-medium';
 
   return (
     <>
-      <div className="container-page pb-28 pt-6 lg:pb-16 lg:pt-8">
-        <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone">
+      <div className="container-page pb-28 pt-5 sm:pt-6 lg:pb-16 lg:pt-8">
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-4 flex flex-wrap items-center gap-1.5 text-[11px] text-stone sm:mb-5"
+        >
           <Link to="/" className="transition hover:text-emerald">{t('common.home')}</Link>
           <span aria-hidden="true">/</span>
-          <Link to="/shop" className="transition hover:text-emerald">{t('common.all')}</Link>
+          <Link to="/shop" className="transition hover:text-emerald">{t('product.breadcrumb')}</Link>
           <span aria-hidden="true">/</span>
           <Link
             to={`/shop?category=${product.category}`}
@@ -118,10 +183,10 @@ export default function ProductDetail() {
             {L(categoryLabels[product.category])}
           </Link>
           <span aria-hidden="true">/</span>
-          <span className="text-ink/70">{L(product.name)}</span>
+          <span className="max-w-[190px] truncate text-ink/75 sm:max-w-none">{productName}</span>
         </nav>
 
-        <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
+        <div className="grid gap-6 sm:gap-8 lg:grid-cols-[1.04fr_0.96fr] lg:gap-12">
           <div>
             <div
               className="group relative overflow-hidden rounded-[22px] border border-hairline bg-sand"
@@ -140,20 +205,20 @@ export default function ProductDetail() {
               }}
               onClick={() => setZoom((prev) => !prev)}
               role="img"
-              aria-label={L(product.name)}
+              aria-label={productName}
             >
-              <div className="aspect-[4/5] w-full sm:aspect-square lg:aspect-[4/5]">
+              <div className="aspect-[4/3] w-full sm:aspect-square lg:aspect-[4/5]">
                 <ResponsiveImage
-                  src={gallery[activeImage]}
-                  alt={L(product.name)}
+                  src={gallery[activeImage] ?? gallery[0]}
+                  alt={productName}
                   priority
                   sizes="(min-width: 1024px) 620px, 100vw"
-                  className={`h-full w-full cursor-zoom-in object-cover transition-transform duration-500 ${
-                    zoom ? 'scale-[1.9]' : 'scale-100'
+                  className={`h-full w-full cursor-zoom-in object-cover transition-transform duration-500 motion-reduce:transition-none ${
+                    zoom ? 'scale-[1.85]' : 'scale-100'
                   }`}
                 />
               </div>
-              <span className="pointer-events-none absolute bottom-3 end-3 flex items-center gap-1.5 rounded-full bg-ivory/90 px-2.5 py-1 text-[10px] font-medium text-stone backdrop-blur">
+              <span className="pointer-events-none absolute bottom-3 end-3 hidden items-center gap-1.5 rounded-full bg-ivory/92 px-2.5 py-1 text-[10px] font-medium text-stone backdrop-blur sm:inline-flex">
                 <ZoomIn className="h-3 w-3" aria-hidden="true" />
                 {t('product.zoomHint')}
               </span>
@@ -168,8 +233,10 @@ export default function ProductDetail() {
                     onClick={() => setActiveImage(index)}
                     aria-label={`${t('product.gallery')} ${index + 1}`}
                     aria-pressed={activeImage === index}
-                    className={`overflow-hidden rounded-xl border transition ${
-                      activeImage === index ? 'border-gold' : 'border-hairline hover:border-emerald/40'
+                    className={`overflow-hidden rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                      activeImage === index
+                        ? 'border-gold ring-1 ring-gold'
+                        : 'border-hairline hover:border-emerald/45'
                     }`}
                   >
                     <img
@@ -185,94 +252,131 @@ export default function ProductDetail() {
           </div>
 
           <div className="lg:sticky lg:top-24 lg:self-start">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-ink">
-              {product.brand} · {L(categoryLabels[product.category])}
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold-ink">
+              {product.brand} <span className="text-stone/60" aria-hidden="true">·</span>{' '}
+              <span className="text-stone">{L(categoryLabels[product.category])}</span>
             </p>
-            <h1 className="mt-2 text-[23px] font-bold leading-snug text-ink sm:text-[28px]">
-              {L(product.name)}
+
+            <h1 className="mt-2 text-balance text-[22px] font-bold leading-snug text-ink sm:text-[28px]">
+              {productName}
             </h1>
 
-            <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-stone">
-              <span className="flex items-center gap-1">
-                <Star className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
-                <strong className="font-semibold text-ink">{product.rating.toFixed(1)}</strong>
-                <span>({product.reviewCount} {t('common.reviews')})</span>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-stone">
+              {hasRealRating && (
+                <>
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Star className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
+                    <strong className="font-semibold text-ink">{product.rating.toFixed(1)}</strong>
+                    <span>({product.reviewCount} {t('common.reviews')})</span>
+                  </span>
+                  <span className="h-3 w-px bg-hairline" aria-hidden="true" />
+                </>
+              )}
+              <span>
+                {t('product.sku')}: <span dir="ltr" className="tabular-nums text-ink/85">{product.sku}</span>
               </span>
-              <span className="h-3 w-px bg-hairline" aria-hidden="true" />
-              <span>{t('product.sku')}: <span dir="ltr">{product.sku}</span></span>
             </div>
 
-            <p className="mt-4 text-[13px] leading-relaxed text-stone">{L(product.shortDescription)}</p>
+            <p className="mt-3.5 text-[13.5px] leading-relaxed text-stone">{L(product.shortDescription)}</p>
 
-            <div className="mt-5 flex flex-wrap items-end gap-3">
-              <span className="text-[26px] font-bold leading-none tabular-nums text-emerald">
-                {formatSAR(product.price)}
-              </span>
-              {product.compareAt && (
-                <span className="text-[13px] tabular-nums text-stone/70 line-through">
-                  {formatSAR(product.compareAt)}
+            <div className="mt-5 border-y border-hairline/80 py-4">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+                <span className="text-[26px] font-bold leading-none tabular-nums text-emerald sm:text-[28px]">
+                  {formatSAR(product.price)}
                 </span>
-              )}
-              {discount > 0 && (
-                <span className="rounded-full bg-terracotta px-2.5 py-1 text-[10px] font-bold text-white">
-                  {t('common.save')} {discount}%
-                </span>
-              )}
-            </div>
+                {product.compareAt && product.compareAt > product.price && (
+                  <span className="text-[13.5px] tabular-nums text-stone/75 line-through">
+                    {formatSAR(product.compareAt)}
+                  </span>
+                )}
+                {discount > 0 && (
+                  <span className="rounded-full bg-terracotta px-2.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                    −{discount}%
+                  </span>
+                )}
+              </div>
 
-            <div className="mt-3 flex items-center gap-2 text-[11px]">
-              <span className={`h-1.5 w-1.5 rounded-full ${product.stock > 0 ? 'bg-emerald' : 'bg-terracotta'}`} aria-hidden="true" />
-              <span className={product.stock > 0 ? 'text-emerald' : 'text-terracotta'}>
-                {product.stock > 0
-                  ? `${t('common.inStock')} — ${product.stock} ${t('product.stockLeft')}`
-                  : t('common.outOfStock')}
-              </span>
+              <p className={`mt-2 text-[11.5px] tabular-nums ${stockTone}`}>{stockLabel}</p>
+              {outOfStock && (
+                <p className="mt-1 text-[11.5px] text-stone">{t('product.outOfStockNote')}</p>
+              )}
             </div>
 
             {product.sizes && product.sizes.length > 0 && (
               <div className="mt-5">
                 <p className="field-label">{t('product.sizesTitle')}</p>
-                <div className="flex flex-wrap gap-2">
-                  {product.sizes.map((size) => (
-                    <span
-                      key={size}
-                      className="rounded-full border border-hairline bg-white px-3 py-1.5 text-[11px] font-medium text-stone"
-                    >
-                      {L(sizeLabels[size])}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {product.fitsSpecies && product.fitsSpecies.length > 0 && (
-              <div className="mt-4 rounded-2xl border border-hairline bg-sand/60 p-3.5">
-                <p className="field-label !mb-1.5">{t('habitats.compatible')}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {product.fitsSpecies.map((family) => {
-                    const match = birds.find((bird) => bird.family === family);
-                    const label = L(familyLabels[family]);
-                    return match ? (
-                      <Link
-                        key={family}
-                        to={`/birds/${match.id}`}
-                        className="chip transition hover:border-emerald/40 hover:text-emerald"
+                <div className="flex flex-wrap gap-2" role="group" aria-label={t('product.sizesTitle')}>
+                  {product.sizes.map((size) => {
+                    const active = selectedSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => setSelectedSize(size)}
+                        aria-pressed={active}
+                        className={`inline-flex min-h-[38px] items-center rounded-full border px-4 py-1.5 text-[12px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                          active
+                            ? 'border-emerald bg-emerald text-ivory shadow-sm'
+                            : 'border-hairline bg-white text-ink/80 hover:border-emerald/45 hover:text-emerald'
+                        }`}
                       >
-                        {label}
-                      </Link>
-                    ) : (
-                      <span key={family} className="chip">{label}</span>
+                        {L(sizeLabels[size])}
+                      </button>
                     );
                   })}
                 </div>
               </div>
             )}
 
+            {product.fitsSpecies && product.fitsSpecies.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] text-stone">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone">
+                  {t('habitats.compatible')}:
+                </span>
+                {product.fitsSpecies.map((family, index) => {
+                  const match = birds.find((bird) => bird.family === family);
+                  const label = L(familyLabels[family]);
+                  return (
+                    <span key={family} className="inline-flex items-center gap-2">
+                      {index > 0 && <span className="text-stone/50" aria-hidden="true">·</span>}
+                      {match ? (
+                        <Link
+                          to={`/birds/${match.id}`}
+                          className="font-medium text-emerald underline decoration-gold/65 underline-offset-4 transition hover:text-emerald-deep"
+                        >
+                          {label}
+                        </Link>
+                      ) : (
+                        <span className="font-medium text-ink">{label}</span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
-              <QuantityStepper value={quantity} onChange={setQuantity} max={Math.max(1, Math.min(product.stock, 20))} />
-              <button type="button" onClick={handleAdd} className="btn-primary flex-1" disabled={product.stock <= 0}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                {t('product.addToCart')}
+              <QuantityStepper
+                value={quantity}
+                onChange={setQuantity}
+                max={outOfStock ? 1 : Math.max(1, Math.min(product.stock, 20))}
+              />
+              <button
+                type="button"
+                onClick={handleAdd}
+                disabled={outOfStock}
+                className="btn-primary min-w-[160px] flex-1"
+              >
+                {justAdded ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                )}
+                {outOfStock
+                  ? t('common.outOfStock')
+                  : justAdded
+                    ? t('common.added')
+                    : t('product.addToCart')}
               </button>
               <button
                 type="button"
@@ -280,16 +384,18 @@ export default function ProductDetail() {
                   toggleWishlist('product', product.id);
                   notify(saved ? t('toast.wishlistRemoved') : t('toast.wishlistAdded'));
                 }}
-                aria-label={t('common.wishlist')}
+                aria-label={`${t('common.wishlist')}: ${productName}`}
                 aria-pressed={saved}
-                className={`btn-icon h-11 w-11 ${saved ? 'border-terracotta text-terracotta' : ''}`}
+                className={`btn-icon h-11 w-11 ${
+                  saved ? 'border-terracotta/50 bg-white text-terracotta' : ''
+                }`}
               >
                 <Heart className={`h-4 w-4 ${saved ? 'fill-terracotta' : ''}`} aria-hidden="true" />
               </button>
             </div>
 
             <a
-              href={waLink(waMessages.product(L(product.name), product.sku, formatSAR(product.price)))}
+              href={waLink(whatsappText)}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-whatsapp mt-2.5 w-full"
@@ -298,36 +404,43 @@ export default function ProductDetail() {
               {t('product.orderWhatsapp')}
             </a>
 
-            <div className="mt-4 grid gap-2 rounded-2xl border border-hairline bg-white p-4 text-[11px] text-stone">
+            <div className="mt-5 space-y-2 border-t border-hairline/80 pt-4 text-[11.5px] leading-relaxed text-stone">
               <p className="flex items-start gap-2">
                 <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
-                {t('product.shippingNote')}
+                <span>{t('product.shippingNote')}</span>
               </p>
               <p className="flex items-start gap-2">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
-                {t('cartPage.secureNote')}
+                <span>{t('cartPage.secureNote')}</span>
               </p>
             </div>
 
-            <div className="mt-6">
-              <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink">
-                {t('product.tabsSpecs')}
-              </h2>
-              <dl className="mt-3 divide-y divide-hairline border-y border-hairline text-[11.5px]">
-                {product.specs.map((spec) => (
-                  <div key={spec.label.en} className="grid grid-cols-[38%_1fr] gap-3 py-2.5">
-                    <dt className="text-stone">{L(spec.label)}</dt>
-                    <dd className="font-medium text-ink">{L(spec.value)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+            {structuredSpecs.length > 0 && (
+              <div className="mt-6 border-t border-hairline/80 pt-5">
+                <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink">
+                  {t('product.tabsSpecs')}
+                </h2>
+                <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {structuredSpecs.map((spec) => (
+                    <div
+                      key={spec.label}
+                      className="rounded-xl border border-hairline bg-white/85 px-3.5 py-3"
+                    >
+                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-stone">
+                        {spec.label}
+                      </dt>
+                      <dd className="mt-1 text-[12px] font-medium leading-snug text-ink">{spec.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
-            <div className="mt-5">
+            <div className="mt-6 border-t border-hairline/80 pt-5">
               <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-ink">
                 {t('product.tabsDesc')}
               </h2>
-              <p className="mt-2 text-[12px] leading-[1.9] text-stone">{L(product.description)}</p>
+              <p className="mt-2.5 text-[13px] leading-[1.85] text-stone">{L(product.description)}</p>
             </div>
           </div>
         </div>
@@ -335,15 +448,17 @@ export default function ProductDetail() {
         <ReviewsSection targetType="product" targetId={product.id} />
 
         {related.length > 0 && (
-          <section className="mt-14 border-t border-hairline pt-10">
+          <section className="mt-14 border-t border-hairline pt-10" aria-labelledby="pairs-well-heading">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-[20px] font-bold text-emerald sm:text-[24px]">{t('product.related')}</h2>
-                <p className="mt-1 text-[12px] text-stone">{t('product.relatedSub')}</p>
+                <h2 id="pairs-well-heading" className="text-[20px] font-bold text-emerald sm:text-[24px]">
+                  {t('product.related')}
+                </h2>
+                <p className="mt-1 text-[12.5px] text-stone">{t('product.relatedSub')}</p>
               </div>
               <Link
                 to={`/shop?category=${product.category}`}
-                className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald"
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald transition hover:text-emerald-deep"
               >
                 {t('common.all')}
                 <Arrow className="h-3.5 w-3.5" />
@@ -363,7 +478,7 @@ export default function ProductDetail() {
       </div>
 
       {/* Thumb-friendly sticky purchase bar for mobile */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-lg lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden">
         <div className="flex items-center gap-2.5">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[10px] text-stone">{product.brand}</p>
@@ -374,15 +489,20 @@ export default function ProductDetail() {
           <button
             type="button"
             onClick={() => {
+              if (outOfStock) return;
               handleAdd();
               openCart();
             }}
-            className="flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-emerald px-4 text-[12px] font-semibold text-ivory"
+            disabled={outOfStock}
+            className={`flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition ${
+              outOfStock
+                ? 'cursor-not-allowed border border-hairline bg-sand text-stone'
+                : 'bg-emerald text-ivory hover:bg-emerald-deep'
+            }`}
           >
-            <Check className="h-4 w-4" aria-hidden="true" />
-            {t('product.stickyLabel')}
+            {!outOfStock && <Check className="h-4 w-4" aria-hidden="true" />}
+            {outOfStock ? t('common.outOfStock') : t('product.stickyLabel')}
           </button>
-          {/* Read-only count: the interactive stepper sits beside “Add to bag”. */}
           <span className="flex h-11 shrink-0 items-center rounded-full border border-hairline px-3 text-[11px] tabular-nums text-stone">
             {t('common.qty')} {quantity}
           </span>

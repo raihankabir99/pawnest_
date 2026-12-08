@@ -94,3 +94,203 @@ export function compatibleHabitats(family: SpeciesFamily): Product[] {
       product.category === 'cages-habitats' && (product.fitsSpecies?.includes(family) ?? false),
   );
 }
+
+const COMPLEMENT_ORDER: Record<Product['category'], Product['category'][]> = {
+  'cages-habitats': ['toys-enrichment', 'food-nutrition', 'care-grooming'],
+  'food-nutrition': ['toys-enrichment', 'care-grooming', 'cages-habitats'],
+  'toys-enrichment': ['food-nutrition', 'cages-habitats', 'care-grooming'],
+  'care-grooming': ['cages-habitats', 'toys-enrichment', 'food-nutrition'],
+  'rare-parrots': ['cages-habitats', 'food-nutrition', 'toys-enrichment'],
+  'aquarium-fish': ['accessories'],
+  tortoises: ['accessories'],
+  accessories: ['aquarium-fish', 'tortoises', 'cages-habitats'],
+};
+
+function isAquariumProduct(product: Product): boolean {
+  return product.speciesGroup === 'aquarium-fish' || product.accessoryGroup === 'aquarium';
+}
+
+function isTortoiseProduct(product: Product): boolean {
+  return product.speciesGroup === 'tortoises' || product.accessoryGroup === 'tortoises';
+}
+
+function sharesBirdSize(a: Product, b: Product): boolean {
+  if (!a.sizes?.length || !b.sizes?.length) return true;
+  return a.sizes.some((size) => b.sizes!.includes(size));
+}
+
+function sizeOverlapCount(a: Product, b: Product): number {
+  if (!a.sizes?.length || !b.sizes?.length) return 0;
+  return a.sizes.filter((size) => b.sizes!.includes(size)).length;
+}
+
+/**
+ * Recommends genuinely compatible products ("Pairs Well With") matching species
+ * domain, habitat size, and complementary care category without mixing
+ * avian, aquarium, and tortoise setups.
+ */
+export function pairedProductsForProduct(product: Product, limit = 3): Product[] {
+  const aquarium = isAquariumProduct(product);
+  const tortoise = isTortoiseProduct(product);
+
+  const candidates = products.filter((item) => {
+    if (item.id === product.id) return false;
+    if (aquarium) return isAquariumProduct(item);
+    if (tortoise) return isTortoiseProduct(item);
+    if (isAquariumProduct(item) || isTortoiseProduct(item)) return false;
+    return sharesBirdSize(product, item);
+  });
+
+  const complementOrder = COMPLEMENT_ORDER[product.category] ?? [];
+
+  const scored = candidates
+    .map((item) => {
+      let score = 0;
+      if (product.bundleAddOnIds?.includes(item.id)) score += 60;
+
+      const compIndex = complementOrder.indexOf(item.category);
+      if (compIndex === 0) score += 40;
+      else if (compIndex === 1) score += 32;
+      else if (compIndex === 2) score += 24;
+      else if (item.category === product.category) {
+        score += product.category === 'cages-habitats' ? -15 : 8;
+      }
+
+      if (item.id === 'hand-rearing-formula' && product.id !== 'hand-rearing-formula') {
+        score -= 40;
+      }
+
+      score += sizeOverlapCount(product, item) * 6;
+      score += item.stock > 0 ? 20 : -50;
+      score += item.rating;
+      return { item, score };
+    })
+    .sort((a, b) => b.score - a.score || b.item.rating - a.item.rating);
+
+  const picked: Product[] = [];
+  const seenCategories = new Set<string>();
+  const seenImages = new Set<string>();
+
+  for (const { item } of scored) {
+    const primaryImage = item.images[0] ?? '';
+    if (!seenCategories.has(item.category) && (!primaryImage || !seenImages.has(primaryImage))) {
+      picked.push(item);
+      seenCategories.add(item.category);
+      if (primaryImage) seenImages.add(primaryImage);
+      if (picked.length === limit) return picked;
+    }
+  }
+
+  for (const { item } of scored) {
+    if (picked.some((existing) => existing.id === item.id)) continue;
+    if (!seenCategories.has(item.category)) {
+      picked.push(item);
+      seenCategories.add(item.category);
+      if (picked.length === limit) return picked;
+    }
+  }
+
+  for (const { item } of scored) {
+    if (picked.some((existing) => existing.id === item.id)) continue;
+    picked.push(item);
+    if (picked.length === limit) break;
+  }
+
+  return picked;
+}
+
+/**
+ * Recommends actual purchasable supplies (habitat, nutrition, enrichment/care)
+ * tailored to a specific bird species and size. Never returns live birds.
+ */
+export function pairedProductsForBird(bird: Bird, limit = 3): Product[] {
+  const avianProducts = products.filter(
+    (item) =>
+      !isAquariumProduct(item) &&
+      !isTortoiseProduct(item) &&
+      item.id !== 'hand-rearing-formula',
+  );
+
+  const picked: Product[] = [];
+  const pushUnique = (item: Product | undefined) => {
+    if (!item || picked.some((existing) => existing.id === item.id)) return;
+    picked.push(item);
+  };
+
+  // 1. Best compatible habitat for the species & bird size
+  const habitats = compatibleHabitats(bird.family)
+    .slice()
+    .sort((a, b) => {
+      const aScore =
+        (a.stock > 0 ? 20 : -40) +
+        (a.sizes?.includes(bird.size) ? 15 : 0) +
+        (a.sizes?.length === 1 && a.sizes[0] === bird.size ? 5 : 0) +
+        a.rating;
+      const bScore =
+        (b.stock > 0 ? 20 : -40) +
+        (b.sizes?.includes(bird.size) ? 15 : 0) +
+        (b.sizes?.length === 1 && b.sizes[0] === bird.size ? 5 : 0) +
+        b.rating;
+      return bScore - aScore;
+    });
+  pushUnique(habitats[0]);
+
+  // 2. Species- and size-matched nutrition
+  const nutrition = avianProducts
+    .filter((item) => item.category === 'food-nutrition' && (!item.sizes?.length || item.sizes.includes(bird.size)))
+    .sort((a, b) => {
+      let aScore = (a.stock > 0 ? 20 : -40) + a.rating;
+      let bScore = (b.stock > 0 ? 20 : -40) + b.rating;
+      if (bird.family === 'african-grey') {
+        if (a.id === 'cold-pressed-grey-pellets') aScore += 25;
+        if (b.id === 'cold-pressed-grey-pellets') bScore += 25;
+      }
+      if (bird.size === 'small') {
+        if (a.id === 'vitality-seed-low-sunflower') aScore += 12;
+        if (b.id === 'vitality-seed-low-sunflower') bScore += 12;
+      }
+      if (bird.size === 'large') {
+        if (a.id === 'oasis-nut-fruit-blend') aScore += 12;
+        if (b.id === 'oasis-nut-fruit-blend') bScore += 12;
+      }
+      return bScore - aScore;
+    });
+  pushUnique(nutrition[0]);
+
+  // 3. Size-matched enrichment or mist care (e.g. eclectus / cockatiel mist care)
+  const enrichmentOrCare = avianProducts
+    .filter(
+      (item) =>
+        (item.category === 'toys-enrichment' || item.category === 'care-grooming') &&
+        (!item.sizes?.length || item.sizes.includes(bird.size)),
+    )
+    .sort((a, b) => {
+      let aScore = (a.stock > 0 ? 20 : -40) + a.rating;
+      let bScore = (b.stock > 0 ? 20 : -40) + b.rating;
+      if (bird.size === 'large' || bird.family === 'african-grey' || bird.family === 'amazon') {
+        if (a.id === 'acacia-foraging-wheel') aScore += 18;
+        if (b.id === 'acacia-foraging-wheel') bScore += 18;
+      }
+      if (bird.family === 'eclectus' || bird.family === 'cockatiel') {
+        if (a.id === 'oasis-mist-bath-station') aScore += 18;
+        if (b.id === 'oasis-mist-bath-station') bScore += 18;
+      }
+      if (a.category === 'toys-enrichment') aScore += 4;
+      if (b.category === 'toys-enrichment') bScore += 4;
+      return bScore - aScore;
+    });
+  pushUnique(enrichmentOrCare[0]);
+
+  // Fill any remaining slots with distinct size-compatible avian products
+  for (const item of enrichmentOrCare.slice(1)) {
+    if (picked.length >= limit) break;
+    pushUnique(item);
+  }
+  for (const item of nutrition.slice(1)) {
+    if (picked.length >= limit) break;
+    pushUnique(item);
+  }
+
+  return picked.slice(0, limit);
+}
+

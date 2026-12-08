@@ -34,7 +34,7 @@ export const products: Product[] = [
     brand: 'Al Ahsa Atelier',
     price: 4850,
     compareAt: 5600,
-    images: ['/images/habitat-aviary.jpg', '/images/habitat-tower.jpg'],
+    images: ['/images/habitat-aviary.jpg'],
     shortDescription: {
       en: 'A matte brass frame on a solid oak base at 185 cm — vertical flight space that belongs in a majlis.',
     },
@@ -64,7 +64,7 @@ export const products: Product[] = [
     brand: 'Al Ahsa Atelier',
     price: 2390,
     compareAt: 2750,
-    images: ['/images/habitat-tower.jpg', '/images/habitat-aviary.jpg'],
+    images: ['/images/habitat-tower.jpg'],
     shortDescription: {
       en: 'A brass finial and wide doors in matte oasis green, 140 cm tall — made for salon corners.',
     },
@@ -93,7 +93,7 @@ export const products: Product[] = [
     category: 'cages-habitats',
     brand: 'Maison Perroquet',
     price: 3150,
-    images: ['/images/habitat-tower.jpg'],
+    images: ['/images/habitat-aviary.jpg'],
     shortDescription: {
       en: 'Wide horizontal space with a removable lower tray and tile-safe anchoring.',
     },
@@ -121,7 +121,7 @@ export const products: Product[] = [
     category: 'cages-habitats',
     brand: 'Al Ahsa Atelier',
     price: 1180,
-    images: ['/images/habitat-aviary.jpg'],
+    images: ['/images/habitat-tower.jpg'],
     shortDescription: {
       en: 'A 90 cm tabletop piece with a stone finish drawn from Al Ahsa’s mud-brick houses.',
     },
@@ -260,7 +260,7 @@ export const products: Product[] = [
     category: 'food-nutrition',
     brand: 'Oasis Mills',
     price: 78,
-    images: ['/images/nutrition-bowls.jpg', '/images/nutrition-bowls.jpg'],
+    images: ['/images/nutrition-bowls.jpg'],
     shortDescription: {
       en: 'A balanced blend with low sunflower content to protect the liver and reduce aggression.',
     },
@@ -371,7 +371,7 @@ export const products: Product[] = [
     category: 'toys-enrichment',
     brand: 'PawNest Select',
     price: 98,
-    images: ['/images/toys-wood.jpg'],
+    images: ['/images/hero-accessories.jpg'],
     shortDescription: {
       en: 'A rotating wheel with hiding chambers that keeps a clever bird busy for twenty minutes.',
     },
@@ -426,7 +426,7 @@ export const products: Product[] = [
     brand: 'Natura Avian',
     price: 690,
     compareAt: 820,
-    images: ['/images/care-kit.jpg', '/images/habitat-tower.jpg'],
+    images: ['/images/care-kit.jpg'],
     shortDescription: {
       en: 'Adjustable fine mist on a non-slip ceramic base — bath time without stress.',
     },

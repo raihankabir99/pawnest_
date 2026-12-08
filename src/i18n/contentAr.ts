@@ -465,12 +465,70 @@ export const contentAr: Record<string, string> = {
     'الببغاوات والبيوت التي حفظتها في بوتيك PawNest.',
 
   /* ---------- aquarium & tortoise products ---------- */
-  'Oasis Planted Aquarium — Rimless Glass 60 L': 'حوض الواحة المزروع — زجاج صافٍ 60 لتر',
-  'Silent Canister Filter & Circulation Kit': 'طقم الفلتر الصامت وتدوير المياه',
-  'Full-Spectrum Freshwater Aquarium LED': 'إضاءة LED كاملة الطيف للأحواض العذبة',
-  'Sandstone & Oak Tortoise Habitat — 110 cm': 'موطن السلحفاة من الحجر الرملي والبلوط — 110 سم',
-  'UVB Basking Dome & Thermal Lamp Kit': 'طقم مصباح التشميس UVB والتحكم الحراري',
-  'Ceramic Tortoise Feeding & Bark Hide Set': 'طقم أطباق السلحفاة السيراميك ومخبأ اللحاء الطبيعي',
+  'Oasis Rimless Aquarium — 60 L Glass & Oak Cabinet': 'حوض الواحة الزجاجي — 60 لتر مع خزانة بلوط',
+  'Low-iron crystal glass 60 L aquarium on a sealed oak plinth with hidden filtration routing.':
+    'حوض زجاجي فائق النقاء بسعة 60 لتر على قاعدة بلوط محكمة مع تمرير مخفي للفلترة.',
+  'Engineered for living spaces and majlis corners: 8 mm optical glass, quiet rear hose routing, and a humidity-sealed solid oak stand.':
+    'مصمّم لغرف المعيشة وزوايا المجالس: زجاج بصري بسماكة 8 مم، وتمرير خلفي هادئ للأنابيب، وقاعدة بلوط صلب معزولة ضد الرطوبة.',
+  '60 × 35 × 35 cm (Tank) · 90 cm stand': '60 × 35 × 35 سم (الحوض) · قاعدة 90 سم',
+  'Low-iron optical glass · solid oak · brass trim': 'زجاج بصري منخفض الحديد · بلوط صلب · لمسات نحاس',
+  'Weekly 20% water change & glass wipe': 'تغيير 20% من الماء أسبوعيًا ومسح الزجاج',
+  'Prepared & leak-tested in Al Hofuf': 'مُجهّز ومُختبر ضد التسرب في الهفوف',
+  Aquarium: 'حوض مائي',
+
+  'Silent Canister & Glass Lily Filter Set': 'طقم الفلتر الصامت وأنابيب الزجاج الشفافة',
+  'Borosilicate lily pipes, sintered bio-media rings, and a whisper-quiet circulation pump.':
+    'أنابيب زجاجية مصقولة، وحلقات ترشيح بيولوجي، ومضخة تدوير فائقة الهدوء.',
+  'Maintains gentle surface agitation and biological clarity without noisy splashing in calm home salons.':
+    'يحافظ على حركة سطحية لطيفة ونقاء بيولوجي دون صوت أو تناثر في الصالونات الهادئة.',
+  'Flow rate': 'معدل التدفق',
+  '450 L/h adjustable': '450 لتر/ساعة قابل للتعديل',
+  'Borosilicate glass · sintered ceramic media': 'زجاج البوروسيليكات · وسائط سيراميك مسامية',
+  'Rinse mechanical sponge in tank water monthly': 'شطف الإسفنجة الميكانيكية بماء الحوض شهريًا',
+  'Two-year pump warranty': 'ضمان سنتين على المضخة',
+
+  'Brass-Mount Full-Spectrum Aquarium LED & Water Care Kit':
+    'إضاءة LED كاملة الطيف بحامل نحاسي وطقم العناية بالماء',
+  'Programmable sunrise-to-moonlight LED bar paired with trace mineral water conditioner.':
+    'وحدة إضاءة قابلة للبرمجة من الشروق إلى ضوء القمر مع محلول معالجة المياه والمعادن.',
+  'Brings out natural fish colours and healthy aquatic plant growth while avoiding harsh blue glare.':
+    'تُبرز الألوان الطبيعية للأسماك ونمو النباتات المائية مع تفادي الوهج الأزرق القاسي.',
+  '45–65 cm extendable bracket': 'حامل قابل للتمديد 45–65 سم',
+  'Anodised aluminium · brushed brass mounts': 'ألومنيوم مؤكسد · حوامل نحاس مصقول',
+  'Wipe lens dry weekly': 'مسح العدسة جافة أسبوعيًا',
+  'One-year warranty': 'ضمان سنة واحدة',
+
+  'Al Ahsa Sandstone & Oak Tortoise Terrarium': 'موطن السلحفاة من الحجر الرملي والبلوط — الأحساء',
+  'Ventilated glass-and-oak tabletop habitat sized for juvenile Mediterranean tortoises.':
+    'مسكن طاولة مهوّى من الزجاج والبلوط بمقاس مناسب للسلاحف المتوسطية الصغيرة.',
+  'Combines unobstructed viewing, deep substrate tray depth for natural digging, and top mesh mounts for heat & UVB lamps.':
+    'يجمع بين رؤية واضحة، وعمق تربة ملائم للحفر الطبيعي، وشبك علوي لتثبيت مصابيح الحرارة وUVB.',
+  '110 × 55 × 45 cm': '110 × 55 × 45 سم',
+  'Solid oak frame · tempered glass · steel ventilation mesh':
+    'إطار بلوط صلب · زجاج مقسّى · شبك تهوية فولاذي',
+  'Spot-clean daily; refresh substrate quarterly': 'تنظيف يومي للبقع وتجديد الفرشة كل 3 أشهر',
+  'Built in the Al Ahsa workshop': 'مصنوع في ورشة الأحساء',
+  'Tortoise Habitat': 'مسكن سلاحف',
+
+  'Matte Brass UVB Basking Dome & Climate Kit': 'طقم مصباح التشميس UVB النحاسي ومقياس المناخ',
+  'Ceramic-socket brass lamp dome with calibrated digital thermometer-hygrometer.':
+    'عاكس نحاسي بمقبس خزفي مقاوم للحرارة مع مقياس رقمي دقيق للحرارة والرطوبة.',
+  'Supports shell health and calcium synthesis with stable warm basking temperatures and clear humidity monitoring.':
+    'يدعم صحة الصدفة وامتصاص الكالسيوم بدرجة تشميس مستقرة ومراقبة واضحة للرطوبة.',
+  'Brass dome · UVB bulb guide · digital sensor': 'عاكس نحاسي · دليل لمبة UVB · حساس رقمي',
+  'Heat-rated ceramic socket · brushed brass shade': 'مقبس خزفي مقاوم للحرارة · عاكس نحاس مصقول',
+  'Replace UVB bulb every 6 months': 'استبدال لمبة UVB كل 6 أشهر',
+  'Veterinary-recommended setup': 'تجهيز موصى به بيطريًا',
+
+  'Tortoise Timber Hide & Ceramic Feeding Dish Set': 'مخبأ الخشب الطبيعي وأطباق تغذية السلحفاة الخزفية',
+  'Low-lip stoneware food and soaking dishes paired with an untreated natural bark shelter.':
+    'أطباق خزفية منخفضة الحافة للطعام والماء مع مخبأ لحاء طبيعي غير معالج.',
+  'Shallow dishes keep substrate out of greens and allow easy tortoise entry for hydration.':
+    'الأطباق الضحلة تبقي التربة بعيدة عن الورقيات وتسهّل دخول السلحفاة للترطيب.',
+  '2 stoneware dishes · carved bark shelter': 'طبقان خزفيان · مخبأ لحاء طبيعي منحوت',
+  'Food-safe glazed ceramic · untreated natural bark': 'سيراميك مزجّج آمن غذائيًا · لحاء طبيعي غير معالج',
+  'Wash dishes daily with warm water': 'غسل الأطباق يوميًا بماء دافئ',
+  'Curated by PawNest': 'مختار من PawNest',
   'Al Hofuf Showroom': 'معرض الهفوف',
 
   /* ---------- showroom pills ---------- */

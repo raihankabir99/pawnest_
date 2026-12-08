@@ -189,3 +189,53 @@ test('ProductCard places compact Wishlist and Quick Bag icons at top-end without
   assert.match(cardSrc, /tabular-nums/);
 });
 
+test('ProductDetail and BirdDetail refine specs, variant selection, Pairs Well With matching, and protect live birds from cart', () => {
+  const productDetailSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/ProductDetail.tsx'), 'utf8');
+  assert.match(productDetailSrc, /pairedProductsForProduct/);
+  assert.match(productDetailSrc, /selectedSize/);
+  assert.match(productDetailSrc, /aria-pressed=\{active\}/);
+  assert.match(productDetailSrc, /disabled=\{outOfStock\}/);
+  assert.match(productDetailSrc, /product\.rating > 0 && product\.reviewCount > 0/);
+  assert.match(productDetailSrc, /sm:grid-cols-2/);
+
+  const birdDetailSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/BirdDetail.tsx'), 'utf8');
+  assert.match(birdDetailSrc, /pairedProductsForBird/);
+  assert.match(birdDetailSrc, /<ProductCard/);
+  assert.doesNotMatch(birdDetailSrc, /addToCart/);
+  assert.doesNotMatch(birdDetailSrc, /birdsShowcase\.inquiryBadge/);
+  assert.match(birdDetailSrc, /birdPage\.specsTitle/);
+
+  const catalogSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/lib/searchCatalog.ts'), 'utf8');
+  assert.match(catalogSrc, /export function pairedProductsForProduct/);
+  assert.match(catalogSrc, /export function pairedProductsForBird/);
+  assert.match(catalogSrc, /sharesBirdSize/);
+
+  const productsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/data/products.ts'), 'utf8');
+  assert.doesNotMatch(productsSrc, /\['\/images\/nutrition-bowls\.jpg',\s*'\/images\/nutrition-bowls\.jpg'\]/);
+  assert.doesNotMatch(productsSrc, /\['\/images\/care-kit\.jpg',\s*'\/images\/habitat-tower\.jpg'\]/);
+  assert.doesNotMatch(productsSrc, /\['\/images\/habitat-aviary\.jpg',\s*'\/images\/habitat-tower\.jpg'\]/);
+
+  const enSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/translations.ts'), 'utf8');
+  assert.match(enSrc, /related:\s*\{\s*en:\s*'Pairs Well With'\s*\}/);
+  assert.doesNotMatch(enSrc, /Completes this choice/);
+
+  const arSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/ar.ts'), 'utf8');
+  assert.doesNotMatch(arSrc, /يكمل هذا الاختيار/);
+  for (const key of ['product.related', 'product.sizesTitle', 'habitats.compatible', 'birdPage.specsTitle', 'birdPage.pairsWellSub']) {
+    assert.ok(arSrc.includes(`'${key}'`), `Missing Arabic translation for ${key}`);
+  }
+
+  const contentArSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/contentAr.ts'), 'utf8');
+  for (const title of [
+    'Oasis Rimless Aquarium — 60 L Glass & Oak Cabinet',
+    'Silent Canister & Glass Lily Filter Set',
+    'Brass-Mount Full-Spectrum Aquarium LED & Water Care Kit',
+    'Al Ahsa Sandstone & Oak Tortoise Terrarium',
+    'Matte Brass UVB Basking Dome & Climate Kit',
+    'Tortoise Timber Hide & Ceramic Feeding Dish Set',
+  ]) {
+    assert.ok(contentArSrc.includes(title), `Missing Arabic product copy for ${title}`);
+  }
+});
+
+
