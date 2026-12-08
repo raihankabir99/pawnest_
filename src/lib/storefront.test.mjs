@@ -143,12 +143,18 @@ test('Hero removes LightingControl and manual chevron/dot navigation while Visit
   assert.equal(mapsLinks.length, 1);
 });
 
-test('FaqAccordion covers all 8 bilingual Q&A topics and EN/AR keys remain synchronized', () => {
+test('FaqAccordion covers all 10 bilingual Q&A topics, About omits LightingControl, and EN/AR keys remain synchronized', () => {
   const faqSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/FaqAccordion.tsx'), 'utf8');
   const faqIds = faqSrc.match(/id:\s*'[^']+'/g) ?? [];
-  assert.equal(faqIds.length, 8);
+  assert.equal(faqIds.length, 10);
   assert.match(faqSrc, /aria-expanded=\{isOpen\}/);
   assert.match(faqSrc, /aria-controls=\{panelId\}/);
+  assert.match(faqSrc, /from '\.\.\/\.\.\/lib\/showroom'/);
+
+  const aboutSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/About.tsx'), 'utf8');
+  assert.doesNotMatch(aboutSrc, /LightingControl/);
+  assert.match(aboutSrc, /ResponsiveImage/);
+  assert.match(aboutSrc, /<FaqAccordion/);
 
   const arSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/ar.ts'), 'utf8');
   for (const key of [

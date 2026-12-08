@@ -1,25 +1,54 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BadgeCheck, HeartHandshake, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react';
-import type { LightingMood } from '../types';
 import { useLocale } from '../context/LocaleContext';
 import { aboutStandards, boutiqueStats, trustPillars } from '../data/content';
+import { SHOWROOM } from '../lib/showroom';
 import { breadcrumbJsonLd, localBusinessJsonLd, useDocumentMeta } from '../lib/meta';
 import PageHero from '../components/ui/PageHero';
 import Arrow from '../components/ui/Arrow';
 import FaqAccordion from '../components/ui/FaqAccordion';
-import LightingControl from '../components/home/LightingControl';
+import ResponsiveImage from '../components/ui/ResponsiveImage';
 
 const ICONS = [Stethoscope, ShieldCheck, Sparkles, HeartHandshake];
+
+const STORY_SPECIES_FRAMES = [
+  {
+    id: 'birds',
+    src: '/images/bird-grey.jpg',
+    label: { en: 'Companion Birds', ar: 'الطيور المرافقة' },
+    alt: {
+      en: 'African Grey parrot portrait representing PawNest documented avian care',
+      ar: 'صورة ببغاء رمادي أفريقي تمثّل العناية الموثّقة بالطيور في PawNest',
+    },
+  },
+  {
+    id: 'aquarium',
+    src: '/images/hero-aquarium.jpg',
+    label: { en: 'Aquarium Setups', ar: 'أحواض الأسماك' },
+    alt: {
+      en: 'Rimless planted freshwater aquarium on an oak cabinet',
+      ar: 'حوض مياه عذبة مزروع على خزانة بلوط في PawNest',
+    },
+  },
+  {
+    id: 'tortoise',
+    src: '/images/hero-tortoise.jpg',
+    label: { en: 'Tortoise Habitats', ar: 'موائل السلاحف' },
+    alt: {
+      en: 'Terrestrial tortoise inside a sunlit oak and sandstone enclosure',
+      ar: 'سلحفاة داخل موطن من البلوط والحجر الرملي المضاء طبيعيًا',
+    },
+  },
+] as const;
 
 export default function About() {
   const { t, L } = useLocale();
   const { hash } = useLocation();
-  const [mood, setMood] = useState<LightingMood>('morning');
 
   useEffect(() => {
-    if (hash === '#faq') {
-      const target = document.getElementById('faq');
+    if (hash === '#faq' || hash === '#our-standards') {
+      const target = document.getElementById(hash.slice(1));
       target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [hash]);
@@ -30,7 +59,7 @@ export default function About() {
       en: 'Since 2014 in Al Hofuf, PawNest supports thoughtful care across birds, small aquarium fish, tortoises, and vetted habitats.',
     },
     path: '/about',
-    image: '/images/salon-interior.jpg',
+    image: '/images/hero-macaw.jpg',
     jsonLd: [
       localBusinessJsonLd,
       {
@@ -38,7 +67,7 @@ export default function About() {
         '@type': 'AboutPage',
         name: 'About PawNest',
         description:
-          'The story, standards, multi-species care ethos, and showroom experience behind PawNest in Al Hofuf, Al Ahsa.',
+          'Our Sanctuary Ethos, multi-species care standards, and frequently asked questions from PawNest in Al Hofuf, Al Ahsa.',
       },
       breadcrumbJsonLd([
         { name: 'Home', path: '/' },
@@ -51,65 +80,108 @@ export default function About() {
     <>
       <PageHero eyebrow={t('about.eyebrow')} title={t('about.title')} subtitle={t('about.subtitle')} />
 
-      <section className="bg-ivory py-14 sm:py-16">
-        <div className="container-page grid items-center gap-10 lg:grid-cols-[1fr_1fr] lg:gap-14">
+      <section className="bg-ivory py-14 sm:py-16 lg:py-20">
+        <div className="container-page grid items-center gap-10 lg:grid-cols-[0.94fr_1.06fr] lg:gap-16">
           <div>
             <div className="relative">
-              <div
-                className="mood-stage overflow-hidden rounded-t-[190px] rounded-b-[24px] border border-hairline bg-sand"
-                data-mood={mood}
-              >
+              <div className="overflow-hidden rounded-t-[190px] rounded-b-[26px] border border-hairline bg-sand shadow-card">
                 <div className="aspect-[4/5]">
-                  <img
-                    src="/images/salon-interior.jpg"
+                  <ResponsiveImage
+                    src="/images/hero-macaw.jpg"
                     alt={L({
-                      en: 'The Al Hofuf showroom salon',
-                      ar: 'معرض PawNest في الهفوف',
+                      en: 'Blue-and-gold macaw resting calmly on a brushed brass perch at PawNest',
+                      ar: 'مكاو أزرق وذهبي يقف بهدوء على مجثم نحاسي في PawNest',
                     })}
-                    loading="lazy"
-                    className="mood-media h-full w-full object-cover"
+                    priority
+                    sizes="(min-width: 1024px) 520px, 100vw"
+                    className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.02] motion-reduce:transition-none"
                   />
                 </div>
-                <div className="mood-scrim" aria-hidden="true" />
               </div>
+
               <div className="absolute bottom-4 start-4 rounded-2xl border border-gold/40 bg-ivory/95 px-4 py-3 shadow-card backdrop-blur">
-                <p className="font-editorial text-[24px] leading-none text-emerald">2014</p>
-                <p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-stone">
-                  {t('about.foundedBadge')}
+                <p className="font-editorial text-[24px] leading-none tabular-nums text-emerald">2014</p>
+                <p className="mt-1 text-[10px] font-medium text-stone">
+                  {t('about.foundedBadge')} · {L({ en: SHOWROOM.address.city, ar: 'الهفوف' })}
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 rounded-2xl border border-hairline bg-white/85 p-4">
-              <LightingControl mood={mood} onSelectMood={setMood} compact showHeading />
+            <div className="mt-3.5 grid grid-cols-3 gap-2.5 sm:gap-3">
+              {STORY_SPECIES_FRAMES.map((frame) => (
+                <figure
+                  key={frame.id}
+                  className="overflow-hidden rounded-2xl border border-hairline bg-white"
+                >
+                  <div className="aspect-[4/3] overflow-hidden bg-sand">
+                    <ResponsiveImage
+                      src={frame.src}
+                      alt={L(frame.alt)}
+                      sizes="(min-width: 1024px) 170px, 30vw"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <figcaption className="px-2.5 py-2 text-center text-[10.5px] font-semibold text-ink sm:text-[11px]">
+                    {L(frame.label)}
+                  </figcaption>
+                </figure>
+              ))}
             </div>
           </div>
 
           <div>
             <p className="mb-3 flex items-center gap-2.5 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-ink">
               <span className="h-px w-7 bg-gold/60" aria-hidden="true" />
-              {t('about.philosophyTitle')}
+              {t('story.eyebrow')}
             </p>
-            <h2 className="text-balance text-[25px] font-bold leading-[1.25] text-emerald sm:text-[32px]">
-              {t('about.heritageTitle')}
+            <h2 className="text-balance text-[26px] font-bold leading-[1.2] text-emerald sm:text-[34px] lg:text-[36px]">
+              {t('story.title')}
             </h2>
-            <p className="mt-4 text-[13px] leading-[1.95] text-stone">{t('about.philosophyBody')}</p>
-            <p className="mt-3 text-[13px] leading-[1.95] text-stone">{t('about.heritageBody')}</p>
-            <p className="mt-3 text-[13px] leading-[1.95] text-stone">{t('story.paragraph2')}</p>
+            <p className="mt-4 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
+              {t('story.paragraph1')}
+            </p>
+            <p className="mt-3 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
+              {t('story.paragraph2')}
+            </p>
+            <p className="mt-3 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
+              {t('about.heritageBody')}
+            </p>
 
-            <div className="mt-6 grid grid-cols-3 gap-4 border-t border-hairline pt-5">
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <a href="#our-standards" className="btn-primary px-5 py-3 text-[12px]">
+                {t('story.ctaStory')}
+                <Arrow className="h-3.5 w-3.5" />
+              </a>
+              <Link to="/shop" className="btn-outline px-5 py-3 text-[12px]">
+                {t('story.ctaShop')}
+              </Link>
+              <Link
+                to="/journal"
+                className="inline-flex min-h-[40px] items-center gap-1.5 px-3 py-2 text-[12px] font-semibold text-emerald underline decoration-gold/60 underline-offset-4 transition hover:text-gold-ink"
+              >
+                {t('story.ctaJournal')}
+                <Arrow className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-hairline pt-6">
               {boutiqueStats.map((stat) => (
                 <div key={stat.id}>
-                  <p className="text-[22px] font-bold leading-none tabular-nums text-emerald">{stat.value}</p>
-                  <p className="mt-1.5 text-[10px] leading-snug text-stone">{L(stat.label)}</p>
+                  <dt className="sr-only">{L(stat.label)}</dt>
+                  <dd>
+                    <span className="block text-[22px] font-bold leading-none tabular-nums text-emerald sm:text-[24px]">
+                      {stat.value}
+                    </span>
+                    <span className="mt-1.5 block text-[10.5px] leading-snug text-stone">{L(stat.label)}</span>
+                  </dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </div>
         </div>
       </section>
 
-      <section className="border-y border-hairline bg-white/60 py-14 sm:py-16">
+      <section id="our-standards" className="scroll-mt-24 border-y border-hairline bg-white/60 py-14 sm:py-16">
         <div className="container-page">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <h2 className="text-[22px] font-bold text-emerald sm:text-[28px]">{t('about.standardsTitle')}</h2>
@@ -135,7 +207,7 @@ export default function About() {
 
       <section className="bg-ivory py-14 sm:py-16">
         <div className="container-page">
-          <FaqAccordion />
+          <FaqAccordion headingAs="h2" />
         </div>
       </section>
 

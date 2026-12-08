@@ -248,10 +248,10 @@ const dict: Record<string, Leaf> = {
     pillarsTitle: { en: 'What every order carries' },
   },
   faq: {
-    eyebrow: { en: 'Frequently Asked Questions' },
-    title: { en: 'Quick & Comprehensive Answers' },
+    eyebrow: { en: 'Quick & Comprehensive Answers' },
+    title: { en: 'Frequently Asked Questions' },
     subtitle: {
-      en: 'Clear answers on birds, aquarium setups, tortoises, WhatsApp inquiries, and visiting Al Hofuf.',
+      en: 'Everything you need to know before choosing the right companion and preparing for responsible care.',
     },
   },
   reviews: {

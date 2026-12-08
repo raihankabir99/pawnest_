@@ -190,9 +190,10 @@ export const arDict: Record<string, string> = {
   'story.pillarsEyebrow': 'أعمدة الثقة',
   'story.pillarsTitle': 'ما يحمله كل طلب',
 
-  'faq.eyebrow': 'الأسئلة الشائعة',
-  'faq.title': 'إجابات واضحة وشاملة',
-  'faq.subtitle': 'كل ما تحتاج معرفته عن الطيور والأحواض والسلاحف وطلبات واتساب وزيارة الهفوف.',
+  'faq.eyebrow': 'إجابات واضحة وشاملة',
+  'faq.title': 'الأسئلة الشائعة',
+  'faq.subtitle':
+    'كل ما تحتاج معرفته قبل اختيار الرفيق المناسب والاستعداد لرعاية مسؤولة.',
 
   'reviews.eyebrow': 'أصوات العملاء',
   'reviews.title': 'موثّق من بيوت حقيقية',

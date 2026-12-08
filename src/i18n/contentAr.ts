@@ -436,6 +436,8 @@ export const contentAr: Record<string, string> = {
 
   /* ---------- page titles & descriptions (SEO) ---------- */
   'Our story · PawNest · Al Hofuf, Al Ahsa': 'قصتنا · PawNest · الهفوف، الأحساء',
+  'Since 2014 in Al Hofuf, PawNest supports thoughtful care across birds, small aquarium fish, tortoises, and vetted habitats.':
+    'منذ 2014 في الهفوف، تدعم PawNest العناية المدروسة بالطيور وأحواض الأسماك الصغيرة والسلاحف والمساكن المختارة.',
   'Since 2014 in Al Hofuf, PawNest raises and helps raise parrots to written veterinary, habitat and handover standards.':
     'منذ 2014 في الهفوف، تربّي PawNest الببغاوات وتساعد على تربيتها وفق معايير مكتوبة للرعاية البيطرية والبيت والتسليم.',
   'Boutique desk · PawNest': 'مكتب البوتيك · PawNest',
