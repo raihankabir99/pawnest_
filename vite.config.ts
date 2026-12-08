@@ -2,22 +2,13 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import sitemapPlugin from './sitemap.config';
 
-// The cloud preview reaches the dev server through a proxied hostname.
-// The current preview host is passed at start-up through
-// `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` (comma separated), so no VM
-// hostname is hard-coded in this tracked file.
-const extraAllowedHosts = (process.env.__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS ?? '')
-  .split(',')
-  .map((host) => host.trim())
-  .filter(Boolean);
-
 export default defineConfig(({ command }) => ({
   plugins: [react(), sitemapPlugin()],
   server: {
     host: '0.0.0.0',
     port: 3000,
     strictPort: true,
-    allowedHosts: extraAllowedHosts,
+    allowedHosts: true,
   },
   preview: {
     host: '0.0.0.0',

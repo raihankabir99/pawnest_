@@ -9,6 +9,12 @@
  */
 import { useSyncExternalStore } from 'react';
 import { botTokens } from './botText';
+import {
+  mergeBotMisses,
+  reconcileLocalOverrides,
+  reconcileMascotLayers,
+  reconcilePublicKnowledge,
+} from './bot-sync.mjs';
 import { SHOWROOM, showroomHoursSummary } from './showroom';
 
 export { botTokens };
@@ -30,6 +36,7 @@ export const BOT_CATEGORIES: BotCategory[] = [
 
 export interface BotEntry {
   id: string;
+  remoteId?: string;
   question: string;
   answer: string;
   keywords: string[];
@@ -202,6 +209,7 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
  * ------------------------------------------------------------------ */
 
 export const MASCOT_OVERRIDES_KEY = 'birdlovers.mascot.overrides.v1';
+export const MASCOT_OVERRIDES_META_KEY = 'birdlovers.mascot.overrides.meta.v1';
 export const MASCOT_REMOTE_KEY = 'birdlovers.mascot.remote.v1';
 export const MASCOT_HOME_KEY = 'birdlovers.mascot.homeRequest.v1';
 export const MASCOT_HOME_EVENT = 'pawnest:mascot-home';
@@ -247,9 +255,11 @@ type MascotNumberKey = keyof typeof MASCOT_NUMBER_BOUNDS;
 
 let globalMascot: Partial<MascotSettings> = {};
 let localOverrides: Partial<MascotSettings> = {};
-// The desk's shared settings. Layered under the local preview so an admin's own
-// browser shows exactly what they are editing, while visitors follow remote.
+let overridesUpdatedAt = '';
+// The desk's shared settings. Layered under active local preview overrides,
+// which are reconciled whenever a newer remote config is pulled or published.
 let remoteMascot: Partial<MascotSettings> = {};
+let remoteUpdatedAt = '';
 let remoteHomeRequestAt = '';
 let configReady = false;
 let configLoading: Promise<void> | null = null;
@@ -281,14 +291,16 @@ export function sanitiseMascot(input: unknown): Partial<MascotSettings> {
   return out as Partial<MascotSettings>;
 }
 
-/** Effective settings: built-in defaults, then shipped file, then admin preview. */
+/** Effective settings: built-in defaults, then shipped file, then remote, then active overrides. */
 function materialiseMascot(): MascotSettings {
-  return sanitiseMascot({
-    ...DEFAULT_MASCOT_SETTINGS,
-    ...globalMascot,
-    ...remoteMascot,
-    ...localOverrides,
-  }) as MascotSettings;
+  return sanitiseMascot(
+    reconcileMascotLayers({
+      defaults: DEFAULT_MASCOT_SETTINGS,
+      shipped: globalMascot,
+      remote: remoteMascot,
+      localOverrides,
+    }),
+  ) as MascotSettings;
 }
 
 function readOverrides(): Partial<MascotSettings> {
@@ -301,13 +313,32 @@ function readOverrides(): Partial<MascotSettings> {
   }
 }
 
+function readOverridesUpdatedAt(): string {
+  if (!isBrowser()) return '';
+  try {
+    const raw = window.localStorage.getItem(MASCOT_OVERRIDES_META_KEY);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw) as { updatedAt?: unknown };
+    return typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : '';
+  } catch {
+    return '';
+  }
+}
+
 function writeOverrides(): void {
   if (!isBrowser()) return;
   try {
     if (Object.keys(localOverrides).length === 0) {
       window.localStorage.removeItem(MASCOT_OVERRIDES_KEY);
+      window.localStorage.removeItem(MASCOT_OVERRIDES_META_KEY);
     } else {
       window.localStorage.setItem(MASCOT_OVERRIDES_KEY, JSON.stringify(localOverrides));
+      if (overridesUpdatedAt) {
+        window.localStorage.setItem(
+          MASCOT_OVERRIDES_META_KEY,
+          JSON.stringify({ updatedAt: overridesUpdatedAt }),
+        );
+      }
     }
   } catch {
     /* quota or private mode: the preview still applies in memory */
@@ -365,10 +396,22 @@ export function loadMascotConfig(): Promise<void> {
   configLoading = (async () => {
     if (isBrowser()) {
       localOverrides = readOverrides();
+      overridesUpdatedAt = readOverridesUpdatedAt();
       const cachedRemote = readRemoteMascotCache();
       remoteMascot = cachedRemote.settings;
+      remoteUpdatedAt = cachedRemote.updatedAt;
       remoteHomeRequestAt = cachedRemote.homeRequestAt;
       migrateLegacyMascot();
+      localOverrides = sanitiseMascot(
+        reconcileLocalOverrides({
+          localOverrides,
+          overridesUpdatedAt,
+          remoteMascot,
+          remoteUpdatedAt,
+        }),
+      );
+      if (Object.keys(localOverrides).length === 0) overridesUpdatedAt = '';
+      writeOverrides();
     }
     try {
       const controller = new AbortController();
@@ -910,11 +953,32 @@ export function clearBotConversations(): void {
 export function mergeCloudConversations(conversations: BotConversation[]): void {
   if (conversations.length === 0) return;
   const state = readBotState();
-  const known = new Set(state.conversations.map((conversation) => conversation.id));
-  const merged = [
-    ...state.conversations,
-    ...conversations.filter((conversation) => !known.has(conversation.id)),
-  ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const byId = new Map<string, BotConversation>();
+  for (const conversation of state.conversations) {
+    byId.set(conversation.id, conversation);
+  }
+  for (const remote of conversations) {
+    const local = byId.get(remote.id);
+    if (!local) {
+      byId.set(remote.id, remote);
+      continue;
+    }
+    const seenMsgIds = new Set(local.messages.map((message) => message.id));
+    const mergedMessages = [
+      ...local.messages,
+      ...remote.messages.filter((message) => !seenMsgIds.has(message.id)),
+    ].sort((a, b) => a.at.localeCompare(b.at));
+    const entryIds = Array.from(new Set([...local.entryIds, ...remote.entryIds]));
+    byId.set(remote.id, {
+      ...local,
+      updatedAt: remote.updatedAt > local.updatedAt ? remote.updatedAt : local.updatedAt,
+      needsHuman: local.needsHuman || remote.needsHuman,
+      resolved: local.resolved || remote.resolved,
+      messages: mergedMessages.slice(-60),
+      entryIds,
+    });
+  }
+  const merged = [...byId.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   persist({ ...state, conversations: merged.slice(0, 120) });
 }
 
@@ -992,25 +1056,58 @@ export function resolveBotMiss(key: string): void {
     ...state,
     misses: state.misses.filter((miss) => missKey(miss.query) !== key),
   });
+  notifyMissResolve(key);
 }
 
 export function deleteBotMiss(id: string): void {
   const state = readBotState();
+  const target = state.misses.find((miss) => miss.id === id);
   persist({ ...state, misses: state.misses.filter((miss) => miss.id !== id) });
+  if (target) notifyMissResolve(missKey(target.query));
 }
 
 export function clearBotMisses(): void {
   const state = readBotState();
   persist({ ...state, misses: [] });
+  notifyMissClear();
 }
 
-/** Adds unanswered questions pulled from the shared database. */
+/** Merges unresolved questions pulled from the shared database without doubling counts. */
 export function mergeCloudMisses(misses: BotMiss[]): void {
-  if (misses.length === 0) return;
   const state = readBotState();
-  const known = new Set(state.misses.map((miss) => miss.id));
-  const merged = [...state.misses, ...misses.filter((miss) => !known.has(miss.id))];
-  persist({ ...state, misses: merged.slice(0, MAX_MISSES) });
+  const merged = mergeBotMisses(state.misses, misses, missKey, MAX_MISSES);
+  persist({ ...state, misses: merged });
+}
+
+/* ------------------------------------------------------------------
+ * Miss & Knowledge sync handlers
+ * ------------------------------------------------------------------ */
+
+export interface MissMutationHandlers {
+  onResolve?: (tokenKey: string) => void | Promise<unknown>;
+  onClear?: () => void | Promise<unknown>;
+}
+
+let missHandlers: MissMutationHandlers = {};
+
+export function setMissMutationHandlers(handlers: MissMutationHandlers): void {
+  missHandlers = handlers;
+}
+
+function notifyMissResolve(tokenKey: string): void {
+  try {
+    void missHandlers.onResolve?.(tokenKey);
+  } catch {
+    /* ignore */
+  }
+}
+
+function notifyMissClear(): void {
+  try {
+    void missHandlers.onClear?.();
+  } catch {
+    /* ignore */
+  }
 }
 
 /* ------------------------------------------------------------------
@@ -1027,20 +1124,65 @@ export interface BotEntryInput {
 
 type KnowledgeSyncHandler = (entries: BotEntry[]) => void;
 
+export interface KnowledgeMutationHandlers {
+  onSave?: (entry: BotEntry, sortOrder: number) => void | Promise<{ ok: boolean; remoteId?: string; error?: string }>;
+  onDelete?: (entry: BotEntry) => void | Promise<{ ok: boolean; error?: string }>;
+}
+
 let knowledgeSync: KnowledgeSyncHandler | null = null;
+let knowledgeMutationHandlers: KnowledgeMutationHandlers = {};
 
 /** Registered by `cloud.ts` so staff edits also land in the shared base. */
 export function setKnowledgeSyncHandler(handler: KnowledgeSyncHandler | null): void {
   knowledgeSync = handler;
 }
 
-function notifyKnowledge(entries: BotEntry[]): void {
+export function setKnowledgeMutationHandlers(handlers: KnowledgeMutationHandlers): void {
+  knowledgeMutationHandlers = handlers;
+}
+
+function notifyKnowledgeSave(entry: BotEntry, sortOrder: number): void {
+  if (knowledgeMutationHandlers.onSave) {
+    try {
+      void Promise.resolve(knowledgeMutationHandlers.onSave(entry, sortOrder)).then((result) => {
+        if (result && result.ok && result.remoteId && entry.remoteId !== result.remoteId) {
+          setBotEntryRemoteId(entry.id, result.remoteId);
+        }
+      });
+      return;
+    } catch {
+      /* a failed push must never lose the local edit */
+    }
+  }
   if (!knowledgeSync) return;
   try {
-    knowledgeSync(entries);
+    knowledgeSync(readBotState().knowledge);
   } catch {
     /* a failed push must never lose the local edit */
   }
+}
+
+function notifyKnowledgeDelete(entry: BotEntry): void {
+  if (knowledgeMutationHandlers.onDelete) {
+    try {
+      void knowledgeMutationHandlers.onDelete(entry);
+      return;
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export function setBotEntryRemoteId(id: string, remoteId: string): void {
+  if (!remoteId) return;
+  const state = readBotState();
+  let changed = false;
+  const knowledge = state.knowledge.map((entry) => {
+    if (entry.id !== id || entry.remoteId === remoteId) return entry;
+    changed = true;
+    return { ...entry, remoteId };
+  });
+  if (changed) persist({ ...state, knowledge });
 }
 
 export function addBotEntry(input: BotEntryInput): BotEntry {
@@ -1054,50 +1196,59 @@ export function addBotEntry(input: BotEntryInput): BotEntry {
     enabled: input.enabled ?? true,
   };
   persist({ ...state, knowledge: [entry, ...state.knowledge] });
-  notifyKnowledge(readBotState().knowledge);
+  notifyKnowledgeSave(entry, 0);
   return entry;
 }
 
-export function updateBotEntry(id: string, patch: Partial<BotEntryInput>): void {
+export function updateBotEntry(id: string, patch: Partial<BotEntryInput>): BotEntry | null {
   const state = readBotState();
-  persist({
-    ...state,
-    knowledge: state.knowledge.map((entry) =>
-      entry.id === id
-        ? {
-            ...entry,
-            ...patch,
-            keywords: patch.keywords
-              ? patch.keywords.map((keyword) => keyword.trim()).filter(Boolean)
-              : entry.keywords,
-          }
-        : entry,
-    ),
+  let updated: BotEntry | null = null;
+  let sortOrder = 0;
+  const knowledge = state.knowledge.map((entry, index) => {
+    if (entry.id !== id) return entry;
+    sortOrder = index;
+    updated = {
+      ...entry,
+      ...patch,
+      question: patch.question !== undefined ? patch.question.trim() : entry.question,
+      answer: patch.answer !== undefined ? patch.answer.trim() : entry.answer,
+      keywords: patch.keywords
+        ? patch.keywords.map((keyword) => keyword.trim()).filter(Boolean)
+        : entry.keywords,
+    };
+    return updated;
   });
-  notifyKnowledge(readBotState().knowledge);
+  persist({ ...state, knowledge });
+  if (updated) notifyKnowledgeSave(updated, sortOrder);
+  return updated;
 }
 
-export function toggleBotEntry(id: string): void {
+export function toggleBotEntry(id: string): BotEntry | null {
   const state = readBotState();
-  persist({
-    ...state,
-    knowledge: state.knowledge.map((entry) =>
-      entry.id === id ? { ...entry, enabled: !entry.enabled } : entry,
-    ),
+  let updated: BotEntry | null = null;
+  let sortOrder = 0;
+  const knowledge = state.knowledge.map((entry, index) => {
+    if (entry.id !== id) return entry;
+    sortOrder = index;
+    updated = { ...entry, enabled: !entry.enabled };
+    return updated;
   });
-  notifyKnowledge(readBotState().knowledge);
+  persist({ ...state, knowledge });
+  if (updated) notifyKnowledgeSave(updated, sortOrder);
+  return updated;
 }
 
-export function deleteBotEntry(id: string): void {
+export function deleteBotEntry(id: string): BotEntry | null {
   const state = readBotState();
+  const removed = state.knowledge.find((entry) => entry.id === id) ?? null;
   persist({ ...state, knowledge: state.knowledge.filter((entry) => entry.id !== id) });
-  notifyKnowledge(readBotState().knowledge);
+  if (removed) notifyKnowledgeDelete(removed);
+  return removed;
 }
 
 /**
- * Replaces the knowledge base with the shared database's active entries, after
- * a staff refresh. An empty result leaves the local base untouched, so a failed
- * pull can never wipe the kiosk's answers.
+ * Replaces the knowledge base with the shared database's entries after a staff
+ * refresh. `null` leaves the local base untouched; non-empty replaces it.
  */
 export function replaceKnowledge(entries: BotEntry[]): void {
   if (entries.length === 0) return;
@@ -1105,48 +1256,92 @@ export function replaceKnowledge(entries: BotEntry[]): void {
   persist({ ...state, knowledge: entries });
 }
 
+/**
+ * Applies active public knowledge-base entries pulled from Supabase, removing
+ * any disabled entries while preserving local seed fallback when offline/unseeded.
+ */
+export function applyPublicKnowledge(remoteActive: BotEntry[] | null): void {
+  const state = readBotState();
+  const next = reconcilePublicKnowledge(state.knowledge, remoteActive);
+  if (next !== state.knowledge) {
+    persist({ ...state, knowledge: next });
+  }
+}
+
 export function updateBotSettings(patch: Partial<BotSettings>): void {
   const state = readBotState();
   persist({ ...state, settings: { ...state.settings, ...patch } });
 }
 
-/** Admin preview only — recorded as an override for this browser. */
+/** Admin preview only — recorded as an override for this browser until published. */
 export function updateMascotSettings(patch: Partial<MascotSettings>): void {
   localOverrides = { ...localOverrides, ...sanitiseMascot(patch) };
+  overridesUpdatedAt = nowIso();
   writeOverrides();
   const state = readBotState();
   persist({ ...state, mascot: materialiseMascot() });
 }
 
 /** Cached copy of the shared settings, so a storefront survives an offline load. */
-export function readRemoteMascotCache(): { settings: Partial<MascotSettings>; homeRequestAt: string } {
-  if (!isBrowser()) return { settings: {}, homeRequestAt: '' };
+export function readRemoteMascotCache(): {
+  settings: Partial<MascotSettings>;
+  homeRequestAt: string;
+  updatedAt: string;
+} {
+  if (!isBrowser()) return { settings: {}, homeRequestAt: '', updatedAt: '' };
   try {
     const raw = window.localStorage.getItem(MASCOT_REMOTE_KEY);
-    if (!raw) return { settings: {}, homeRequestAt: '' };
-    const parsed = JSON.parse(raw) as { settings?: unknown; homeRequestAt?: unknown };
+    if (!raw) return { settings: {}, homeRequestAt: '', updatedAt: '' };
+    const parsed = JSON.parse(raw) as {
+      settings?: unknown;
+      homeRequestAt?: unknown;
+      updatedAt?: unknown;
+    };
     return {
       settings: sanitiseMascot(parsed?.settings),
       homeRequestAt: typeof parsed?.homeRequestAt === 'string' ? parsed.homeRequestAt : '',
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : '',
     };
   } catch {
-    return { settings: {}, homeRequestAt: '' };
+    return { settings: {}, homeRequestAt: '', updatedAt: '' };
   }
 }
 
 /**
- * Apply settings pulled from the shared desk. Remote values sit above the
- * shipped JSON but below this browser's own admin preview, and the home request
- * is a monotonic timestamp: an older poll can never replay an old command.
+ * Apply settings pulled from the shared desk. Remote values reconcile and clear
+ * any stale local overrides, and the home request is a monotonic timestamp so
+ * an older poll can never replay an old command.
  */
-export function applyRemoteMascot(input: unknown, homeRequestAt?: string | null): void {
+export function applyRemoteMascot(
+  input: unknown,
+  homeRequestAt?: string | null,
+  updatedAt?: string | null,
+): void {
   remoteMascot = sanitiseMascot(input);
   const nextHome = typeof homeRequestAt === 'string' ? homeRequestAt : '';
+  const nextUpdatedAt = typeof updatedAt === 'string' && updatedAt ? updatedAt : remoteUpdatedAt;
+  remoteUpdatedAt = nextUpdatedAt;
+
+  localOverrides = sanitiseMascot(
+    reconcileLocalOverrides({
+      localOverrides,
+      overridesUpdatedAt,
+      remoteMascot,
+      remoteUpdatedAt: nextUpdatedAt,
+    }),
+  );
+  if (Object.keys(localOverrides).length === 0) overridesUpdatedAt = '';
+  writeOverrides();
+
   if (isBrowser()) {
     try {
       window.localStorage.setItem(
         MASCOT_REMOTE_KEY,
-        JSON.stringify({ settings: remoteMascot, homeRequestAt: nextHome }),
+        JSON.stringify({
+          settings: remoteMascot,
+          homeRequestAt: nextHome,
+          updatedAt: nextUpdatedAt,
+        }),
       );
     } catch {
       /* private mode: settings still apply in memory */
@@ -1158,6 +1353,31 @@ export function applyRemoteMascot(input: unknown, homeRequestAt?: string | null)
     remoteHomeRequestAt = nextHome;
     notifyHomeRequest(nextHome);
   }
+}
+
+/** Reconcile local overrides after an authorized Admin publishes to Supabase. */
+export function markMascotPublished(settings: MascotSettings, updatedAt?: string): void {
+  remoteMascot = sanitiseMascot(settings);
+  remoteUpdatedAt = updatedAt || nowIso();
+  localOverrides = {};
+  overridesUpdatedAt = '';
+  writeOverrides();
+  if (isBrowser()) {
+    try {
+      window.localStorage.setItem(
+        MASCOT_REMOTE_KEY,
+        JSON.stringify({
+          settings: remoteMascot,
+          homeRequestAt: remoteHomeRequestAt,
+          updatedAt: remoteUpdatedAt,
+        }),
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+  const state = readBotState();
+  persist({ ...state, mascot: materialiseMascot() });
 }
 
 function notifyHomeRequest(at: string): void {
@@ -1198,9 +1418,10 @@ export function subscribeMascotHome(handler: (at: string) => void): () => void {
   };
 }
 
-/** Drop every local override and follow the shipped configuration again. */
+/** Drop every local override and follow the shipped/remote configuration again. */
 export function resetMascotSettings(): void {
   localOverrides = {};
+  overridesUpdatedAt = '';
   writeOverrides();
   const state = readBotState();
   persist({ ...state, mascot: materialiseMascot() });

@@ -86,9 +86,33 @@ export const imageManifest: Record<string, ImageMeta> = {
       800
     ]
   },
+  "/images/hero-accessories.jpg": {
+    "width": 896,
+    "height": 1200,
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "/images/hero-aquarium.jpg": {
+    "width": 896,
+    "height": 1200,
+    "widths": [
+      480,
+      800
+    ]
+  },
   "/images/hero-macaw.jpg": {
     "width": 880,
     "height": 1184,
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "/images/hero-tortoise.jpg": {
+    "width": 896,
+    "height": 1200,
     "widths": [
       480,
       800
@@ -109,6 +133,22 @@ export const imageManifest: Record<string, ImageMeta> = {
       480,
       800,
       1280
+    ]
+  },
+  "/images/supplies-aquarium.jpg": {
+    "width": 1200,
+    "height": 896,
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "/images/supplies-tortoise.jpg": {
+    "width": 1200,
+    "height": 896,
+    "widths": [
+      480,
+      800
     ]
   },
   "/images/toys-wood.jpg": {

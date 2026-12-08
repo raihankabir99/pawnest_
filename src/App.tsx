@@ -14,6 +14,10 @@ import BirdBotAssistant from './components/bot/BirdBotAssistant';
 import { PageSkeleton } from './components/ui/Skeleton';
 import { useLocale } from './context/LocaleContext';
 import { loadMascotConfig } from './lib/botStore';
+import { syncPublicKnowledge } from './lib/birdbotConfig';
+import { loadRemoteStorefrontConfig } from './lib/storefrontConfig';
+import { pullQuestions } from './lib/qaStore';
+import { pullVetClinics } from './lib/clinicsStore';
 import { installWhatsAppTracking } from './lib/analytics';
 import { initSubmissions } from './lib/submissions';
 
@@ -30,6 +34,7 @@ const About = lazy(() => import('./pages/About'));
 const Contact = lazy(() => import('./pages/Contact'));
 const CareJournal = lazy(() => import('./pages/CareJournal'));
 const CareArticle = lazy(() => import('./pages/CareArticle'));
+const VetClinics = lazy(() => import('./pages/VetClinics'));
 const Admin = lazy(() => import('./pages/Admin'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -46,8 +51,13 @@ export default function App() {
 
   // The shipped mascot configuration is fetched once; the bird stays hidden
   // until it settles, so no visitor sees a flash of the wrong behaviour.
+  // Public active KB entries are synced in parallel with offline fallback.
   useEffect(() => {
     void loadMascotConfig();
+    void syncPublicKnowledge();
+    void loadRemoteStorefrontConfig();
+    void pullQuestions(false);
+    void pullVetClinics(false);
   }, []);
 
   // One delegated listener covers every WhatsApp / phone link in the shop.
@@ -81,6 +91,7 @@ export default function App() {
             <Route path="/birds/:id" element={<BirdDetail />} />
             <Route path="/journal" element={<CareJournal />} />
             <Route path="/journal/:slug" element={<CareArticle />} />
+            <Route path="/clinics" element={<VetClinics />} />
             <Route path="/cart" element={<Cart />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/about" element={<About />} />

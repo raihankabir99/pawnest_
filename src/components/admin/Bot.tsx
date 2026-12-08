@@ -36,6 +36,7 @@ import {
   type BotEntry,
   type BotSettings,
 } from '../../lib/botStore';
+import { syncConversationStatus, useBotCloudStatus } from '../../lib/cloud';
 import { answerFromCatalog } from '../../lib/catalogAnswers';
 import { downloadFile, toCsv } from '../../lib/export';
 import { formatDate } from '../../lib/format';
@@ -65,6 +66,7 @@ function keywordsFrom(query: string): string {
 
 export default function BotView() {
   const bot = useBotState();
+  const cloudStatus = useBotCloudStatus();
   const stats = useMemo(() => botStats(bot), [bot]);
   const [tab, setTab] = useState<BotTab>('knowledge');
   const [query, setQuery] = useState('');
@@ -260,6 +262,15 @@ export default function BotView() {
           )}
         </div>
       </div>
+
+      {cloudStatus && !cloudStatus.ok && (
+        <p
+          role="status"
+          className="rounded-xl border border-terracotta/30 bg-terracotta/5 px-4 py-2.5 text-[11px] text-terracotta"
+        >
+          {cloudStatus.message}
+        </p>
+      )}
 
       {tab === 'knowledge' && (
         <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
@@ -462,7 +473,11 @@ export default function BotView() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setConversationResolved(selected.id, !selected.resolved)}
+                    onClick={() => {
+                      const nextResolved = !selected.resolved;
+                      setConversationResolved(selected.id, nextResolved);
+                      void syncConversationStatus(selected.id, nextResolved);
+                    }}
                     className="btn-outline px-3 py-1.5 text-[10.5px]"
                   >
                     {selected.resolved ? 'Reopen' : 'Mark resolved'}

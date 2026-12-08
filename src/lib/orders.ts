@@ -7,7 +7,7 @@
  * rename (`BL-YY-0001`) stay readable and quotable forever.
  */
 import { useSyncExternalStore } from 'react';
-import type { Bilingual, CartLine, OrderStatus, StoredOrder } from '../types';
+import type { Bilingual, CartBundleLine, CartLine, OrderStatus, StoredOrder } from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
 import { submitOrderDraft } from './submissions';
 import { track } from './analytics';
@@ -71,6 +71,9 @@ export interface DraftCustomer {
 
 interface DraftInput {
   lines: CartLine[];
+  bundleLines?: CartBundleLine[];
+  promoCode?: string;
+  discountAmount?: number;
   subtotal: number;
   deliveryFee: number;
   total: number;
@@ -94,6 +97,11 @@ export function saveOrderDraft(input: DraftInput): StoredOrder {
         : nextOrderReference(existing),
     createdAt: new Date().toISOString(),
     lines: input.lines,
+    ...(input.bundleLines && input.bundleLines.length > 0 ? { bundleLines: input.bundleLines } : {}),
+    ...(input.promoCode ? { promoCode: input.promoCode } : {}),
+    ...(typeof input.discountAmount === 'number' && input.discountAmount > 0
+      ? { discountAmount: input.discountAmount }
+      : {}),
     subtotal: input.subtotal,
     deliveryFee: input.deliveryFee,
     total: input.total,

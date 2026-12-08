@@ -109,7 +109,7 @@ export default function CareArticle() {
               height={600}
               loading="eager"
               decoding="async"
-              fetchPriority="high"
+              {...({ fetchpriority: 'high' } as Record<string, string>)}
               className="aspect-[16/10] w-full rounded-[26px] border border-hairline object-cover"
             />
           </div>

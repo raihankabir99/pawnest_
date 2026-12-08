@@ -4,12 +4,13 @@ import {
   MASCOT_CONFIG_FILE,
   mascotConfigIsShipped,
   mascotOverrideKeys,
+  readBotState,
   resetMascotSettings,
   updateMascotSettings,
   useBotState,
   type MascotSettings,
 } from '../../lib/botStore';
-import { publishMascotSettings, requestBirdsHome } from '../../lib/birdbotConfig';
+import { publishMascotSettings, requestBirdsHome, startMascotSync } from '../../lib/birdbotConfig';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { Panel } from './ui';
 import MascotPreview from './MascotPreview';
@@ -252,6 +253,8 @@ export default function MascotView() {
   mascotRef.current = mascot;
   const pushTimer = useRef<number | null>(null);
 
+  useEffect(() => startMascotSync(), []);
+
   useEffect(() => () => {
     if (pushTimer.current !== null) window.clearTimeout(pushTimer.current);
   }, []);
@@ -270,7 +273,8 @@ export default function MascotView() {
     setRemote('saving');
     pushTimer.current = window.setTimeout(async () => {
       pushTimer.current = null;
-      const result = await publishMascotSettings(mascotRef.current);
+      const latest = readBotState().mascot;
+      const result = await publishMascotSettings(latest);
       if (result.ok) {
         setRemote('saved');
         setRemoteError('');

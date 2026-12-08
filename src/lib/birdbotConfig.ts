@@ -1,16 +1,39 @@
 /**
- * Live bridge between the shared mascot configuration and this device.
+ * Live bridge between the shared mascot configuration / public knowledge base
+ * and this device.
  *
  * Storefronts poll the single `mascot_config` row on a calm cadence and react
  * to a new `home_request_at` timestamp. Polling (rather than Realtime) keeps
  * the storefront working with the existing anon policies and no extra channel
  * setup; the local fallback keeps the desk usable when Supabase is absent.
  */
-import { applyRemoteMascot, broadcastMascotHome, type MascotSettings } from './botStore';
-import { pullMascotConfig, pushMascotConfig, pushMascotHomeRequest } from './cloud';
+import {
+  applyPublicKnowledge,
+  applyRemoteMascot,
+  broadcastMascotHome,
+  markMascotPublished,
+  type MascotSettings,
+} from './botStore';
+import {
+  pullMascotConfig,
+  pullPublicKnowledge,
+  pushMascotConfig,
+  pushMascotHomeRequest,
+} from './cloud';
 import { isSupabaseConfigured } from './supabase';
 
 const POLL_MS = 30_000;
+
+/**
+ * Pull active published knowledge-base entries for public storefront visitors.
+ * Never touches inactive entries and preserves local seed fallback when offline.
+ */
+export async function syncPublicKnowledge(): Promise<void> {
+  if (typeof window === 'undefined' || !isSupabaseConfigured) return;
+  if (window.location.pathname.startsWith('/admin')) return;
+  const entries = await pullPublicKnowledge();
+  applyPublicKnowledge(entries);
+}
 
 /**
  * Start the storefront loop: one immediate pull, then every 30s while visible.
@@ -22,8 +45,17 @@ export function startMascotSync(): () => void {
 
   const pull = async (): Promise<void> => {
     if (stopped || !isSupabaseConfigured) return;
-    const remote = await pullMascotConfig();
-    if (!stopped && remote) applyRemoteMascot(remote.settings, remote.homeRequestAt);
+    const [remote] = await Promise.all([
+      pullMascotConfig(),
+      window.location.pathname.startsWith('/admin')
+        ? Promise.resolve()
+        : pullPublicKnowledge().then((entries) => {
+            if (!stopped) applyPublicKnowledge(entries);
+          }),
+    ]);
+    if (!stopped && remote) {
+      applyRemoteMascot(remote.settings, remote.homeRequestAt, remote.updatedAt);
+    }
   };
 
   void pull();
@@ -44,11 +76,15 @@ export function startMascotSync(): () => void {
   };
 }
 
-/** Publish from the desk (or report exactly why it could not). */
-export function publishMascotSettings(
+/** Publish from the desk and reconcile local overrides on success. */
+export async function publishMascotSettings(
   settings: MascotSettings,
 ): Promise<{ ok: boolean; error?: string }> {
-  return pushMascotConfig(settings);
+  const result = await pushMascotConfig(settings);
+  if (result.ok) {
+    markMascotPublished(settings, result.updatedAt);
+  }
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
 
 /**

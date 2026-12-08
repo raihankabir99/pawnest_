@@ -4,6 +4,7 @@ import { LIGHTING_CYCLE_MS, LIGHTING_MOODS } from '../components/home/LightingCo
 import Hero from '../components/home/Hero';
 import CategoryBento from '../components/home/CategoryBento';
 import FeaturedProducts from '../components/home/FeaturedProducts';
+import AccessoriesCabinet from '../components/home/AccessoriesCabinet';
 import BirdsShowcase from '../components/home/BirdsShowcase';
 import NutritionSpotlight from '../components/home/NutritionSpotlight';
 import HabitatShowcase from '../components/home/HabitatShowcase';
@@ -53,6 +54,7 @@ export default function Home() {
       <>
         <CategoryBento />
         <FeaturedProducts />
+        <AccessoriesCabinet />
         <BirdsShowcase />
         <NutritionSpotlight />
       </>

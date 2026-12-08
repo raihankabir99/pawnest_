@@ -7,6 +7,9 @@ export const categoryLabels: Record<CategoryId, Bilingual> = {
   'food-nutrition': { en: 'Food & Nutrition' },
   'toys-enrichment': { en: 'Toys & Enrichment' },
   'care-grooming': { en: 'Care & Grooming' },
+  'aquarium-fish': { en: 'Aquarium Fish' },
+  tortoises: { en: 'Tortoises' },
+  accessories: { en: 'Pet Accessories' },
 };
 
 export const sizeLabels: Record<BirdSize, Bilingual> = {
@@ -442,6 +445,178 @@ export const products: Product[] = [
     stock: 12,
     featured: true,
   },
+  {
+    id: 'oasis-planted-nano-aquarium',
+    sku: 'AQ-TANK-060',
+    name: {
+      en: 'Oasis Rimless Aquarium — 60 L Glass & Oak Cabinet',
+    },
+    category: 'aquarium-fish',
+    speciesGroup: 'aquarium-fish',
+    accessoryGroup: 'aquarium',
+    brand: 'Al Ahsa Atelier',
+    price: 1680,
+    compareAt: 1920,
+    images: ['/images/hero-aquarium.jpg', '/images/supplies-aquarium.jpg'],
+    shortDescription: {
+      en: 'Low-iron crystal glass 60 L aquarium on a sealed oak plinth with hidden filtration routing.',
+    },
+    description: {
+      en: 'Engineered for living spaces and majlis corners: 8 mm optical glass, quiet rear hose routing, and a humidity-sealed solid oak stand.',
+    },
+    specs: [
+      dimensionSpec('60 × 35 × 35 cm (Tank) · 90 cm stand'),
+      materialSpec('Low-iron optical glass · solid oak · brass trim'),
+      careSpec('Weekly 20% water change & glass wipe'),
+      originSpec('Prepared & leak-tested in Al Hofuf'),
+    ],
+    rating: 4.9,
+    reviewCount: 19,
+    stock: 5,
+    badges: [{ en: 'Aquarium' }],
+  },
+  {
+    id: 'silent-lily-filtration-kit',
+    sku: 'AQ-ACC-014',
+    name: {
+      en: 'Silent Canister & Glass Lily Filter Set',
+    },
+    category: 'accessories',
+    speciesGroup: 'aquarium-fish',
+    accessoryGroup: 'aquarium',
+    brand: 'Oasis Hydro',
+    price: 540,
+    images: ['/images/supplies-aquarium.jpg'],
+    shortDescription: {
+      en: 'Borosilicate lily pipes, sintered bio-media rings, and a whisper-quiet circulation pump.',
+    },
+    description: {
+      en: 'Maintains gentle surface agitation and biological clarity without noisy splashing in calm home salons.',
+    },
+    specs: [
+      { label: { en: 'Flow rate' }, value: { en: '450 L/h adjustable' } },
+      materialSpec('Borosilicate glass · sintered ceramic media'),
+      careSpec('Rinse mechanical sponge in tank water monthly'),
+      originSpec('Two-year pump warranty'),
+    ],
+    rating: 4.8,
+    reviewCount: 24,
+    stock: 16,
+  },
+  {
+    id: 'full-spectrum-aquarium-led',
+    sku: 'AQ-ACC-022',
+    name: {
+      en: 'Brass-Mount Full-Spectrum Aquarium LED & Water Care Kit',
+    },
+    category: 'accessories',
+    speciesGroup: 'aquarium-fish',
+    accessoryGroup: 'aquarium',
+    brand: 'Oasis Hydro',
+    price: 420,
+    images: ['/images/supplies-aquarium.jpg', '/images/hero-aquarium.jpg'],
+    shortDescription: {
+      en: 'Programmable sunrise-to-moonlight LED bar paired with trace mineral water conditioner.',
+    },
+    description: {
+      en: 'Brings out natural fish colours and healthy aquatic plant growth while avoiding harsh blue glare.',
+    },
+    specs: [
+      dimensionSpec('45–65 cm extendable bracket'),
+      materialSpec('Anodised aluminium · brushed brass mounts'),
+      careSpec('Wipe lens dry weekly'),
+      originSpec('One-year warranty'),
+    ],
+    rating: 4.7,
+    reviewCount: 14,
+    stock: 22,
+  },
+  {
+    id: 'sandstone-oak-tortoise-habitat',
+    sku: 'TR-HAB-110',
+    name: {
+      en: 'Al Ahsa Sandstone & Oak Tortoise Terrarium',
+    },
+    category: 'tortoises',
+    speciesGroup: 'tortoises',
+    accessoryGroup: 'tortoises',
+    brand: 'Al Ahsa Atelier',
+    price: 1890,
+    compareAt: 2150,
+    images: ['/images/hero-tortoise.jpg', '/images/supplies-tortoise.jpg'],
+    shortDescription: {
+      en: 'Ventilated glass-and-oak tabletop habitat sized for juvenile Mediterranean tortoises.',
+    },
+    description: {
+      en: 'Combines unobstructed viewing, deep substrate tray depth for natural digging, and top mesh mounts for heat & UVB lamps.',
+    },
+    specs: [
+      dimensionSpec('110 × 55 × 45 cm'),
+      materialSpec('Solid oak frame · tempered glass · steel ventilation mesh'),
+      careSpec('Spot-clean daily; refresh substrate quarterly'),
+      originSpec('Built in the Al Ahsa workshop'),
+    ],
+    rating: 4.9,
+    reviewCount: 15,
+    stock: 4,
+    badges: [{ en: 'Tortoise Habitat' }],
+  },
+  {
+    id: 'brass-uvb-basking-climate-set',
+    sku: 'TR-ACC-009',
+    name: {
+      en: 'Matte Brass UVB Basking Dome & Climate Kit',
+    },
+    category: 'accessories',
+    speciesGroup: 'tortoises',
+    accessoryGroup: 'tortoises',
+    brand: 'Natura Reptilia',
+    price: 465,
+    images: ['/images/supplies-tortoise.jpg'],
+    shortDescription: {
+      en: 'Ceramic-socket brass lamp dome with calibrated digital thermometer-hygrometer.',
+    },
+    description: {
+      en: 'Supports shell health and calcium synthesis with stable warm basking temperatures and clear humidity monitoring.',
+    },
+    specs: [
+      { label: { en: 'Contents' }, value: { en: 'Brass dome · UVB bulb guide · digital sensor' } },
+      materialSpec('Heat-rated ceramic socket · brushed brass shade'),
+      careSpec('Replace UVB bulb every 6 months'),
+      originSpec('Veterinary-recommended setup'),
+    ],
+    rating: 4.8,
+    reviewCount: 21,
+    stock: 18,
+  },
+  {
+    id: 'ceramic-tortoise-feeding-hide-set',
+    sku: 'TR-ACC-017',
+    name: {
+      en: 'Tortoise Timber Hide & Ceramic Feeding Dish Set',
+    },
+    category: 'accessories',
+    speciesGroup: 'tortoises',
+    accessoryGroup: 'tortoises',
+    brand: 'PawNest Select',
+    price: 240,
+    images: ['/images/supplies-tortoise.jpg', '/images/hero-tortoise.jpg'],
+    shortDescription: {
+      en: 'Low-lip stoneware food and soaking dishes paired with an untreated natural bark shelter.',
+    },
+    description: {
+      en: 'Shallow dishes keep substrate out of greens and allow easy tortoise entry for hydration.',
+    },
+    specs: [
+      { label: { en: 'Contents' }, value: { en: '2 stoneware dishes · carved bark shelter' } },
+      materialSpec('Food-safe glazed ceramic · untreated natural bark'),
+      careSpec('Wash dishes daily with warm water'),
+      originSpec('Curated by PawNest'),
+    ],
+    rating: 4.7,
+    reviewCount: 17,
+    stock: 25,
+  },
 ];
 
 // Boutique desk edits (price, stock, copy, new pieces) are applied once here so
@@ -467,6 +642,17 @@ const habitatSpecies: Record<string, SpeciesFamily[]> = {
 for (const product of products) {
   if (product.category === 'cages-habitats') {
     product.fitsSpecies = habitatSpecies[product.id] ?? [];
+  }
+  if (!product.accessoryGroup) {
+    product.accessoryGroup = 'birds';
+  }
+  if (!product.speciesGroup) {
+    product.speciesGroup =
+      product.category === 'aquarium-fish'
+        ? 'aquarium-fish'
+        : product.category === 'tortoises'
+          ? 'tortoises'
+          : 'accessories';
   }
 }
 

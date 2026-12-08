@@ -9,9 +9,24 @@
  *
  * Everything here degrades to `null` when Supabase is not configured.
  */
-import { setKnowledgeSyncHandler } from './botStore';
+import { useSyncExternalStore } from 'react';
+import {
+  applyRemoteMascot,
+  setKnowledgeMutationHandlers,
+  setKnowledgeSyncHandler,
+  setMissMutationHandlers,
+} from './botStore';
 import type { BotCategory, BotConversation, BotEntry, BotMiss, MascotSettings } from './botStore';
-import type { CartLine, Inquiry, OrderStatus, StoredOrder } from '../types';
+import {
+  deleteKnowledgeEntryFromBackend,
+  fetchActiveMissesFromBackend,
+  fetchPublicKnowledgeFromBackend,
+  resolveAllMissesInBackend,
+  resolveMissInBackend,
+  saveKnowledgeEntryToBackend,
+  syncConversationToBackend,
+} from './bot-sync.mjs';
+import type { CartBundleLine, CartLine, Inquiry, OrderStatus, StoredOrder } from '../types';
 import {
   STORAGE_KEYS,
   configureCloudReader,
@@ -129,12 +144,24 @@ function inquiryFromRow(row: Row): Inquiry {
 
 function linesFromItems(items: unknown): {
   lines: CartLine[];
+  bundleLines: CartBundleLine[];
+  promoCode?: string;
+  discountAmount?: number;
   deliveryFee: number;
   total: number;
   zoneId: string;
   zoneName: string;
 } {
-  const fallback = { lines: [] as CartLine[], deliveryFee: 0, total: 0, zoneId: '', zoneName: '' };
+  const fallback = {
+    lines: [] as CartLine[],
+    bundleLines: [] as CartBundleLine[],
+    promoCode: undefined as string | undefined,
+    discountAmount: undefined as number | undefined,
+    deliveryFee: 0,
+    total: 0,
+    zoneId: '',
+    zoneName: '',
+  };
   if (Array.isArray(items)) {
     return {
       ...fallback,
@@ -147,11 +174,19 @@ function linesFromItems(items: unknown): {
   if (items && typeof items === 'object') {
     const record = items as Row;
     const lines = Array.isArray(record.lines) ? record.lines : [];
+    const bundleLines = Array.isArray(record.bundleLines) ? record.bundleLines : [];
+    const discountAmount = num(record.discountAmount);
     return {
       lines: lines
         .map((item) => item as Partial<CartLine>)
         .filter((line): line is CartLine => typeof line?.productId === 'string')
         .map((line) => ({ productId: line.productId, quantity: num(line.quantity, 1) || 1 })),
+      bundleLines: bundleLines
+        .map((item) => item as Partial<CartBundleLine>)
+        .filter((line): line is CartBundleLine => typeof line?.bundleId === 'string')
+        .map((line) => ({ bundleId: line.bundleId, quantity: num(line.quantity, 1) || 1 })),
+      promoCode: str(record.promoCode) || undefined,
+      discountAmount: discountAmount > 0 ? discountAmount : undefined,
       deliveryFee: num(record.deliveryFee),
       total: num(record.total),
       zoneId: str(record.zoneId),
@@ -172,9 +207,12 @@ function orderFromRow(row: Row): StoredOrder {
     reference: str(row.reference_code),
     createdAt: str(row.created_at, new Date().toISOString()),
     lines: items.lines,
+    ...(items.bundleLines.length > 0 ? { bundleLines: items.bundleLines } : {}),
+    ...(items.promoCode ? { promoCode: items.promoCode } : {}),
+    ...(items.discountAmount ? { discountAmount: items.discountAmount } : {}),
     subtotal,
     deliveryFee: items.deliveryFee,
-    total: items.total || subtotal + items.deliveryFee,
+    total: items.total || Math.max(0, subtotal - (items.discountAmount ?? 0) + items.deliveryFee),
     zoneId: items.zoneId || zoneName,
     zoneName: { en: zoneName },
     status: ORDER_STATUSES.has(status as OrderStatus) ? (status as OrderStatus) : 'draft',
@@ -203,8 +241,10 @@ function knowledgeFromRow(row: Row): BotEntry {
   const keywords = Array.isArray(row.keywords_json)
     ? row.keywords_json.filter((item): item is string => typeof item === 'string')
     : [];
+  const rowId = str(row.id) || `kb-${Date.now()}`;
   return {
-    id: str(row.id) || `kb-${Date.now()}`,
+    id: rowId,
+    remoteId: str(row.id) || undefined,
     question: str(row.question),
     answer: str(row.answer),
     keywords,
@@ -283,12 +323,16 @@ async function pullConversations(): Promise<BotConversation[] | null> {
     if (!conversation) continue;
     const meta = (message.meta_json as Row | null) ?? {};
     const entryId = str(meta.entryId) || undefined;
+    const sources = Array.isArray(meta.sources)
+      ? meta.sources.filter((item): item is string => typeof item === 'string')
+      : [];
     conversation.messages.push({
       id: str(meta.id) || `msg-${str(message.id)}`,
       role: str(message.sender) === 'bot' ? 'bot' : 'visitor',
       text: str(message.text),
       at: str(message.created_at, new Date().toISOString()),
       ...(entryId ? { entryId } : {}),
+      ...(sources.length > 0 ? { sources } : {}),
     });
     if (entryId && !conversation.entryIds.includes(entryId)) {
       conversation.entryIds.push(entryId);
@@ -299,12 +343,18 @@ async function pullConversations(): Promise<BotConversation[] | null> {
 }
 
 export async function pullMisses(): Promise<BotMiss[] | null> {
-  const data = await rows('bot_misses', 'last_seen_at', 100);
+  const data = await fetchActiveMissesFromBackend(supabase);
   return data ? data.map(missFromRow) : null;
 }
 
 export async function pullKnowledge(): Promise<BotEntry[] | null> {
   const data = await rows('kb_entries', 'sort_order', 500);
+  return data ? data.map(knowledgeFromRow) : null;
+}
+
+/** Public visitor read of active published knowledge-base entries only. */
+export async function pullPublicKnowledge(): Promise<BotEntry[] | null> {
+  const data = await fetchPublicKnowledgeFromBackend(supabase);
   return data ? data.map(knowledgeFromRow) : null;
 }
 
@@ -322,16 +372,18 @@ export async function pullDesk(): Promise<DeskSnapshot | null> {
   const probe = await supabase.from('inquiries').select('id').limit(1);
   if (probe.error) return null;
 
-  const [inquiries, orders, conversations, misses, knowledge] = await Promise.all([
+  const [inquiries, orders, conversations, misses, knowledge, mascot] = await Promise.all([
     hydrateFromCloud<Inquiry[]>(STORAGE_KEYS.inquiries, []),
     hydrateFromCloud<StoredOrder[]>(STORAGE_KEYS.orders, []),
     pullConversations(),
     pullMisses(),
     pullKnowledge(),
+    pullMascotConfig(),
   ]);
 
   mergeCloudInquiries(inquiries ?? []);
   mergeCloudOrders(orders ?? []);
+  if (mascot) applyRemoteMascot(mascot.settings, mascot.homeRequestAt, mascot.updatedAt);
 
   return {
     inquiries: inquiries ?? [],
@@ -409,6 +461,9 @@ export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
       delivery_zone: order.zoneName.en,
       items_json: {
         lines: order.lines,
+        ...(order.bundleLines ? { bundleLines: order.bundleLines } : {}),
+        ...(order.promoCode ? { promoCode: order.promoCode } : {}),
+        ...(order.discountAmount ? { discountAmount: order.discountAmount } : {}),
         deliveryFee: order.deliveryFee,
         total: order.total,
         zoneId: order.zoneId,
@@ -425,6 +480,7 @@ export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
 }
 
 const SYNCED_KEY = 'pawnest.bot.synced.v1';
+const HANDOFF_SYNCED_KEY = 'pawnest.bot.handoff.v1';
 const REMOTE_CONVERSATION_KEY = 'pawnest.bot.remote.v1';
 
 function readMap(key: string): Record<string, string> {
@@ -445,9 +501,9 @@ function remoteConversationId(localId: string): string {
 }
 
 /**
- * Mirrors a conversation to the shared inbox. Conversations are inserted with a
- * client-generated UUID so the anon INSERT policies need no read-back, and each
- * message is sent at most once.
+ * Mirrors a conversation to the shared inbox. Visitor messages go through
+ * `bot_messages` (`sender = 'user'`), bot replies go through the ownership-
+ * checked `append_bot_message` RPC, and handoffs go through `flag_bot_handoff`.
  */
 export async function syncConversation(
   conversation: BotConversation,
@@ -455,37 +511,35 @@ export async function syncConversation(
 ): Promise<boolean> {
   if (!supabase || conversation.sample) return false;
   const remoteId = remoteConversationId(conversation.id);
-  const summary = conversation.messages
-    .slice(-4)
-    .map((message) => message.text.replace(/\s+/g, ' ').trim())
-    .join(' ')
-    .slice(0, 280);
-
-  const conversationResult = await supabase.from('bot_conversations').insert({
-    id: remoteId,
-    session_key: conversation.id,
-    page_path: pagePath,
-    needs_human: conversation.needsHuman,
-    resolved: conversation.resolved,
-    summary,
-  });
-  if (conversationResult.error && conversationResult.error.code !== '23505') return false;
-
   const synced = readMap(SYNCED_KEY);
-  const unsent = conversation.messages.filter((message) => !synced[message.id]);
-  if (unsent.length === 0) return true;
+  const handoffSyncedMap = readMap(HANDOFF_SYNCED_KEY);
 
-  const payload = unsent.map((message) => ({
-    conversation_id: remoteId,
-    sender: message.role === 'bot' ? 'bot' : 'user',
-    text: message.text,
-    meta_json: { id: message.id, ...(message.entryId ? { entryId: message.entryId } : {}) },
-  }));
-  const { error } = await supabase.from('bot_messages').insert(payload);
-  if (error) return false;
-  for (const message of unsent) synced[message.id] = new Date().toISOString();
-  writeMap(SYNCED_KEY, synced);
-  return true;
+  return syncConversationToBackend(supabase, conversation, pagePath, {
+    remoteId,
+    syncedMessages: synced,
+    handoffSynced: Boolean(handoffSyncedMap[conversation.id]),
+    markMessageSynced: (messageId) => {
+      synced[messageId] = new Date().toISOString();
+      writeMap(SYNCED_KEY, synced);
+    },
+    markHandoffSynced: (conversationId) => {
+      handoffSyncedMap[conversationId] = new Date().toISOString();
+      writeMap(HANDOFF_SYNCED_KEY, handoffSyncedMap);
+    },
+  });
+}
+
+/** Staff-only update when marking a conversation resolved or reopened. */
+export async function syncConversationStatus(
+  sessionKey: string,
+  resolved: boolean,
+): Promise<boolean> {
+  if (!supabase || !sessionKey) return false;
+  const { error } = await supabase
+    .from('bot_conversations')
+    .update({ resolved })
+    .eq('session_key', sessionKey);
+  return !error;
 }
 
 /**
@@ -523,21 +577,42 @@ export async function syncMiss(query: string, path: string): Promise<boolean> {
   return !error;
 }
 
+/** Soft-resolve a grouped unanswered question in Supabase (staff-only via RLS). */
+export async function resolveRemoteBotMiss(
+  tokenKey: string,
+): Promise<{ ok: boolean; error?: string }> {
+  return resolveMissInBackend(supabase, tokenKey);
+}
+
+/** Soft-resolve all open unanswered questions in Supabase (staff-only via RLS). */
+export async function resolveAllRemoteBotMisses(): Promise<{ ok: boolean; error?: string }> {
+  return resolveAllMissesInBackend(supabase);
+}
+
+/** Save or update a single knowledge-base entry by ID (staff-only via RLS). */
+export async function syncKnowledgeEntry(
+  entry: BotEntry,
+  sortOrder = 0,
+): Promise<{ ok: boolean; remoteId?: string; error?: string }> {
+  return saveKnowledgeEntryToBackend(supabase, entry, sortOrder, uuid);
+}
+
+/** Delete a single knowledge-base entry by ID (staff-only via RLS). */
+export async function deleteRemoteKnowledgeEntry(
+  entry: BotEntry,
+): Promise<{ ok: boolean; error?: string }> {
+  return deleteKnowledgeEntryFromBackend(supabase, entry);
+}
+
 /** Pushes the desk's edited knowledge base. Requires a staff session. */
 export async function pushKnowledge(entries: BotEntry[]): Promise<boolean> {
   if (!supabase || entries.length === 0) return false;
-  const { error } = await supabase.from('kb_entries').upsert(
-    entries.map((entry, index) => ({
-      category: entry.category,
-      question: entry.question,
-      answer: entry.answer,
-      keywords_json: entry.keywords,
-      active: entry.enabled,
-      sort_order: index,
-    })),
-    { onConflict: 'question' },
-  );
-  return !error;
+  let allOk = true;
+  for (let index = 0; index < entries.length; index++) {
+    const result = await saveKnowledgeEntryToBackend(supabase, entries[index], index, uuid);
+    if (!result.ok) allOk = false;
+  }
+  return allOk;
 }
 
 /**
@@ -572,23 +647,24 @@ export async function pullMascotConfig(): Promise<RemoteMascotConfig | null> {
  */
 export async function pushMascotConfig(
   settings: MascotSettings,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; updatedAt?: string; error?: string }> {
   if (!supabase) return { ok: false, error: 'Supabase is not configured in this build.' };
   const { data: sessionData } = await supabase.auth.getSession();
   const user = sessionData?.session?.user;
   if (!user) {
     return { ok: false, error: 'Sign in with a staff account to publish settings to every device.' };
   }
+  const updatedAt = new Date().toISOString();
   const { error } = await supabase.from('mascot_config').upsert(
     {
       id: 'global',
       settings,
       updated_by: user.id,
-      updated_at: new Date().toISOString(),
+      updated_at: updatedAt,
     },
     { onConflict: 'id' },
   );
-  return error ? { ok: false, error: error.message } : { ok: true };
+  return error ? { ok: false, error: error.message } : { ok: true, updatedAt };
 }
 
 /** Ask every open storefront to fly home. Staff-only through RLS. */
@@ -599,18 +675,110 @@ export async function pushMascotHomeRequest(): Promise<{ ok: boolean; error?: st
   if (!user) {
     return { ok: false, error: 'Sign in with a staff account to send this to every device.' };
   }
+  const now = new Date().toISOString();
   const { error } = await supabase
     .from('mascot_config')
-    .update({ home_request_at: new Date().toISOString(), updated_by: user.id })
+    .update({ home_request_at: now, updated_at: now, updated_by: user.id })
     .eq('id', 'global');
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
-/** Registers the read-through cache and the KB push handler for the desk. */
+export interface BotCloudStatus {
+  ok: boolean;
+  message: string;
+  at: string;
+}
+
+const BOT_CLOUD_EVENT = 'pawnest:bot-cloud-status';
+let botCloudStatus: BotCloudStatus | null = null;
+
+function setBotCloudStatus(next: BotCloudStatus | null): void {
+  botCloudStatus = next;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(BOT_CLOUD_EVENT));
+  }
+}
+
+function subscribeBotCloudStatus(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const handler = () => listener();
+  window.addEventListener(BOT_CLOUD_EVENT, handler);
+  return () => window.removeEventListener(BOT_CLOUD_EVENT, handler);
+}
+
+export function useBotCloudStatus(): BotCloudStatus | null {
+  return useSyncExternalStore(
+    subscribeBotCloudStatus,
+    () => botCloudStatus,
+    () => null,
+  );
+}
+
+/** Registers the read-through cache, KB handlers, and miss handlers for the desk. */
 export function installCloudSync(): void {
   if (!isSupabaseConfigured) return;
   setKnowledgeSyncHandler((entries) => {
     void pushKnowledge(entries);
+  });
+  setKnowledgeMutationHandlers({
+    onSave: async (entry, sortOrder) => {
+      if (!(await hasStaffAccess())) {
+        const message = 'Saved locally only — sign in with a staff account to sync knowledge entries.';
+        setBotCloudStatus({ ok: false, message, at: new Date().toISOString() });
+        return { ok: false, error: message };
+      }
+      const result = await syncKnowledgeEntry(entry, sortOrder);
+      setBotCloudStatus({
+        ok: result.ok,
+        message: result.ok
+          ? 'Knowledge entry synced to Supabase.'
+          : `Saved locally only — Supabase sync failed: ${result.error ?? 'Unknown error'}`,
+        at: new Date().toISOString(),
+      });
+      return result;
+    },
+    onDelete: async (entry) => {
+      if (!(await hasStaffAccess())) {
+        const message = 'Removed locally only — sign in with a staff account to delete from Supabase.';
+        setBotCloudStatus({ ok: false, message, at: new Date().toISOString() });
+        return { ok: false, error: message };
+      }
+      const result = await deleteRemoteKnowledgeEntry(entry);
+      setBotCloudStatus({
+        ok: result.ok,
+        message: result.ok
+          ? 'Knowledge entry deleted from Supabase.'
+          : `Removed locally only — Supabase delete failed: ${result.error ?? 'Unknown error'}`,
+        at: new Date().toISOString(),
+      });
+      return result;
+    },
+  });
+  setMissMutationHandlers({
+    onResolve: async (tokenKey) => {
+      if (!(await hasStaffAccess())) return false;
+      const result = await resolveRemoteBotMiss(tokenKey);
+      if (!result.ok) {
+        setBotCloudStatus({
+          ok: false,
+          message: `Resolved locally only — Supabase update failed: ${result.error ?? 'Unknown error'}`,
+          at: new Date().toISOString(),
+        });
+      }
+      return result.ok;
+    },
+    onClear: async () => {
+      if (!(await hasStaffAccess())) return false;
+      const result = await resolveAllRemoteBotMisses();
+      if (!result.ok) {
+        setBotCloudStatus({
+          ok: false,
+          message: `Cleared locally only — Supabase update failed: ${result.error ?? 'Unknown error'}`,
+          at: new Date().toISOString(),
+        });
+      }
+      return result.ok;
+    },
   });
   configureCloudReader({
     read: async <T>(key: string): Promise<T | null> => {
@@ -627,5 +795,5 @@ export function installCloudSync(): void {
   });
 }
 
-// Configure the cache reader and KB push as soon as the module is loaded.
+// Configure the cache reader and sync handlers as soon as the module is loaded.
 installCloudSync();

@@ -17,6 +17,9 @@ export const contentAr: Record<string, string> = {
   'Food & Nutrition': 'الغذاء والتغذية',
   'Toys & Enrichment': 'الألعاب والإثراء',
   'Care & Grooming': 'العناية والتنظيف',
+  'Aquarium Fish': 'أسماك الزينة',
+  Tortoises: 'السلاحف',
+  'Pet Accessories': 'إكسسوارات الحيوانات',
   Macaw: 'مكاو',
   'African Grey': 'الرمادي الأفريقي',
   Cockatoo: 'كوكاتو',
@@ -458,6 +461,15 @@ export const contentAr: Record<string, string> = {
   'Saved pieces · PawNest': 'القطع المحفوظة · PawNest',
   'The parrots and habitats you saved at the PawNest boutique.':
     'الببغاوات والبيوت التي حفظتها في بوتيك PawNest.',
+
+  /* ---------- aquarium & tortoise products ---------- */
+  'Oasis Planted Aquarium — Rimless Glass 60 L': 'حوض الواحة المزروع — زجاج صافٍ 60 لتر',
+  'Silent Canister Filter & Circulation Kit': 'طقم الفلتر الصامت وتدوير المياه',
+  'Full-Spectrum Freshwater Aquarium LED': 'إضاءة LED كاملة الطيف للأحواض العذبة',
+  'Sandstone & Oak Tortoise Habitat — 110 cm': 'موطن السلحفاة من الحجر الرملي والبلوط — 110 سم',
+  'UVB Basking Dome & Thermal Lamp Kit': 'طقم مصباح التشميس UVB والتحكم الحراري',
+  'Ceramic Tortoise Feeding & Bark Hide Set': 'طقم أطباق السلحفاة السيراميك ومخبأ اللحاء الطبيعي',
+  'Al Hofuf Showroom': 'معرض الهفوف',
 
   /* ---------- showroom pills ---------- */
   'Mon–Thu, Sat–Sun': 'الاثنين–الخميس، السبت–الأحد',

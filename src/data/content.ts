@@ -231,9 +231,8 @@ export const searchPopular: Bilingual[] = [
 export const navLinks: Array<{ to: string; labelKey: string }> = [
   { to: '/shop', labelKey: 'nav.shop' },
   { to: '/birds', labelKey: 'nav.birds' },
-  { to: '/shop?category=cages-habitats', labelKey: 'nav.habitats' },
-  { to: '/shop?category=food-nutrition', labelKey: 'nav.nutrition' },
   { to: '/journal', labelKey: 'nav.journal' },
+  { to: '/clinics', labelKey: 'nav.clinics' },
   { to: '/about', labelKey: 'nav.about' },
   { to: '/contact', labelKey: 'nav.contact' },
 ];

@@ -28,7 +28,19 @@ export type CategoryId =
   | 'cages-habitats'
   | 'food-nutrition'
   | 'toys-enrichment'
-  | 'care-grooming';
+  | 'care-grooming'
+  | 'aquarium-fish'
+  | 'tortoises'
+  | 'accessories';
+
+export type UnifiedShopSpecies =
+  | 'all'
+  | 'birds'
+  | 'aquarium-fish'
+  | 'tortoises'
+  | 'accessories';
+
+export type AccessoryGroup = 'birds' | 'aquarium' | 'tortoises';
 
 export interface Spec {
   label: Bilingual;
@@ -40,6 +52,9 @@ export interface Product {
   sku: string;
   name: Bilingual;
   category: CategoryId;
+  /** Unified shop species tab and accessories cabinet shelf mapping. */
+  speciesGroup?: Exclude<UnifiedShopSpecies, 'all'>;
+  accessoryGroup?: AccessoryGroup;
   brand: string;
   price: number;
   compareAt?: number;
@@ -111,6 +126,11 @@ export interface Bird {
 
 export interface CartLine {
   productId: string;
+  quantity: number;
+}
+
+export interface CartBundleLine {
+  bundleId: string;
   quantity: number;
 }
 
@@ -197,6 +217,9 @@ export interface Order {
   id: string;
   createdAt: string;
   lines: CartLine[];
+  bundleLines?: CartBundleLine[];
+  promoCode?: string;
+  discountAmount?: number;
   subtotal: number;
   deliveryFee: number;
   total: number;
@@ -212,9 +235,12 @@ export interface Order {
 
 export type LightingMood = 'morning' | 'golden' | 'evening';
 
-/** A review written in the storefront by a visitor, kept next to the seeded ones. */
+export type ReviewModerationStatus = 'pending' | 'approved' | 'rejected';
+
+/** A review written in the storefront by a visitor, moderated before public listing. */
 export interface UserReview {
   id: string;
+  remoteId?: string;
   targetType: 'product' | 'bird';
   targetId: string;
   name: string;
@@ -223,8 +249,110 @@ export interface UserReview {
   text: string;
   /** Small data-URL preview of the uploaded photo. */
   photo?: string;
+  orderRef?: string;
   verified: boolean;
+  status: ReviewModerationStatus;
+  staffNote?: string;
   createdAt: string;
+}
+
+export type QuestionStatus = 'pending' | 'published' | 'hidden';
+
+export interface ProductQuestion {
+  id: string;
+  remoteId?: string;
+  targetType: 'product' | 'bird';
+  targetId: string;
+  authorName: string;
+  question: string;
+  answer?: string;
+  answeredBy?: string;
+  answeredAt?: string;
+  status: QuestionStatus;
+  createdAt: string;
+}
+
+export interface VetClinic {
+  id: string;
+  remoteId?: string;
+  name: string;
+  city: string;
+  address: string;
+  phone?: string;
+  mapsUrl?: string;
+  openingHours?: string;
+  services: string[];
+  description?: string;
+  verified: boolean;
+  verifiedAt?: string | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HeroSlide {
+  id: string;
+  speciesKey: 'birds' | 'aquarium-fish' | 'tortoises' | 'accessories';
+  badge: Bilingual;
+  title: Bilingual;
+  subtitle: Bilingual;
+  image: string;
+  alt: Bilingual;
+  ctaLabel: Bilingual;
+  ctaHref: string;
+  specLabel: Bilingual;
+  specDetail: Bilingual;
+  visible: boolean;
+  order: number;
+}
+
+export interface HeroCarouselConfig {
+  autoplay: boolean;
+  intervalMs: number;
+  slides: HeroSlide[];
+}
+
+export interface ShopCategoryConfig {
+  id: UnifiedShopSpecies;
+  label: Bilingual;
+  visible: boolean;
+  order: number;
+}
+
+export interface RoyalBundleConfig {
+  id: string;
+  enabled: boolean;
+  badge: Bilingual;
+  title: Bilingual;
+  subtitle: Bilingual;
+  description: Bilingual;
+  image: string;
+  price: number;
+  compareAt: number;
+  promoCode?: string;
+  campaignEndsAt?: string | null;
+  availabilityLabel: Bilingual;
+  productIds: string[];
+  includes: Bilingual[];
+  termsNote?: Bilingual;
+}
+
+export interface PromoCodeRule {
+  code: string;
+  label: Bilingual;
+  type: 'percent' | 'fixed';
+  value: number;
+  minSubtotal?: number;
+  active: boolean;
+  expiresAt?: string | null;
+}
+
+export interface StorefrontConfig {
+  heroCarousel: HeroCarouselConfig;
+  shopCategories: ShopCategoryConfig[];
+  royalBundle: RoyalBundleConfig;
+  promoCodes: PromoCodeRule[];
+  updatedAt: string | null;
 }
 
 export interface ArticleSection {

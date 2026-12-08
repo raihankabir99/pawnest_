@@ -68,7 +68,11 @@ export const arDict: Record<string, string> = {
   'nav.habitats': 'البيوت والأقفاص',
   'nav.nutrition': 'التغذية',
   'nav.toys': 'الألعاب',
+  'nav.aquarium': 'أسماك الزينة',
+  'nav.tortoises': 'السلاحف',
+  'nav.accessories': 'الإكسسوارات',
   'nav.journal': 'مجلة العناية',
+  'nav.clinics': 'العيادات البيطرية',
   'nav.about': 'قصتنا',
   'nav.contact': 'زورونا',
   'nav.bookVisit': 'احجز زيارة',
@@ -184,6 +188,7 @@ export const arDict: Record<string, string> = {
   'reviews.subtitle':
     'تقييمات من عملاء زاروا المعرض واستلموا طلباتهم في الأحساء والدمام والرياض.',
   'reviews.verifiedBuyer': 'مشترٍ موثّق',
+  'reviews.communityMember': 'تقييم مجتمعي',
   'reviews.from': 'من',
 
   'visit.eyebrow': 'زوروا المعرض',

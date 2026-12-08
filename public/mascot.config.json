@@ -10,5 +10,17 @@
   "dwellSeconds": 2.6,
   "slideSeconds": 1.5,
   "peekAfterSeconds": 9,
-  "chatterSeconds": 55
+  "chatterSeconds": 55,
+  "defaultCorner": true,
+  "autonomous": true,
+  "moveIntervalSeconds": 20,
+  "dragEnabled": true,
+  "manualHoldSeconds": 60,
+  "doubleTapReturn": true,
+  "doubleTapHoldSeconds": 30,
+  "rewardAnimations": true,
+  "bubbles": true,
+  "mobileMovement": true,
+  "reducedMotion": "static",
+  "animationIntensity": "normal"
 }

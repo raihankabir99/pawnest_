@@ -25,13 +25,15 @@ function productDoc(product: Product): string[] {
     ar(product.shortDescription),
     category.en,
     ar(category),
+    product.speciesGroup,
+    product.accessoryGroup,
     ...(product.badges?.map((badge) => badge.en) ?? []),
     ...(product.badges?.map(ar) ?? []),
     ...(product.sizes?.map((size) => sizeLabels[size].en) ?? []),
     ...(product.sizes?.map((size) => ar(sizeLabels[size])) ?? []),
     ...(product.fitsSpecies?.map((family) => familyLabels[family].en) ?? []),
     ...(product.fitsSpecies?.map((family) => ar(familyLabels[family])) ?? []),
-  ];
+  ].filter((part): part is string => Boolean(part));
 }
 
 function birdDoc(bird: Bird): string[] {

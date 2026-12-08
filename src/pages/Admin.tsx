@@ -41,10 +41,19 @@ import {
   syncInquiryRecord,
   syncOrderRecord,
 } from '../lib/cloud';
+import { pullQuestions } from '../lib/qaStore';
+import { pullVetClinics } from '../lib/clinicsStore';
+import { loadRemoteStorefrontConfig } from '../lib/storefrontConfig';
 import BotView from '../components/admin/Bot';
 import MascotView from '../components/admin/Mascot';
+import ModerationPanel from '../components/admin/ModerationPanel';
+import StorefrontControls from '../components/admin/StorefrontControls';
+import ClinicsManager from '../components/admin/ClinicsManager';
+import { Segmented } from '../components/admin/ui';
 import { InquiryCard, OrderCard } from '../components/admin/Desk';
 import type { Inquiry, OrderStatus, StoredOrder } from '../types';
+
+type AdminTab = 'desk' | 'moderation' | 'storefront' | 'clinics' | 'bot' | 'mascot';
 
 const DEMO_CODE = 'boutique-2026';
 
@@ -78,7 +87,7 @@ function readSession(): boolean {
  */
 export default function Admin() {
   const { t } = useLocale();
-  const { reviews } = useReviews();
+  const { reviews, pullReviews } = useReviews();
   const { notify } = useStore();
   const inquiries = useInquiries();
   const orders = useOrders();
@@ -91,6 +100,7 @@ export default function Admin() {
     noindex: true,
   });
 
+  const [tab, setTab] = useState<AdminTab>('desk');
   const [localUnlocked, setLocalUnlocked] = useState(readSession);
   const [cloudUnlocked, setCloudUnlocked] = useState(false);
   const [checkingSession, setCheckingSession] = useState(isCloudEnabled);
@@ -135,7 +145,13 @@ export default function Admin() {
     setSyncing(true);
     setSyncError('');
     try {
-      const snapshot = await pullDesk();
+      const [snapshot] = await Promise.all([
+        pullDesk(),
+        pullReviews(true),
+        pullQuestions(true),
+        pullVetClinics(true),
+        loadRemoteStorefrontConfig(),
+      ]);
       if (!snapshot) {
         setSyncError(t('admin.syncError'));
         return;
@@ -147,7 +163,7 @@ export default function Admin() {
     } finally {
       setSyncing(false);
     }
-  }, [t, cloudUnlocked]);
+  }, [t, cloudUnlocked, pullReviews]);
 
   useEffect(() => {
     if (cloudUnlocked) void refresh();
@@ -538,11 +554,76 @@ export default function Admin() {
         ))}
       </div>
 
-      <section className="mt-8" aria-labelledby="desk-inquiries">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="desk-inquiries" className="text-[15px] font-bold text-ink">
-            {t('admin.inquiries')}
-          </h2>
+      <div className="mt-6">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: 'desk', label: 'Desk', count: inquiries.length + orders.length },
+            {
+              id: 'moderation',
+              label: 'Reviews & Q&A',
+              count: reviews.filter((r) => r.status === 'pending').length,
+            },
+            { id: 'storefront', label: 'Hero & Shop' },
+            { id: 'clinics', label: 'Vet Clinics' },
+            { id: 'bot', label: 'Aseel Bot', count: bot.misses.length },
+            { id: 'mascot', label: 'Mascot' },
+          ]}
+        />
+      </div>
+
+      {tab === 'moderation' && (
+        <div className="mt-6">
+          <ModerationPanel />
+        </div>
+      )}
+
+      {tab === 'storefront' && (
+        <div className="mt-6">
+          <StorefrontControls />
+        </div>
+      )}
+
+      {tab === 'clinics' && (
+        <div className="mt-6">
+          <ClinicsManager />
+        </div>
+      )}
+
+      {tab === 'bot' && (
+        <section id="aseel" className="mt-6">
+          <p className="eyebrow">{t('admin.aseelEyebrow')}</p>
+          <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.aseelTitle')}</h2>
+          <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
+            {t('admin.aseelBody')}
+          </p>
+          <div className="mt-4">
+            <BotView />
+          </div>
+        </section>
+      )}
+
+      {tab === 'mascot' && (
+        <section className="mt-6">
+          <p className="eyebrow">{t('admin.mascotEyebrow')}</p>
+          <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.mascotTitle')}</h2>
+          <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
+            {t('admin.mascotBody')}
+          </p>
+          <div className="mt-4">
+            <MascotView />
+          </div>
+        </section>
+      )}
+
+      {tab === 'desk' && (
+        <>
+          <section className="mt-8" aria-labelledby="desk-inquiries">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="desk-inquiries" className="text-[15px] font-bold text-ink">
+                {t('admin.inquiries')}
+              </h2>
           <p className="text-[10px] text-stone">{t('admin.statusHint')}</p>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -754,28 +835,8 @@ export default function Admin() {
           </ul>
         )}
       </section>
-
-      <section id="aseel" className="mt-10 border-t border-hairline pt-8">
-        <p className="eyebrow">{t('admin.aseelEyebrow')}</p>
-        <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.aseelTitle')}</h2>
-        <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-          {t('admin.aseelBody')}
-        </p>
-        <div className="mt-4">
-          <BotView />
-        </div>
-      </section>
-
-      <section className="mt-10 border-t border-hairline pt-8">
-        <p className="eyebrow">{t('admin.mascotEyebrow')}</p>
-        <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.mascotTitle')}</h2>
-        <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-          {t('admin.mascotBody')}
-        </p>
-        <div className="mt-4">
-          <MascotView />
-        </div>
-      </section>
+        </>
+      )}
 
       <p className="mt-8 flex items-start gap-2 rounded-xl border border-gold/30 bg-sand/60 p-3 text-[10.5px] leading-relaxed text-stone">
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />

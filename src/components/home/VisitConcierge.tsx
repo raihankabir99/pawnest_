@@ -75,7 +75,7 @@ export default function VisitConcierge() {
                 </div>
               </div>
 
-              <div className="mt-4 grid gap-3 border-t border-ivory/12 pt-4 sm:grid-cols-2">
+              <div className="mt-4 border-t border-ivory/12 pt-4">
                 <div className="flex items-start gap-2.5">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                   <div>
@@ -88,22 +88,44 @@ export default function VisitConcierge() {
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
+
+                <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <a
                     href={waLink(waMessages.visit())}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-gold px-4 py-2.5 text-[11px] font-bold text-emerald-deep transition hover:bg-gold-soft"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#A82006] px-4 py-3 text-[11.5px] font-bold text-ivory shadow-sm transition hover:bg-[#8F1A05]"
                   >
-                    <WhatsAppIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('visit.appointmentCta')}
+                    <WhatsAppIcon className="h-4 w-4 shrink-0 text-ivory" aria-hidden="true" />
+                    <span>{t('visit.appointmentCta')}</span>
                   </a>
+
                   <a
                     href={`tel:${SHOWROOM_PHONE}`}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-ivory/25 px-4 py-2.5 text-[11px] font-semibold text-ivory transition hover:bg-ivory/10"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-[#141816]/90 px-4 py-3 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-[#1C221F]"
                   >
-                    <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('visit.callCta')}
+                    <Phone className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
+                    <span>{t('visit.callCta')}</span>
+                  </a>
+
+                  <a
+                    href={SHOWROOM_MAPS}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-gold/30 bg-[#0A2C22] px-4 py-3 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-[#0E3B2E]"
+                  >
+                    <Navigation className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
+                    <span>{t('visit.mapCta')}</span>
+                  </a>
+
+                  <a
+                    href={SHOWROOM_MAPS}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-[#141816]/90 px-4 py-3 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-[#1C221F]"
+                  >
+                    <MapPin className="h-4 w-4 shrink-0 text-terracotta" aria-hidden="true" />
+                    <span>Google Maps</span>
                   </a>
                 </div>
               </div>

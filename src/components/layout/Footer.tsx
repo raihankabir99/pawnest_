@@ -75,10 +75,11 @@ export default function Footer() {
             <h3 className="eyebrow !text-gold-soft">{t('footer.shopTitle')}</h3>
             <ul className="mt-4 space-y-2.5 text-[12px] text-ivory/70">
               <li><Link to="/shop" className="transition hover:text-gold-soft">{t('common.all')} — {t('nav.shop')}</Link></li>
+              <li><Link to="/shop?species=aquarium-fish" className="transition hover:text-gold-soft">{t('nav.aquarium')}</Link></li>
+              <li><Link to="/shop?species=tortoises" className="transition hover:text-gold-soft">{t('nav.tortoises')}</Link></li>
+              <li><Link to="/shop?species=accessories" className="transition hover:text-gold-soft">{t('nav.accessories')}</Link></li>
               <li><Link to="/shop?category=cages-habitats" className="transition hover:text-gold-soft">{t('nav.habitats')}</Link></li>
               <li><Link to="/shop?category=food-nutrition" className="transition hover:text-gold-soft">{t('nav.nutrition')}</Link></li>
-              <li><Link to="/shop?category=toys-enrichment" className="transition hover:text-gold-soft">{t('nav.toys')}</Link></li>
-              <li><Link to="/shop?category=care-grooming" className="transition hover:text-gold-soft">{t('footer.careTitle')}</Link></li>
             </ul>
           </nav>
 
@@ -87,6 +88,7 @@ export default function Footer() {
             <ul className="mt-4 space-y-2.5 text-[12px] text-ivory/70">
               <li><Link to="/birds" className="transition hover:text-gold-soft">{t('nav.birds')}</Link></li>
               <li><Link to="/journal" className="transition hover:text-gold-soft">{t('nav.journal')}</Link></li>
+              <li><Link to="/clinics" className="transition hover:text-gold-soft">{t('nav.clinics')}</Link></li>
               <li><Link to="/about" className="transition hover:text-gold-soft">{t('nav.about')}</Link></li>
               <li><Link to="/contact" className="transition hover:text-gold-soft">{t('nav.contact')}</Link></li>
               <li><Link to="/wishlist" className="transition hover:text-gold-soft">{t('common.wishlist')}</Link></li>
