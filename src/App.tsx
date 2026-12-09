@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import AnnouncementBar from './components/layout/AnnouncementBar';
 import Navbar from './components/layout/Navbar';
@@ -12,6 +12,8 @@ import CompareDrawer from './components/birds/CompareDrawer';
 import ChatBot from './components/bot/ChatBot';
 import BirdBotAssistant from './components/bot/BirdBotAssistant';
 import { PageSkeleton } from './components/ui/Skeleton';
+import RouteErrorBoundary from './components/ui/RouteErrorBoundary';
+import { lazyWithRetry } from './lib/lazyRoute';
 import { useLocale } from './context/LocaleContext';
 import { loadMascotConfig } from './lib/botStore';
 import { syncPublicKnowledge } from './lib/birdbotConfig';
@@ -23,20 +25,20 @@ import { initSubmissions } from './lib/submissions';
 
 // Route-level code splitting: each page ships its own chunk, so the first
 // paint only carries the shell, the hero and the shared UI.
-const Home = lazy(() => import('./pages/Home'));
-const Shop = lazy(() => import('./pages/Shop'));
-const ProductDetail = lazy(() => import('./pages/ProductDetail'));
-const Birds = lazy(() => import('./pages/Birds'));
-const BirdDetail = lazy(() => import('./pages/BirdDetail'));
-const Cart = lazy(() => import('./pages/Cart'));
-const Wishlist = lazy(() => import('./pages/Wishlist'));
-const About = lazy(() => import('./pages/About'));
-const Contact = lazy(() => import('./pages/Contact'));
-const CareJournal = lazy(() => import('./pages/CareJournal'));
-const CareArticle = lazy(() => import('./pages/CareArticle'));
-const VetClinics = lazy(() => import('./pages/VetClinics'));
-const Admin = lazy(() => import('./pages/Admin'));
-const NotFound = lazy(() => import('./pages/NotFound'));
+const Home = lazyWithRetry(() => import('./pages/Home'), 'home');
+const Shop = lazyWithRetry(() => import('./pages/Shop'), 'shop');
+const ProductDetail = lazyWithRetry(() => import('./pages/ProductDetail'), 'product-detail');
+const Birds = lazyWithRetry(() => import('./pages/Birds'), 'birds');
+const BirdDetail = lazyWithRetry(() => import('./pages/BirdDetail'), 'bird-detail');
+const Cart = lazyWithRetry(() => import('./pages/Cart'), 'cart');
+const Wishlist = lazyWithRetry(() => import('./pages/Wishlist'), 'wishlist');
+const About = lazyWithRetry(() => import('./pages/About'), 'about');
+const Contact = lazyWithRetry(() => import('./pages/Contact'), 'contact');
+const CareJournal = lazyWithRetry(() => import('./pages/CareJournal'), 'care-journal');
+const CareArticle = lazyWithRetry(() => import('./pages/CareArticle'), 'care-article');
+const VetClinics = lazyWithRetry(() => import('./pages/VetClinics'), 'vet-clinics');
+const Admin = lazyWithRetry(() => import('./pages/Admin'), 'admin');
+const NotFound = lazyWithRetry(() => import('./pages/NotFound'), 'not-found');
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -48,6 +50,7 @@ function ScrollToTop() {
 
 export default function App() {
   const { t } = useLocale();
+  const { pathname } = useLocation();
 
   // The shipped mascot configuration is fetched once; the bird stays hidden
   // until it settles, so no visitor sees a flash of the wrong behaviour.
@@ -82,24 +85,26 @@ export default function App() {
       <Navbar />
 
       <main id="main" className="flex-1">
-        <Suspense fallback={<PageSkeleton />}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/shop" element={<Shop />} />
-            <Route path="/product/:id" element={<ProductDetail />} />
-            <Route path="/birds" element={<Birds />} />
-            <Route path="/birds/:id" element={<BirdDetail />} />
-            <Route path="/journal" element={<CareJournal />} />
-            <Route path="/journal/:slug" element={<CareArticle />} />
-            <Route path="/clinics" element={<VetClinics />} />
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/wishlist" element={<Wishlist />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+        <RouteErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<PageSkeleton />}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/shop" element={<Shop />} />
+              <Route path="/product/:id" element={<ProductDetail />} />
+              <Route path="/birds" element={<Birds />} />
+              <Route path="/birds/:id" element={<BirdDetail />} />
+              <Route path="/journal" element={<CareJournal />} />
+              <Route path="/journal/:slug" element={<CareArticle />} />
+              <Route path="/clinics" element={<VetClinics />} />
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/admin" element={<Admin />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
 
       <Footer />

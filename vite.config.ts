@@ -14,6 +14,17 @@ export default defineConfig(({ command }) => ({
     host: '0.0.0.0',
     port: 3000,
   },
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-router-dom',
+      'lucide-react',
+      '@supabase/supabase-js',
+      'three',
+      'three/examples/jsm/loaders/GLTFLoader.js',
+    ],
+  },
   build: {
     target: 'es2019',
     cssCodeSplit: true,

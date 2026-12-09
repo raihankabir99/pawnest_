@@ -615,3 +615,58 @@ test('Contact page, InquiryForm, and EN/AR contact translations preserve single 
     assert.ok(arSrc.includes(`'${key}'`), `Missing Arabic translation for ${key}`);
   }
 });
+
+test('App wraps lazy routes with retry/reload recovery and pre-optimizes runtime dependencies in Vite', () => {
+  const viteConfigSrc = fs.readFileSync(path.join(ROOT_DIR, 'vite.config.ts'), 'utf8');
+  assert.match(viteConfigSrc, /optimizeDeps:\s*\{/);
+  assert.match(viteConfigSrc, /'lucide-react'/);
+  assert.match(viteConfigSrc, /'@supabase\/supabase-js'/);
+  assert.match(viteConfigSrc, /'three'/);
+  assert.match(viteConfigSrc, /'three\/examples\/jsm\/loaders\/GLTFLoader\.js'/);
+
+  const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/App.tsx'), 'utf8');
+  assert.match(appSrc, /lazyWithRetry\(\(\) => import\('\.\/pages\/Admin'\), 'admin'\)/);
+  assert.match(appSrc, /<RouteErrorBoundary resetKey=\{pathname\}>/);
+  assert.doesNotMatch(appSrc, /\bconst Admin = lazy\(/);
+
+  const lazyRouteSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/lib/lazyRoute.ts'), 'utf8');
+  assert.match(lazyRouteSrc, /Failed to fetch dynamically imported module/);
+  assert.match(lazyRouteSrc, /Outdated Optimize Dep/);
+  assert.match(lazyRouteSrc, /window\.location\.reload\(\)/);
+
+  const boundarySrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/RouteErrorBoundary.tsx'), 'utf8');
+  assert.match(boundarySrc, /getDerivedStateFromError/);
+  assert.match(boundarySrc, /handleRetry/);
+});
+
+test('VisitBar avoids text truncation and hardcoded 74px spacer while syncing measured height and route exclusions', () => {
+  const visitBarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/layout/VisitBar.tsx'), 'utf8');
+  assert.doesNotMatch(visitBarSrc, /\btruncate\b/);
+  assert.doesNotMatch(visitBarSrc, /h-\[74px\]/);
+  assert.match(visitBarSrc, /const HIDDEN_PREFIXES = \['\/product\/', '\/birds\/', '\/cart', '\/admin'\]/);
+  assert.match(visitBarSrc, /ResizeObserver/);
+  assert.match(visitBarSrc, /--visit-bar-height/);
+  assert.match(visitBarSrc, /removeProperty\(VISIT_BAR_HEIGHT_VAR\)/);
+  assert.match(visitBarSrc, /waLink\(waMessages\.visit\(\)\)/);
+  assert.match(visitBarSrc, /to="\/contact"/);
+  assert.match(visitBarSrc, /lg:hidden/);
+  assert.match(visitBarSrc, /env\(safe-area-inset-bottom\)/);
+  assert.match(visitBarSrc, /min-w-0 flex-1/);
+  assert.match(visitBarSrc, /shrink-0/);
+  assert.match(visitBarSrc, /h-11/);
+  assert.match(visitBarSrc, /min-h-\[44px\]/);
+
+  const cssSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
+  assert.match(cssSrc, /padding-bottom:\s*max\(\s*var\(--visit-bar-height,\s*0px\)/);
+  assert.match(cssSrc, /calc\(var\(--visit-bar-height,\s*0px\) \+ 0\.75rem\)/);
+});
+
+test('StoryTrust omits the duplicated Our Story block on Home while keeping trust pillars and FAQ', () => {
+  const storyTrustSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/home/StoryTrust.tsx'), 'utf8');
+  assert.doesNotMatch(storyTrustSrc, /story\.paragraph1/);
+  assert.doesNotMatch(storyTrustSrc, /story\.founder/);
+  assert.doesNotMatch(storyTrustSrc, /salon-interior\.jpg/);
+  assert.match(storyTrustSrc, /trustPillars/);
+  assert.match(storyTrustSrc, /<FaqAccordion/);
+});
+

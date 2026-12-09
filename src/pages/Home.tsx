@@ -106,7 +106,7 @@ export default function Home() {
       {aboveHabitat}
       <HabitatShowcase mood={mood} onSelectMood={handleSelectMood} />
       <OffersSection />
-      <StoryTrust mood={mood} onSelectMood={handleSelectMood} />
+      <StoryTrust />
       {afterStory}
     </>
   );
