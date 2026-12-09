@@ -49,8 +49,8 @@ export const STOREFRONT_FAQS: FaqEntry[] = [
       ar: 'كيف تتم إجراءات الاستفسار عن الطيور واستلامها؟',
     },
     answer: {
-      en: 'Send an inquiry from any bird profile on our Birds page or message us directly on WhatsApp. Live birds are never dispatched as regular parcels — showroom collection or team-arranged handover details are confirmed directly with you after your introduction and suitability review.',
-      ar: 'أرسل استفسارًا من ملف أي طائر في صفحة الطيور أو تواصل معنا مباشرة عبر واتساب. لا تُشحن الطيور الحية كطرود عادية — بل يُتفق معك مباشرة على الاستلام من المعرض أو الترتيب المناسب بعد التعارف ومراجعة جاهزية المنزل.',
+      en: 'Send an inquiry from any bird profile on our Birds page or message us directly on WhatsApp. Live birds are not sold via online checkout or shipped as standard parcels — collection and handover options are discussed and confirmed directly with our showroom team after your introduction and home-readiness chat.',
+      ar: 'أرسل استفسارًا من ملف أي طائر في صفحة الطيور أو تواصل معنا مباشرة عبر واتساب. لا تُباع الطيور الحية عبر الدفع المباشر ولا تُشحن كطرود عادية — بل يُتفق على خيارات الاستلام والتسليم وتأكيدها مباشرة مع فريق المعرض بعد جلسة التعارف ومراجعة جاهزية المنزل.',
     },
   },
   {
@@ -61,8 +61,8 @@ export const STOREFRONT_FAQS: FaqEntry[] = [
       ar: 'ما الوثائق ومعلومات العناية المتوفرة للطيور؟',
     },
     answer: {
-      en: 'Each online bird profile records species family, scientific name, age, native range, lifespan, vocal level, temperament notes, diet, and habitat guidelines. Contact our desk on WhatsApp or at the showroom to review the individual bird’s written health report and care notes before handover.',
-      ar: 'يعرض ملف كل طائر الفصيلة والاسم العلمي والعمر والموطن الأصلي والعمر المتوقع ومستوى الصوت والمزاج والغذاء وإرشادات المسكن. تواصل معنا عبر واتساب أو في المعرض لمراجعة التقرير الصحي المكتوب وملاحظات العناية الخاصة بكل طائر قبل التسليم.',
+      en: 'Each online bird profile lists species family, scientific name, age, native range, lifespan, vocal level, temperament notes, diet, and habitat guidelines. Contact our team on WhatsApp or during a showroom visit to confirm what individual health notes, checkup records, or documentation are available for a specific bird.',
+      ar: 'يعرض ملف كل طائر على الموقع الفصيلة والاسم العلمي والعمر والموطن الأصلي والعمر المتوقع ومستوى الصوت والمزاج والغذاء وإرشادات المسكن. تواصل معنا عبر واتساب أو خلال زيارة المعرض للتأكد من الملاحظات الصحية أو سجلات الفحص أو الوثائق المتوفرة لطائر محدد.',
     },
   },
   {
@@ -73,8 +73,8 @@ export const STOREFRONT_FAQS: FaqEntry[] = [
       ar: 'ما طرق الدفع المتاحة للمنتجات؟',
     },
     answer: {
-      en: 'No card or payment details are collected directly on this website. When you prepare an order from your shopping bag, our desk confirms item availability, delivery zone fees, and accepted payment options (arranged via WhatsApp or at the showroom, including cash, mada, or bank transfer) before processing.',
-      ar: 'لا تُجمع أي بيانات بطاقات أو مدفوعات على الموقع مباشرة. عند إرسال ملخص حقيبة التسوق، يؤكد فريقنا التوفر ورسوم التوصيل وخيارات الدفع المعتمدة (يُتفق عليها عبر واتساب أو في المعرض مثل الدفع نقدًا أو عبر مدى أو التحويل البنكي).',
+      en: 'No card or payment details are collected directly on this website. When you send an order summary from your shopping bag, our care desk reviews item availability and delivery details, then confirms the currently accepted payment options directly with you via WhatsApp or at the showroom.',
+      ar: 'لا تُجمع أي بيانات بطاقات أو مدفوعات على الموقع مباشرة. عند إرسال ملخص حقيبة التسوق، يراجع فريقنا توفر القطع وتفاصيل التوصيل ثم يؤكد لك خيارات الدفع المعتمدة حاليًا مباشرة عبر واتساب أو في المعرض.',
     },
   },
   {
@@ -85,8 +85,8 @@ export const STOREFRONT_FAQS: FaqEntry[] = [
       ar: 'هل أحتاج إلى موعد مسبق قبل زيارة المعرض؟',
     },
     answer: {
-      en: `Private viewings are arranged by appointment to keep the birds calm. Our showroom is at ${SHOWROOM.address.full}, open ${SHOWROOM_HOURS_WEEKDAY_LABEL} (${SHOWROOM_HOURS_WEEKDAY_VALUE}) and Friday (${SHOWROOM_HOURS_FRIDAY_VALUE}). Book through our Visit Us page or confirm on WhatsApp beforehand.`,
-      ar: `تُرتّب الزيارات الخاصة بموعد مسبق للحفاظ على هدوء الطيور. يقع المعرض في شارع أبو بكر الصديق، المزروعية، الهفوف، الأحساء، خلال ساعات العمل: الاثنين–الخميس والسبت–الأحد (9:00 ص – 11:30 ص · 4:00 م – 11:00 م) والجمعة (4:00 م – 11:00 م). احجز عبر صفحة زورونا أو راسلنا على واتساب أولًا.`,
+      en: `Visits are requested in advance so our team can confirm availability and prepare a calm viewing. Our showroom is at ${SHOWROOM.address.full}, with published hours ${SHOWROOM_HOURS_WEEKDAY_LABEL} (${SHOWROOM_HOURS_WEEKDAY_VALUE}) and Friday (${SHOWROOM_HOURS_FRIDAY_VALUE}). Send a visit request on our Visit Us page or confirm on WhatsApp before travelling.`,
+      ar: `يُفضّل طلب الموعد مسبقًا ليتمكن فريقنا من تأكيد التوفر وتجهيز معاينة هادئة. يقع المعرض في شارع أبو بكر الصديق، المزروعية، الهفوف، الأحساء، خلال الساعات المعلنة: الاثنين–الخميس والسبت–الأحد (9:00 ص – 11:30 ص · 4:00 م – 11:00 م) والجمعة (4:00 م – 11:00 م). أرسل طلب زيارة عبر صفحة زورونا أو أكّد عبر واتساب قبل الحضور.`,
     },
   },
   {
@@ -97,8 +97,8 @@ export const STOREFRONT_FAQS: FaqEntry[] = [
       ar: 'كيف أختار أسماك الزينة المناسبة؟',
     },
     answer: {
-      en: 'Match species to your tank capacity, adult size, peaceful compatibility, and preferred water parameters rather than colour alone. Our online shop features aquariums, filtration, and lighting — please message PawNest on WhatsApp or visit the showroom to ask about compatible setups or showroom availability.',
-      ar: 'اختر الأنواع وفق سعة الحوض وحجم السمكة عند البلوغ وتوافقها السلوكي ومعايير المياه المناسبة بدل الشكل فقط. يركّز المتجر الإلكتروني حاليًا على الأحواض والفلاتر والإضاءة — راسلنا على واتساب أو زر المعرض للاستفسار عن التوافق والتوفر.',
+      en: 'Match species to your tank capacity, adult size, peaceful compatibility, and preferred water parameters rather than colour alone. Our online shop currently lists aquarium habitats, filtration, and LED lighting — please message PawNest on WhatsApp or ask at our showroom to check whether any live aquarium fish or compatible setups are currently available.',
+      ar: 'اختر الأنواع وفق سعة الحوض وحجم السمكة عند البلوغ وتوافقها السلوكي ومعايير المياه المناسبة بدل الشكل فقط. يعرض متجرنا الإلكتروني حاليًا الأحواض والفلاتر والإضاءة — يُرجى مراسلة PawNest على واتساب أو سؤال فريق المعرض للتحقق مما إذا كانت أي أسماك زينة حية أو تجهيزات متوافقة متاحة حاليًا.',
     },
   },
   {

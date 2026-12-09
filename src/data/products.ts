@@ -315,7 +315,7 @@ export const products: Product[] = [
     category: 'toys-enrichment',
     brand: 'PawNest Select',
     price: 210,
-    images: ['/images/toys-wood.jpg'],
+    images: ['/images/hero-accessories.jpg', '/images/toys-wood.jpg'],
     shortDescription: {
       en: 'Hand-woven palm fibre on a wooden frame — climbing and balance work for every size.',
     },
@@ -514,7 +514,7 @@ export const products: Product[] = [
     accessoryGroup: 'aquarium',
     brand: 'Oasis Hydro',
     price: 420,
-    images: ['/images/supplies-aquarium.jpg', '/images/hero-aquarium.jpg'],
+    images: ['/images/hero-aquarium.jpg', '/images/supplies-aquarium.jpg'],
     shortDescription: {
       en: 'Programmable sunrise-to-moonlight LED bar paired with trace mineral water conditioner.',
     },

@@ -87,6 +87,10 @@ export function productMatchesQuery(product: Product, query: string): boolean {
   return searchScore(productIndexes.get(product.id)!, query) > 0;
 }
 
+export function birdMatchesQuery(bird: Bird, query: string): boolean {
+  return searchScore(birdIndexes.get(bird.id)!, query) > 0;
+}
+
 /** Habitats sized for a species, used by the bird ↔ habitat compatibility blocks. */
 export function compatibleHabitats(family: SpeciesFamily): Product[] {
   return products.filter(
@@ -168,31 +172,72 @@ export function pairedProductsForProduct(product: Product, limit = 3): Product[]
     .sort((a, b) => b.score - a.score || b.item.rating - a.item.rating);
 
   const picked: Product[] = [];
+  const seenIds = new Set<string>();
   const seenCategories = new Set<string>();
   const seenImages = new Set<string>();
+  const sourceImage = product.images[0] ?? '';
 
-  for (const { item } of scored) {
-    const primaryImage = item.images[0] ?? '';
-    if (!seenCategories.has(item.category) && (!primaryImage || !seenImages.has(primaryImage))) {
-      picked.push(item);
-      seenCategories.add(item.category);
-      if (primaryImage) seenImages.add(primaryImage);
-      if (picked.length === limit) return picked;
-    }
-  }
-
-  for (const { item } of scored) {
-    if (picked.some((existing) => existing.id === item.id)) continue;
-    if (!seenCategories.has(item.category)) {
-      picked.push(item);
-      seenCategories.add(item.category);
-      if (picked.length === limit) return picked;
-    }
-  }
-
-  for (const { item } of scored) {
-    if (picked.some((existing) => existing.id === item.id)) continue;
+  const pickItem = (item: Product) => {
     picked.push(item);
+    seenIds.add(item.id);
+    seenCategories.add(item.category);
+    const primaryImage = item.images[0] ?? '';
+    if (primaryImage) seenImages.add(primaryImage);
+  };
+
+  // Stage 1: distinct category, distinct image, and different from the current product image
+  for (const { item } of scored) {
+    if (seenIds.has(item.id)) continue;
+    const primaryImage = item.images[0] ?? '';
+    const freshImage = !primaryImage || (!seenImages.has(primaryImage) && primaryImage !== sourceImage);
+    if (!seenCategories.has(item.category) && freshImage) {
+      pickItem(item);
+      if (picked.length === limit) return picked;
+    }
+  }
+
+  // Stage 2: distinct category and unseen primary image across picks
+  for (const { item } of scored) {
+    if (seenIds.has(item.id)) continue;
+    const primaryImage = item.images[0] ?? '';
+    const unseenImage = !primaryImage || !seenImages.has(primaryImage);
+    if (!seenCategories.has(item.category) && unseenImage) {
+      pickItem(item);
+      if (picked.length === limit) return picked;
+    }
+  }
+
+  // Stage 3: any compatible candidate with an unseen image (preferring image != sourceImage)
+  for (const { item } of scored) {
+    if (seenIds.has(item.id)) continue;
+    const primaryImage = item.images[0] ?? '';
+    if (primaryImage && !seenImages.has(primaryImage) && primaryImage !== sourceImage) {
+      pickItem(item);
+      if (picked.length === limit) return picked;
+    }
+  }
+
+  for (const { item } of scored) {
+    if (seenIds.has(item.id)) continue;
+    const primaryImage = item.images[0] ?? '';
+    if (!primaryImage || !seenImages.has(primaryImage)) {
+      pickItem(item);
+      if (picked.length === limit) return picked;
+    }
+  }
+
+  // Stage 4: fallback only when fewer than `limit` unique-image candidates exist
+  for (const { item } of scored) {
+    if (seenIds.has(item.id)) continue;
+    if (!seenCategories.has(item.category)) {
+      pickItem(item);
+      if (picked.length === limit) return picked;
+    }
+  }
+
+  for (const { item } of scored) {
+    if (seenIds.has(item.id)) continue;
+    pickItem(item);
     if (picked.length === limit) break;
   }
 
@@ -212,9 +257,17 @@ export function pairedProductsForBird(bird: Bird, limit = 3): Product[] {
   );
 
   const picked: Product[] = [];
-  const pushUnique = (item: Product | undefined) => {
-    if (!item || picked.some((existing) => existing.id === item.id)) return;
+  const seenIds = new Set<string>();
+  const seenImages = new Set<string>();
+
+  const pushUnique = (item: Product | undefined, requireUniqueImage = true): boolean => {
+    if (!item || seenIds.has(item.id)) return false;
+    const primaryImage = item.images[0] ?? '';
+    if (requireUniqueImage && primaryImage && seenImages.has(primaryImage)) return false;
     picked.push(item);
+    seenIds.add(item.id);
+    if (primaryImage) seenImages.add(primaryImage);
+    return true;
   };
 
   // 1. Best compatible habitat for the species & bird size
@@ -233,7 +286,7 @@ export function pairedProductsForBird(bird: Bird, limit = 3): Product[] {
         b.rating;
       return bScore - aScore;
     });
-  pushUnique(habitats[0]);
+  pushUnique(habitats[0], true);
 
   // 2. Species- and size-matched nutrition
   const nutrition = avianProducts
@@ -255,7 +308,9 @@ export function pairedProductsForBird(bird: Bird, limit = 3): Product[] {
       }
       return bScore - aScore;
     });
-  pushUnique(nutrition[0]);
+  if (!nutrition.some((item) => pushUnique(item, true))) {
+    pushUnique(nutrition[0], false);
+  }
 
   // 3. Size-matched enrichment or mist care (e.g. eclectus / cockatiel mist care)
   const enrichmentOrCare = avianProducts
@@ -279,16 +334,19 @@ export function pairedProductsForBird(bird: Bird, limit = 3): Product[] {
       if (b.category === 'toys-enrichment') bScore += 4;
       return bScore - aScore;
     });
-  pushUnique(enrichmentOrCare[0]);
-
-  // Fill any remaining slots with distinct size-compatible avian products
-  for (const item of enrichmentOrCare.slice(1)) {
-    if (picked.length >= limit) break;
-    pushUnique(item);
+  if (!enrichmentOrCare.some((item) => pushUnique(item, true))) {
+    pushUnique(enrichmentOrCare[0], false);
   }
-  for (const item of nutrition.slice(1)) {
+
+  // Fill remaining slots with distinct-image compatible avian products first
+  const remainingPool = [...enrichmentOrCare, ...habitats, ...nutrition];
+  for (const item of remainingPool) {
     if (picked.length >= limit) break;
-    pushUnique(item);
+    pushUnique(item, true);
+  }
+  for (const item of remainingPool) {
+    if (picked.length >= limit) break;
+    pushUnique(item, false);
   }
 
   return picked.slice(0, limit);

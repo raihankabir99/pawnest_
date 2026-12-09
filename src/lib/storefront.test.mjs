@@ -189,14 +189,25 @@ test('ProductCard places compact Wishlist and Quick Bag icons at top-end without
   assert.match(cardSrc, /tabular-nums/);
 });
 
-test('ProductDetail and BirdDetail refine specs, variant selection, Pairs Well With matching, and protect live birds from cart', () => {
+import {
+  buildActiveFilterChips,
+  productMatchesSpecies,
+  reconcileFiltersForSpecies,
+  removeActiveFilterChip,
+  speciesSupportsSizes,
+} from './shopFilters.mjs';
+
+test('ProductDetail displays bird-size compatibility without fake variant state, keeps mobile Check gated behind justAdded, and BirdDetail protects live birds', () => {
   const productDetailSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/ProductDetail.tsx'), 'utf8');
   assert.match(productDetailSrc, /pairedProductsForProduct/);
-  assert.match(productDetailSrc, /selectedSize/);
-  assert.match(productDetailSrc, /aria-pressed=\{active\}/);
+  assert.doesNotMatch(productDetailSrc, /selectedSize/);
+  assert.match(productDetailSrc, /sizeLabels\[size\]/);
   assert.match(productDetailSrc, /disabled=\{outOfStock\}/);
   assert.match(productDetailSrc, /product\.rating > 0 && product\.reviewCount > 0/);
   assert.match(productDetailSrc, /sm:grid-cols-2/);
+  const mobileStickySection = productDetailSrc.split('Thumb-friendly sticky purchase bar')[1] ?? '';
+  assert.match(mobileStickySection, /justAdded \? \(\s*<Check/);
+  assert.match(mobileStickySection, /<Plus/);
 
   const birdDetailSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/BirdDetail.tsx'), 'utf8');
   assert.match(birdDetailSrc, /pairedProductsForBird/);
@@ -208,12 +219,16 @@ test('ProductDetail and BirdDetail refine specs, variant selection, Pairs Well W
   const catalogSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/lib/searchCatalog.ts'), 'utf8');
   assert.match(catalogSrc, /export function pairedProductsForProduct/);
   assert.match(catalogSrc, /export function pairedProductsForBird/);
+  assert.match(catalogSrc, /export function birdMatchesQuery/);
+  assert.match(catalogSrc, /seenImages/);
   assert.match(catalogSrc, /sharesBirdSize/);
 
   const productsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/data/products.ts'), 'utf8');
   assert.doesNotMatch(productsSrc, /\['\/images\/nutrition-bowls\.jpg',\s*'\/images\/nutrition-bowls\.jpg'\]/);
   assert.doesNotMatch(productsSrc, /\['\/images\/care-kit\.jpg',\s*'\/images\/habitat-tower\.jpg'\]/);
   assert.doesNotMatch(productsSrc, /\['\/images\/habitat-aviary\.jpg',\s*'\/images\/habitat-tower\.jpg'\]/);
+  assert.match(productsSrc, /id:\s*'palm-rope-swing'[\s\S]*?images:\s*\['\/images\/hero-accessories\.jpg'/);
+  assert.match(productsSrc, /id:\s*'full-spectrum-aquarium-led'[\s\S]*?images:\s*\['\/images\/hero-aquarium\.jpg'/);
 
   const enSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/translations.ts'), 'utf8');
   assert.match(enSrc, /related:\s*\{\s*en:\s*'Pairs Well With'\s*\}/);
@@ -221,7 +236,17 @@ test('ProductDetail and BirdDetail refine specs, variant selection, Pairs Well W
 
   const arSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/ar.ts'), 'utf8');
   assert.doesNotMatch(arSrc, /يكمل هذا الاختيار/);
-  for (const key of ['product.related', 'product.sizesTitle', 'habitats.compatible', 'birdPage.specsTitle', 'birdPage.pairsWellSub']) {
+  for (const key of [
+    'product.related',
+    'product.sizesTitle',
+    'habitats.compatible',
+    'birdPage.specsTitle',
+    'birdPage.pairsWellSub',
+    'shop.searchPlaceholder',
+    'shop.activeFilters',
+    'shop.priceMinLabel',
+    'shop.priceMaxLabel',
+  ]) {
     assert.ok(arSrc.includes(`'${key}'`), `Missing Arabic translation for ${key}`);
   }
 
@@ -237,5 +262,115 @@ test('ProductDetail and BirdDetail refine specs, variant selection, Pairs Well W
     assert.ok(contentArSrc.includes(title), `Missing Arabic product copy for ${title}`);
   }
 });
+
+test('shopFilters reconciles contradictory filters on species tab switch and removes active chips individually', () => {
+  const sampleCatalog = [
+    { category: 'cages-habitats', brand: 'PawNest Atelier', speciesGroup: 'birds', sizes: ['medium', 'large'] },
+    { category: 'aquarium-fish', brand: 'Oasis Aqua', speciesGroup: 'aquarium-fish', accessoryGroup: 'aquarium' },
+    { category: 'tortoises', brand: 'Terra Sanctuary', speciesGroup: 'tortoises', accessoryGroup: 'tortoises' },
+    { category: 'accessories', brand: 'Al Ahsa Craft', speciesGroup: 'birds', accessoryGroup: 'birds', sizes: ['small'] },
+  ];
+
+  assert.equal(speciesSupportsSizes('birds', sampleCatalog), true);
+  assert.equal(speciesSupportsSizes('aquarium-fish', sampleCatalog), false);
+  assert.equal(speciesSupportsSizes('tortoises', sampleCatalog), false);
+  assert.equal(productMatchesSpecies(sampleCatalog[1], 'aquarium-fish'), true);
+  assert.equal(productMatchesSpecies(sampleCatalog[0], 'aquarium-fish'), false);
+
+  const switchedToAquarium = reconcileFiltersForSpecies(
+    'aquarium-fish',
+    {
+      species: 'all',
+      group: 'birds',
+      categories: ['cages-habitats', 'aquarium-fish'],
+      sizes: ['large'],
+      brands: ['PawNest Atelier', 'Oasis Aqua'],
+      maxPrice: 1500,
+      inStockOnly: true,
+    },
+    sampleCatalog,
+    2500,
+  );
+  assert.deepEqual(switchedToAquarium, {
+    species: 'aquarium-fish',
+    group: 'all',
+    categories: ['aquarium-fish'],
+    sizes: [],
+    brands: ['Oasis Aqua'],
+    maxPrice: 1500,
+    inStockOnly: true,
+  });
+
+  const switchedToBirds = reconcileFiltersForSpecies(
+    'birds',
+    {
+      species: 'all',
+      group: 'aquarium',
+      categories: ['cages-habitats'],
+      sizes: ['small', 'medium'],
+      brands: ['PawNest Atelier'],
+      maxPrice: 900,
+      inStockOnly: true,
+    },
+    sampleCatalog,
+    2500,
+  );
+  assert.deepEqual(switchedToBirds, {
+    species: 'birds',
+    group: 'all',
+    categories: [],
+    sizes: ['small', 'medium'],
+    brands: [],
+    maxPrice: 2500,
+    inStockOnly: false,
+  });
+
+  const chips = buildActiveFilterChips({
+    species: 'accessories',
+    group: 'birds',
+    categories: ['cages-habitats'],
+    sizes: ['medium'],
+    brands: ['PawNest Atelier'],
+    maxPrice: 1200,
+    maxBound: 2500,
+    inStockOnly: true,
+    query: 'aviary',
+  });
+  assert.equal(chips.length, 7);
+
+  const afterRemoveSize = removeActiveFilterChip(
+    {
+      species: 'accessories',
+      group: 'birds',
+      categories: ['cages-habitats'],
+      sizes: ['medium'],
+      brands: ['PawNest Atelier'],
+      maxPrice: 1200,
+      inStockOnly: true,
+      query: 'aviary',
+    },
+    { id: 'size:medium', kind: 'size', value: 'medium' },
+    2500,
+  );
+  assert.deepEqual(afterRemoveSize.sizes, []);
+  assert.deepEqual(afterRemoveSize.categories, ['cages-habitats']);
+  assert.equal(afterRemoveSize.query, 'aviary');
+  assert.equal(afterRemoveSize.maxPrice, 1200);
+});
+
+test('Shop and FaqAccordion preserve search sync, active filter chips, and cautious unverified policy wording', () => {
+  const shopSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/Shop.tsx'), 'utf8');
+  assert.match(shopSrc, /id="shop-quick-search"/);
+  assert.match(shopSrc, /activeChips\.length/);
+  assert.match(shopSrc, /removeChip\(chip\)/);
+  assert.match(shopSrc, /reconcileFiltersForSpecies/);
+  assert.doesNotMatch(shopSrc, /Live freshwater stock is confirmed weekly/);
+
+  const faqSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/FaqAccordion.tsx'), 'utf8');
+  assert.doesNotMatch(faqSrc, /including cash, mada, or bank transfer/i);
+  assert.doesNotMatch(faqSrc, /confirmed weekly/i);
+  assert.doesNotMatch(faqSrc, /guaranteed written/i);
+});
+
 
 

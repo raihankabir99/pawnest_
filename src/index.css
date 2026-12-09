@@ -256,29 +256,35 @@
 input[type='range'].range-gold {
   -webkit-appearance: none;
   appearance: none;
-  height: 3px;
+  height: 6px;
+  padding-block: 10px;
+  background-clip: content-box;
   border-radius: 999px;
-  background: #e2dbd0;
+  background-color: #e2dbd0;
   width: 100%;
+  cursor: pointer;
+  touch-action: pan-y;
 }
 
 input[type='range'].range-gold::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  height: 18px;
-  width: 18px;
+  height: 22px;
+  width: 22px;
   border-radius: 50%;
   background: #0e3b2e;
   border: 2px solid #c5a059;
+  box-shadow: 0 2px 6px rgba(8, 42, 32, 0.22);
   cursor: pointer;
 }
 
 input[type='range'].range-gold::-moz-range-thumb {
-  height: 16px;
-  width: 16px;
+  height: 20px;
+  width: 20px;
   border-radius: 50%;
   background: #0e3b2e;
   border: 2px solid #c5a059;
+  box-shadow: 0 2px 6px rgba(8, 42, 32, 0.22);
   cursor: pointer;
 }
 

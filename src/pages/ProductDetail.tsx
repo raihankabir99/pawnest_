@@ -10,7 +10,6 @@ import { discountPercent, formatSAR } from '../lib/format';
 import { waLink, waMessages } from '../lib/whatsapp';
 import { breadcrumbJsonLd, useDocumentMeta } from '../lib/meta';
 import { useTrackView } from '../lib/recentlyViewed';
-import type { BirdSize } from '../types';
 import ProductCard from '../components/ui/ProductCard';
 import QuantityStepper from '../components/ui/QuantityStepper';
 import Arrow from '../components/ui/Arrow';
@@ -27,7 +26,6 @@ export default function ProductDetail() {
 
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [selectedSize, setSelectedSize] = useState<BirdSize | undefined>(product?.sizes?.[0]);
   const [zoom, setZoom] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const addedTimerRef = useRef<number | undefined>(undefined);
@@ -36,10 +34,9 @@ export default function ProductDetail() {
     window.scrollTo({ top: 0, behavior: 'auto' });
     setActiveImage(0);
     setQuantity(1);
-    setSelectedSize(product?.sizes?.[0]);
     setZoom(false);
     setJustAdded(false);
-  }, [id, product?.sizes]);
+  }, [id]);
 
   useEffect(() => () => window.clearTimeout(addedTimerRef.current), []);
 
@@ -125,7 +122,7 @@ export default function ProductDetail() {
   };
 
   const whatsappText = waMessages.product(
-    selectedSize ? `${productName} (${L(sizeLabels[selectedSize])})` : productName,
+    productName,
     product.sku,
     formatSAR(product.price),
   );
@@ -303,27 +300,19 @@ export default function ProductDetail() {
             </div>
 
             {product.sizes && product.sizes.length > 0 && (
-              <div className="mt-5">
-                <p className="field-label">{t('product.sizesTitle')}</p>
-                <div className="flex flex-wrap gap-2" role="group" aria-label={t('product.sizesTitle')}>
-                  {product.sizes.map((size) => {
-                    const active = selectedSize === size;
-                    return (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => setSelectedSize(size)}
-                        aria-pressed={active}
-                        className={`inline-flex min-h-[38px] items-center rounded-full border px-4 py-1.5 text-[12px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
-                          active
-                            ? 'border-emerald bg-emerald text-ivory shadow-sm'
-                            : 'border-hairline bg-white text-ink/80 hover:border-emerald/45 hover:text-emerald'
-                        }`}
-                      >
-                        {L(sizeLabels[size])}
-                      </button>
-                    );
-                  })}
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone">
+                  {t('product.sizesTitle')}:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {product.sizes.map((size) => (
+                    <span
+                      key={size}
+                      className="inline-flex items-center rounded-full border border-hairline bg-white px-3 py-1 text-[11.5px] font-medium text-ink"
+                    >
+                      {L(sizeLabels[size])}
+                    </span>
+                  ))}
                 </div>
               </div>
             )}
@@ -500,8 +489,16 @@ export default function ProductDetail() {
                 : 'bg-emerald text-ivory hover:bg-emerald-deep'
             }`}
           >
-            {!outOfStock && <Check className="h-4 w-4" aria-hidden="true" />}
-            {outOfStock ? t('common.outOfStock') : t('product.stickyLabel')}
+            {justAdded ? (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            ) : !outOfStock ? (
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            ) : null}
+            {outOfStock
+              ? t('common.outOfStock')
+              : justAdded
+                ? t('common.added')
+                : t('product.addToCart')}
           </button>
           <span className="flex h-11 shrink-0 items-center rounded-full border border-hairline px-3 text-[11px] tabular-nums text-stone">
             {t('common.qty')} {quantity}

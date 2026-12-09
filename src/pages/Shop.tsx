@@ -1,12 +1,20 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, useTransition } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { SearchX, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { Search, SearchX, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import type { AccessoryGroup, BirdSize, CategoryId, UnifiedShopSpecies } from '../types';
 import { useLocale } from '../context/LocaleContext';
-import { birds, familyLabels } from '../data/birds';
+import { birds } from '../data/birds';
 import { brands, categoryLabels, priceBounds, products, sizeLabels } from '../data/products';
 import { formatSAR } from '../lib/format';
-import { productMatchesQuery } from '../lib/searchCatalog';
+import { birdMatchesQuery, productMatchesQuery } from '../lib/searchCatalog';
+import {
+  buildActiveFilterChips,
+  productMatchesSpecies,
+  reconcileFiltersForSpecies,
+  removeActiveFilterChip,
+  speciesSupportsSizes,
+  type ActiveFilterChip,
+} from '../lib/shopFilters.mjs';
 import { useStorefrontConfig } from '../lib/storefrontConfig';
 import { useDismiss } from '../lib/useDismiss';
 import { useDocumentMeta } from '../lib/meta';
@@ -40,13 +48,6 @@ const ACCESSORY_GROUPS: Array<{ id: AccessoryGroup | 'all'; label: { en: string;
   { id: 'tortoises', label: { en: 'Tortoise Accessories', ar: 'إكسسوارات السلاحف' } },
 ];
 
-const CATEGORY_COUNTS = new Map<CategoryId, number>(
-  SUPPLY_CATEGORY_IDS.map((categoryId) => [
-    categoryId,
-    products.filter((product) => product.category === categoryId).length,
-  ]),
-);
-
 function parseSpeciesParam(value: string | null): UnifiedShopSpecies {
   if (
     value === 'all' ||
@@ -78,6 +79,7 @@ export default function Shop() {
   const query = searchParams.get('q') ?? '';
   const [isPending, startTransition] = useTransition();
 
+  const [searchInput, setSearchInput] = useState(query);
   const [selectedSpecies, setSelectedSpecies] = useState<UnifiedShopSpecies>(speciesParam);
   const [selectedGroup, setSelectedGroup] = useState<AccessoryGroup | 'all'>(groupParam);
   const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>(
@@ -115,6 +117,10 @@ export default function Shop() {
   });
 
   useEffect(() => {
+    setSearchInput(query);
+  }, [query]);
+
+  useEffect(() => {
     setSelectedSpecies(speciesParam);
   }, [speciesParam]);
 
@@ -133,13 +139,64 @@ export default function Shop() {
     return active.length > 0 ? active : shopCategories;
   }, [shopCategories]);
 
-  const selectSpeciesTab = (nextSpecies: UnifiedShopSpecies) => {
-    startTransition(() => {
-      setSelectedSpecies(nextSpecies);
-      if (nextSpecies !== 'accessories') {
-        setSelectedGroup('all');
+  const syncCategoryUrlParam = useCallback(
+    (next: URLSearchParams, nextCategories: CategoryId[]) => {
+      if (nextCategories.length === 1) {
+        next.set('category', nextCategories[0]);
+      } else {
+        next.delete('category');
       }
+    },
+    [],
+  );
+
+  const handleSearchChange = (value: string) => {
+    setSearchInput(value);
+    const next = new URLSearchParams(searchParams);
+    if (value.trim()) {
+      next.set('q', value);
+    } else {
+      next.delete('q');
+    }
+    startTransition(() => {
+      setSearchParams(next, { replace: true });
     });
+  };
+
+  const clearSearchQuery = () => {
+    setSearchInput('');
+    const next = new URLSearchParams(searchParams);
+    next.delete('q');
+    setSearchParams(next, { replace: true });
+  };
+
+  const selectSpeciesTab = (nextSpecies: UnifiedShopSpecies) => {
+    const reconciled = reconcileFiltersForSpecies(
+      nextSpecies,
+      {
+        species: selectedSpecies,
+        group: selectedGroup,
+        categories: selectedCategories,
+        sizes: selectedSizes,
+        brands: selectedBrands,
+        maxPrice,
+        inStockOnly,
+        query,
+      },
+      products,
+      priceBounds.max,
+    );
+
+    startTransition(() => {
+      setSelectedSpecies(reconciled.species);
+      setSelectedGroup(reconciled.group);
+      setSelectedCategories(reconciled.categories);
+      setSelectedSizes(reconciled.sizes);
+      setSelectedBrands(reconciled.brands);
+      setMaxPrice(reconciled.maxPrice);
+      setInStockOnly(reconciled.inStockOnly);
+    });
+
     const next = new URLSearchParams(searchParams);
     if (nextSpecies === 'all') {
       next.delete('species');
@@ -148,24 +205,51 @@ export default function Shop() {
       next.set('species', nextSpecies);
       if (nextSpecies !== 'accessories') next.delete('group');
     }
+    syncCategoryUrlParam(next, reconciled.categories);
     setSearchParams(next, { replace: true });
   };
 
   const selectAccessoryGroup = (group: AccessoryGroup | 'all') => {
-    startTransition(() => setSelectedGroup(group));
+    const reconciled = reconcileFiltersForSpecies(
+      'accessories',
+      {
+        species: 'accessories',
+        group,
+        categories: selectedCategories,
+        sizes: selectedSizes,
+        brands: selectedBrands,
+        maxPrice,
+        inStockOnly,
+        query,
+      },
+      products,
+      priceBounds.max,
+    );
+
+    startTransition(() => {
+      setSelectedSpecies('accessories');
+      setSelectedGroup(group);
+      setSelectedCategories(reconciled.categories);
+      setSelectedBrands(reconciled.brands);
+    });
+
     const next = new URLSearchParams(searchParams);
     next.set('species', 'accessories');
     if (group === 'all') next.delete('group');
     else next.set('group', group);
+    syncCategoryUrlParam(next, reconciled.categories);
     setSearchParams(next, { replace: true });
   };
 
-  const toggleCategory = (id: CategoryId) =>
-    startTransition(() =>
-      setSelectedCategories((prev) =>
-        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-      ),
-    );
+  const toggleCategory = (id: CategoryId) => {
+    const nextCategories = selectedCategories.includes(id)
+      ? selectedCategories.filter((item) => item !== id)
+      : [...selectedCategories, id];
+    startTransition(() => setSelectedCategories(nextCategories));
+    const next = new URLSearchParams(searchParams);
+    syncCategoryUrlParam(next, nextCategories);
+    setSearchParams(next, { replace: true });
+  };
 
   const toggleSize = (size: BirdSize) =>
     startTransition(() =>
@@ -182,6 +266,7 @@ export default function Shop() {
     );
 
   const reset = () => {
+    setSearchInput('');
     startTransition(() => {
       setSelectedSpecies('all');
       setSelectedGroup('all');
@@ -202,34 +287,103 @@ export default function Shop() {
     }
   };
 
-  const activeCount =
-    selectedCategories.length +
-    selectedSizes.length +
-    selectedBrands.length +
-    (selectedSpecies !== 'all' ? 1 : 0) +
-    (selectedGroup !== 'all' ? 1 : 0) +
-    (inStockOnly ? 1 : 0) +
-    (maxPrice < priceBounds.max ? 1 : 0) +
-    (query ? 1 : 0);
+  const removeChip = (chip: ActiveFilterChip) => {
+    const nextState = removeActiveFilterChip(
+      {
+        species: selectedSpecies,
+        group: selectedGroup,
+        categories: selectedCategories,
+        sizes: selectedSizes,
+        brands: selectedBrands,
+        maxPrice,
+        inStockOnly,
+        query,
+      },
+      chip,
+      priceBounds.max,
+    );
+
+    if (chip.kind === 'query') {
+      setSearchInput('');
+    }
+    startTransition(() => {
+      setSelectedGroup(nextState.group);
+      setSelectedCategories(nextState.categories);
+      setSelectedSizes(nextState.sizes);
+      setSelectedBrands(nextState.brands);
+      setMaxPrice(nextState.maxPrice);
+      setInStockOnly(nextState.inStockOnly);
+    });
+
+    if (chip.kind === 'query' || chip.kind === 'group' || chip.kind === 'category') {
+      const next = new URLSearchParams(searchParams);
+      if (chip.kind === 'query') next.delete('q');
+      if (chip.kind === 'group') next.delete('group');
+      if (chip.kind === 'category') syncCategoryUrlParam(next, nextState.categories);
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const activeChips = useMemo(
+    () =>
+      buildActiveFilterChips({
+        species: selectedSpecies,
+        group: selectedGroup,
+        categories: selectedCategories,
+        sizes: selectedSizes,
+        brands: selectedBrands,
+        maxPrice,
+        maxBound: priceBounds.max,
+        inStockOnly,
+        query,
+      }),
+    [
+      selectedSpecies,
+      selectedGroup,
+      selectedCategories,
+      selectedSizes,
+      selectedBrands,
+      maxPrice,
+      inStockOnly,
+      query,
+    ],
+  );
+
+  const activeCount = activeChips.length;
+  const isBirdsTab = selectedSpecies === 'birds';
+
+  const scopedSupplyProducts = useMemo(
+    () =>
+      selectedSpecies === 'birds'
+        ? []
+        : products.filter((product) =>
+            productMatchesSpecies(product, selectedSpecies, selectedGroup),
+          ),
+    [selectedSpecies, selectedGroup],
+  );
+
+  const availableCategories = useMemo(
+    () =>
+      SUPPLY_CATEGORY_IDS.map((categoryId) => ({
+        id: categoryId,
+        count: scopedSupplyProducts.filter((product) => product.category === categoryId).length,
+      })).filter((entry) => entry.count > 0),
+    [scopedSupplyProducts],
+  );
+
+  const availableBrands = useMemo(() => {
+    const brandSet = new Set(scopedSupplyProducts.map((product) => product.brand));
+    return brands.filter((brand) => brandSet.has(brand));
+  }, [scopedSupplyProducts]);
+
+  const showSizesFilter = useMemo(
+    () => speciesSupportsSizes(selectedSpecies, products),
+    [selectedSpecies],
+  );
 
   const filteredProducts = useMemo(() => {
     const list = products.filter((product) => {
-      if (selectedSpecies === 'aquarium-fish') {
-        const matchesAquarium =
-          product.speciesGroup === 'aquarium-fish' ||
-          product.category === 'aquarium-fish' ||
-          product.accessoryGroup === 'aquarium';
-        if (!matchesAquarium) return false;
-      } else if (selectedSpecies === 'tortoises') {
-        const matchesTortoise =
-          product.speciesGroup === 'tortoises' ||
-          product.category === 'tortoises' ||
-          product.accessoryGroup === 'tortoises';
-        if (!matchesTortoise) return false;
-      } else if (selectedSpecies === 'accessories') {
-        if (selectedGroup !== 'all' && product.accessoryGroup !== selectedGroup) return false;
-      }
-
+      if (!productMatchesSpecies(product, selectedSpecies, selectedGroup)) return false;
       if (selectedCategories.length && !selectedCategories.includes(product.category)) return false;
       if (selectedSizes.length && !(product.sizes ?? []).some((size) => selectedSizes.includes(size)))
         return false;
@@ -263,50 +417,49 @@ export default function Shop() {
   ]);
 
   const filteredBirds = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const trimmed = query.trim();
     return birds.filter((bird) => {
       if (selectedSizes.length && !selectedSizes.includes(bird.size)) return false;
-      if (!needle) return true;
-      return (
-        bird.name.en.toLowerCase().includes(needle) ||
-        (bird.name.ar ?? '').includes(needle) ||
-        bird.latinName.toLowerCase().includes(needle) ||
-        familyLabels[bird.family].en.toLowerCase().includes(needle) ||
-        bird.summary.en.toLowerCase().includes(needle)
-      );
+      if (!trimmed) return true;
+      return birdMatchesQuery(bird, trimmed);
     });
   }, [selectedSizes, query]);
 
   const pickSuggestion = (term: string) => {
+    setSearchInput(term);
     const next = new URLSearchParams(searchParams);
     next.set('q', term);
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
   };
 
-  const filtersPanel = (
-    <div className="space-y-6">
-      <fieldset>
-        <legend className="field-label">{t('shop.category')}</legend>
-        <div className="space-y-2">
-          {SUPPLY_CATEGORY_IDS.map((categoryId) => (
-            <label
-              key={categoryId}
-              className="flex cursor-pointer items-center gap-2.5 text-[12px] text-ink/80"
-            >
-              <input
-                type="checkbox"
-                checked={selectedCategories.includes(categoryId)}
-                onChange={() => toggleCategory(categoryId)}
-                className="h-4 w-4 rounded border-hairline accent-[#0E3B2E]"
-              />
-              <span className="flex-1">{L(categoryLabels[categoryId])}</span>
-              <span className="text-[10px] text-stone">{CATEGORY_COUNTS.get(categoryId) ?? 0}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+  const renderChipLabel = (chip: ActiveFilterChip): string => {
+    switch (chip.kind) {
+      case 'query':
+        return `“${chip.value}”`;
+      case 'group': {
+        const match = ACCESSORY_GROUPS.find((item) => item.id === chip.value);
+        return match ? L(match.label) : chip.value;
+      }
+      case 'category':
+        return L(categoryLabels[chip.value]);
+      case 'size':
+        return `${t('shop.birdSize')}: ${L(sizeLabels[chip.value])}`;
+      case 'brand':
+        return chip.value;
+      case 'price':
+        return `${t('shop.priceMaxLabel')}: ${formatSAR(Number(chip.value))}`;
+      case 'inStock':
+        return t('shop.inStockOnly');
+    }
+  };
 
-      <fieldset className="border-t border-hairline pt-5">
+  const filtersPanel = isBirdsTab ? (
+    <div className="space-y-5">
+      <p className="rounded-xl border border-hairline bg-sand/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-stone">
+        {t('shop.birdsFilterNote')}
+      </p>
+
+      <fieldset>
         <legend className="field-label">{t('shop.birdSize')}</legend>
         <div className="flex flex-wrap gap-2">
           {SIZES.map((size) => (
@@ -327,38 +480,104 @@ export default function Shop() {
         </div>
       </fieldset>
 
-      <fieldset className="border-t border-hairline pt-5">
-        <legend className="field-label">{t('shop.brand')}</legend>
-        <div className="space-y-2">
-          {brands.map((brand) => (
-            <label key={brand} className="flex cursor-pointer items-center gap-2.5 text-[12px] text-ink/80">
-              <input
-                type="checkbox"
-                checked={selectedBrands.includes(brand)}
-                onChange={() => toggleBrand(brand)}
-                className="h-4 w-4 rounded border-hairline accent-[#0E3B2E]"
-              />
-              {brand}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {activeCount > 0 && (
+        <button
+          type="button"
+          onClick={reset}
+          className="w-full rounded-full border border-hairline py-2.5 text-[11.5px] font-semibold text-stone transition hover:border-emerald/40 hover:text-emerald"
+        >
+          {t('common.clearAll')}
+        </button>
+      )}
+    </div>
+  ) : (
+    <div className="space-y-6">
+      {availableCategories.length > 0 && (
+        <fieldset>
+          <legend className="field-label">{t('shop.category')}</legend>
+          <div className="space-y-2">
+            {availableCategories.map(({ id: categoryId, count }) => (
+              <label
+                key={categoryId}
+                className="flex cursor-pointer items-center gap-2.5 text-[12px] text-ink/80"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedCategories.includes(categoryId)}
+                  onChange={() => toggleCategory(categoryId)}
+                  className="h-4 w-4 rounded border-hairline accent-[#0E3B2E]"
+                />
+                <span className="flex-1">{L(categoryLabels[categoryId])}</span>
+                <span className="text-[10px] tabular-nums text-stone">{count}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {showSizesFilter && (
+        <fieldset className={availableCategories.length > 0 ? 'border-t border-hairline pt-5' : ''}>
+          <legend className="field-label">{t('shop.birdSize')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {SIZES.map((size) => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => toggleSize(size)}
+                aria-pressed={selectedSizes.includes(size)}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                  selectedSizes.includes(size)
+                    ? 'border-emerald bg-emerald text-ivory'
+                    : 'border-hairline bg-white text-stone hover:border-emerald/40'
+                }`}
+              >
+                {L(sizeLabels[size])}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {availableBrands.length > 0 && (
+        <fieldset className="border-t border-hairline pt-5">
+          <legend className="field-label">{t('shop.brand')}</legend>
+          <div className="space-y-2">
+            {availableBrands.map((brand) => (
+              <label key={brand} className="flex cursor-pointer items-center gap-2.5 text-[12px] text-ink/80">
+                <input
+                  type="checkbox"
+                  checked={selectedBrands.includes(brand)}
+                  onChange={() => toggleBrand(brand)}
+                  className="h-4 w-4 rounded border-hairline accent-[#0E3B2E]"
+                />
+                <span>{brand}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset className="border-t border-hairline pt-5">
         <legend className="field-label">{t('shop.price')}</legend>
-        <input
-          type="range"
-          min={priceBounds.min}
-          max={priceBounds.max}
-          step={50}
-          value={maxPrice}
-          onChange={(event) => setMaxPrice(Number(event.target.value))}
-          className="range-gold"
-          aria-label={t('shop.price')}
-        />
-        <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums text-stone">
-          <span>{formatSAR(priceBounds.min)}</span>
-          <span className="font-semibold text-emerald">{formatSAR(maxPrice)}</span>
+        <div className="flex min-h-[36px] items-center">
+          <input
+            type="range"
+            min={priceBounds.min}
+            max={priceBounds.max}
+            step={50}
+            value={maxPrice}
+            onChange={(event) => setMaxPrice(Number(event.target.value))}
+            className="range-gold"
+            aria-label={t('shop.price')}
+          />
+        </div>
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] tabular-nums text-stone">
+          <span>
+            {t('shop.priceMinLabel')}: <strong className="font-medium text-ink">{formatSAR(priceBounds.min)}</strong>
+          </span>
+          <span className="font-semibold text-emerald">
+            {t('shop.priceMaxLabel')}: {formatSAR(maxPrice)}
+          </span>
         </div>
       </fieldset>
 
@@ -369,7 +588,7 @@ export default function Shop() {
           onChange={(event) => setInStockOnly(event.target.checked)}
           className="h-4 w-4 rounded border-hairline accent-[#0E3B2E]"
         />
-        {t('shop.inStockOnly')}
+        <span>{t('shop.inStockOnly')}</span>
       </label>
 
       <button
@@ -382,8 +601,6 @@ export default function Shop() {
     </div>
   );
 
-  const isBirdsTab = selectedSpecies === 'birds';
-
   return (
     <>
       <PageHero eyebrow={t('shop.eyebrow')} title={t('shop.title')} subtitle={t('shop.subtitle')} />
@@ -393,7 +610,7 @@ export default function Shop() {
         <div
           role="tablist"
           aria-label={L({ en: 'Browse shop by species', ar: 'تصفح المتجر حسب النوع' })}
-          className="mb-5 flex items-center gap-2 overflow-x-auto pb-1"
+          className="hide-scrollbar -mx-1 mb-5 flex items-center gap-2 overflow-x-auto px-1 pb-1"
         >
           {visibleTabs.map((tab) => {
             const active = selectedSpecies === tab.id;
@@ -418,7 +635,7 @@ export default function Shop() {
 
         {/* Accessory sub-group filter bar when Accessories tab is active */}
         {selectedSpecies === 'accessories' && (
-          <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-hairline bg-white px-4 py-3">
+          <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-hairline bg-white px-4 py-3">
             <span className="text-[11px] font-semibold text-stone">
               {L({ en: 'Accessory Shelf:', ar: 'قسم الإكسسوارات:' })}
             </span>
@@ -442,86 +659,132 @@ export default function Shop() {
           </div>
         )}
 
-        {query && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-white px-4 py-2.5 text-[11.5px] text-stone">
-            <span>
-              {L({ en: 'Results for', ar: 'نتائج البحث عن' })}:{' '}
-              <strong className="text-ink">{query}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const next = new URLSearchParams(searchParams);
-                next.delete('q');
-                setSearchParams(next);
-              }}
-              className="ms-auto inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald"
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
-              {t('common.clearAll')}
-            </button>
-          </div>
-        )}
-
         <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-          <aside className="hidden lg:block">
+          <aside className="hidden min-w-0 lg:block">
             <div className="sticky top-24 rounded-2xl border border-hairline bg-white p-5">
               {filtersPanel}
             </div>
           </aside>
 
-          <div>
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[12px] text-stone">
-                {isBirdsTab ? (
-                  <>
-                    {t('shop.showing')}{' '}
-                    <strong className="font-semibold text-ink">{filteredBirds.length}</strong>{' '}
-                    {t('shop.of')} {birds.length} {L({ en: 'birds', ar: 'طائر' })}
-                  </>
-                ) : (
-                  <>
-                    {t('shop.showing')}{' '}
-                    <strong className="font-semibold text-ink">{filteredProducts.length}</strong>{' '}
-                    {t('shop.of')} {products.length} {t('shop.products')}
-                  </>
-                )}
-              </p>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFiltersOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-full border border-hairline bg-white px-4 py-2.5 text-[11.5px] font-semibold text-emerald lg:hidden"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('common.filters')}
-                  {activeCount > 0 && (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald text-[9px] text-ivory">
-                      {activeCount}
-                    </span>
-                  )}
-                </button>
-
-                {!isBirdsTab && (
-                  <>
-                    <label htmlFor="sort" className="sr-only">
-                      {t('common.sortBy')}
-                    </label>
-                    <select
-                      id="sort"
-                      value={sort}
-                      onChange={(event) => setSort(event.target.value as SortKey)}
-                      className="rounded-full border border-hairline bg-white px-4 py-2.5 text-[11.5px] font-medium text-ink focus:border-emerald focus:outline-none"
+          <div className="min-w-0">
+            {/* Quick-search + result count + mobile filters + sort */}
+            <div className="mb-4 space-y-3">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative min-w-0 flex-1 sm:max-w-md">
+                  <label htmlFor="shop-quick-search" className="sr-only">
+                    {t('shop.searchLabel')}
+                  </label>
+                  <Search
+                    className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-ink"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="shop-quick-search"
+                    type="search"
+                    value={searchInput}
+                    onChange={(event) => handleSearchChange(event.target.value)}
+                    placeholder={t('shop.searchPlaceholder')}
+                    aria-label={t('shop.searchLabel')}
+                    className="h-11 w-full rounded-full border border-hairline bg-white pe-10 ps-10 text-[12.5px] text-ink placeholder:text-stone/65 focus:border-emerald focus:outline-none focus:ring-2 focus:ring-emerald/10"
+                  />
+                  {searchInput && (
+                    <button
+                      type="button"
+                      onClick={clearSearchQuery}
+                      aria-label={t('shop.clearSearch')}
+                      className="absolute end-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-stone transition hover:bg-sand hover:text-emerald"
                     >
-                      <option value="featured">{t('shop.sortFeatured')}</option>
-                      <option value="price-asc">{t('shop.sortPriceAsc')}</option>
-                      <option value="price-desc">{t('shop.sortPriceDesc')}</option>
-                      <option value="rating">{t('shop.sortRating')}</option>
-                    </select>
-                  </>
-                )}
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setFiltersOpen(true)}
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-hairline bg-white px-4 text-[11.5px] font-semibold text-emerald transition hover:border-emerald/40 lg:hidden"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t('common.filters')}</span>
+                    {activeCount > 0 && (
+                      <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-emerald px-1 text-[9.5px] tabular-nums text-ivory">
+                        {activeCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {!isBirdsTab && (
+                    <>
+                      <label htmlFor="sort" className="sr-only">
+                        {t('common.sortBy')}
+                      </label>
+                      <select
+                        id="sort"
+                        value={sort}
+                        onChange={(event) => setSort(event.target.value as SortKey)}
+                        className="h-10 rounded-full border border-hairline bg-white px-4 text-[11.5px] font-medium text-ink focus:border-emerald focus:outline-none"
+                      >
+                        <option value="featured">{t('shop.sortFeatured')}</option>
+                        <option value="price-asc">{t('shop.sortPriceAsc')}</option>
+                        <option value="price-desc">{t('shop.sortPriceDesc')}</option>
+                        <option value="rating">{t('shop.sortRating')}</option>
+                      </select>
+                    </>
+                  )}
+                </div>
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12px] text-stone">
+                  {isBirdsTab ? (
+                    <>
+                      {t('shop.showing')}{' '}
+                      <strong className="font-semibold tabular-nums text-ink">{filteredBirds.length}</strong>{' '}
+                      {t('shop.of')} {birds.length} {L({ en: 'birds', ar: 'طائر' })}
+                    </>
+                  ) : (
+                    <>
+                      {t('shop.showing')}{' '}
+                      <strong className="font-semibold tabular-nums text-ink">{filteredProducts.length}</strong>{' '}
+                      {t('shop.of')} {products.length} {t('shop.products')}
+                    </>
+                  )}
+                </p>
+              </div>
+
+              {activeChips.length > 0 && (
+                <div
+                  aria-label={t('shop.activeFilters')}
+                  className="flex flex-wrap items-center gap-2 rounded-2xl border border-hairline bg-white/85 px-3.5 py-2.5"
+                >
+                  <span className="text-[11px] font-semibold text-stone">
+                    {t('shop.activeFilters')} (<span className="tabular-nums text-ink">{activeCount}</span>):
+                  </span>
+                  {activeChips.map((chip) => {
+                    const chipLabel = renderChipLabel(chip);
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => removeChip(chip)}
+                        aria-label={`${t('shop.removeFilter')}: ${chipLabel}`}
+                        className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-emerald/25 bg-sand/70 px-3 py-1 text-[11px] font-medium text-ink transition hover:border-terracotta/50 hover:bg-white hover:text-terracotta"
+                      >
+                        <span className="max-w-[180px] truncate">{chipLabel}</span>
+                        <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={reset}
+                    className="ms-auto inline-flex min-h-[30px] items-center px-2 text-[11px] font-semibold text-emerald underline underline-offset-4 transition hover:text-terracotta"
+                  >
+                    {t('common.clearAll')}
+                  </button>
+                </div>
+              )}
             </div>
 
             {isBirdsTab ? (
@@ -548,7 +811,16 @@ export default function Shop() {
 
                 {filteredBirds.length === 0 ? (
                   <div className="rounded-2xl border border-hairline bg-white px-5 py-12 text-center">
-                    <p className="text-[14px] font-bold text-ink">{t('common.noResults')}</p>
+                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-sand">
+                      <SearchX className="h-5 w-5 text-gold-ink" aria-hidden="true" />
+                    </span>
+                    <p className="mt-3 text-[15px] font-bold text-ink">{t('common.noResults')}</p>
+                    <p className="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-stone">
+                      {L({
+                        en: 'Try clearing the bird size or search filter to view all inquiry profiles.',
+                        ar: 'جرّب مسح فلتر الحجم أو البحث لعرض جميع ملفات الطيور المتاحة للاستفسار.',
+                      })}
+                    </p>
                     <button type="button" onClick={reset} className="btn-outline mt-4">
                       {t('common.resetFilters')}
                     </button>
@@ -568,8 +840,8 @@ export default function Shop() {
                     <p className="text-[12px] leading-relaxed text-stone">
                       {selectedSpecies === 'aquarium-fish'
                         ? L({
-                            en: 'Live freshwater stock is confirmed weekly at the Al Hofuf showroom — shop planted tanks, filtration, and LED lighting below or ask our team.',
-                            ar: 'تتوفر الأسماك الحية أسبوعيًا في معرض الهفوف — تسوّق الأحواض والفلاتر والإضاءة أدناه أو استفسر من فريقنا.',
+                            en: 'Browse aquariums, filtration, and LED lighting below — please message our desk on WhatsApp to ask about setup compatibility or current showroom availability.',
+                            ar: 'تصفّح الأحواض والفلاتر والإضاءة أدناه — راسل فريقنا على واتساب للاستفسار عن توافق التجهيزات أو التوفر الحالي في المعرض.',
                           })
                         : L({
                             en: 'Looking for an appropriate tortoise habitat, UVB lamp, or ceramic feeding set? Browse tested equipment below or verify live tortoise care details with our desk.',
@@ -579,7 +851,7 @@ export default function Shop() {
                     <a
                       href={waLink(
                         selectedSpecies === 'aquarium-fish'
-                          ? 'Hello PawNest, I would like to inquire about aquarium fish availability and tank setups.'
+                          ? 'Hello PawNest, I would like to inquire about aquarium setups and showroom availability.'
                           : 'Hello PawNest, I would like to inquire about tortoise habitats and care setups.',
                       )}
                       target="_blank"
@@ -593,8 +865,8 @@ export default function Shop() {
                 )}
 
                 {selectedSpecies === 'all' && !query && selectedCategories.length === 0 && (
-                  <div className="mb-5 flex flex-col gap-2.5 rounded-2xl border border-gold/35 bg-sand/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-[12px] text-ink">
+                  <div className="mb-4 flex flex-col gap-2 rounded-xl border border-hairline bg-sand/55 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                    <p className="text-[11.5px] leading-snug text-ink">
                       <strong className="font-semibold text-emerald">
                         {L({ en: 'Looking for live rare parrots?', ar: 'تبحث عن الببغاوات النادرة الحية؟' })}
                       </strong>{' '}
@@ -605,17 +877,17 @@ export default function Shop() {
                         })}
                       </span>
                     </p>
-                    <div className="flex shrink-0 gap-2">
+                    <div className="flex shrink-0 flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => selectSpeciesTab('birds')}
-                        className="rounded-full bg-emerald px-3.5 py-1.5 text-[11px] font-semibold text-ivory transition hover:bg-emerald-deep"
+                        className="rounded-full bg-emerald px-3 py-1 text-[10.5px] font-semibold text-ivory transition hover:bg-emerald-deep"
                       >
                         {L({ en: 'View Birds', ar: 'عرض الطيور' })}
                       </button>
                       <Link
                         to="/birds"
-                        className="rounded-full border border-emerald/25 px-3.5 py-1.5 text-[11px] font-semibold text-emerald transition hover:border-emerald"
+                        className="rounded-full border border-emerald/20 bg-white/80 px-3 py-1 text-[10.5px] font-semibold text-emerald transition hover:border-emerald"
                       >
                         {L({ en: 'Parrot Gallery', ar: 'معرض الببغاوات' })}
                       </Link>
@@ -630,10 +902,10 @@ export default function Shop() {
                     </span>
                     <h2 className="mt-3 text-[15px] font-bold text-ink">{t('common.noResults')}</h2>
                     <p className="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-stone">
-                      {query
+                      {query.trim()
                         ? L({
-                            en: `Nothing matches “${query}”. Try a broader term or one of the suggestions below.`,
-                            ar: `لا توجد نتائج مطابقة لـ «${query}». جرّب عبارة أوسع أو أحد الاقتراحات أدناه.`,
+                            en: `Nothing matches “${query.trim()}”. Try a broader term, clear active filters, or pick a suggestion below.`,
+                            ar: `لا توجد نتائج مطابقة لـ «${query.trim()}». جرّب عبارة أوسع أو أزل بعض الفلاتر أو اختر من الاقتراحات أدناه.`,
                           })
                         : t('shop.emptyDesc')}
                     </p>
@@ -650,12 +922,14 @@ export default function Shop() {
                 ) : (
                   <div
                     aria-busy={isPending}
-                    className={`grid grid-cols-2 gap-3.5 transition-opacity duration-200 sm:gap-4 xl:grid-cols-3 ${
+                    className={`grid grid-cols-2 gap-3 transition-opacity duration-200 sm:gap-4 xl:grid-cols-3 ${
                       isPending ? 'opacity-60' : 'opacity-100'
                     }`}
                   >
                     {filteredProducts.map((product) => (
-                      <ProductCard key={product.id} product={product} />
+                      <div key={product.id} className="min-w-0">
+                        <ProductCard product={product} />
+                      </div>
                     ))}
                   </div>
                 )}
