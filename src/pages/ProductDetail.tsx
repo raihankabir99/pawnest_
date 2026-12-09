@@ -21,7 +21,7 @@ import WhatsAppIcon from '../components/ui/WhatsAppIcon';
 export default function ProductDetail() {
   const { id = '' } = useParams();
   const product = productById(id);
-  const { t, L } = useLocale();
+  const { t, L, lang } = useLocale();
   const { addToCart, openCart, notify, toggleWishlist, isWishlisted } = useStore();
 
   const [activeImage, setActiveImage] = useState(0);
@@ -126,6 +126,13 @@ export default function ProductDetail() {
     productName,
     product.sku,
     formatSAR(product.price),
+    {
+      lang,
+      quantity,
+      total: formatSAR(product.price * quantity),
+      sizes: product.sizes?.map((size) => L(sizeLabels[size])),
+      compatibleSpecies: product.fitsSpecies?.map((family) => L(familyLabels[family])),
+    },
   );
 
   const structuredSpecs = [
@@ -394,6 +401,9 @@ export default function ProductDetail() {
               <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
               {t('product.orderWhatsapp')}
             </a>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-stone" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+              {t('product.whatsappOpenNote')}
+            </p>
 
             <div className="mt-5 space-y-2 border-t border-hairline/80 pt-4 text-[11.5px] leading-relaxed text-stone">
               <p className="flex items-start gap-2">
