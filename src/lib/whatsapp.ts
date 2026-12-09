@@ -135,9 +135,11 @@ export const waMessages = {
   bundles: (name: string) =>
     `Hello, I would like to ask about the “${name}” bundle, its contents and delivery.`,
   visit: () => 'Hello, I would like to book a private visit to the PawNest showroom in Al Hofuf.',
-  /** A form inquiry that could not be delivered to an endpoint. */
-  inquiry: (summary: string, reference?: string) =>
-    `Hello PawNest — I have sent private enquiry ${reference ?? ''} and would like to confirm it here:\n\n${summary}\n\nPlease reply when you have a moment.`,
+  /** A form inquiry that could not be delivered to an endpoint, or optional WhatsApp confirmation. */
+  inquiry: (summary: string, reference?: string, lang: 'en' | 'ar' = 'en') =>
+    lang === 'ar'
+      ? `مرحبًا PawNest — أرسلت طلب زيارة/استفسار خاص${reference ? ` (${reference})` : ''} وأود تأكيده هنا:\n\n${summary}\n\nيرجى الرد عند تفرغكم.`
+      : `Hello PawNest — I have sent ${reference ? `private enquiry ${reference}` : 'a private enquiry'} and would like to confirm it here:\n\n${summary}\n\nPlease reply when you have a moment.`,
   order: (reference: string, summary: string) =>
     `Hello PawNest — I would like to confirm order ${reference}:\n\n${summary}\n\nPlease confirm stock, delivery and the payment method.`,
 };

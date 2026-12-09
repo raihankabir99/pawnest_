@@ -411,10 +411,15 @@ export const arDict: Record<string, string> = {
   'contact.subtitle':
     'أخبرنا عن المساحة التي تجهزها والطائر الذي تفكر فيه، وسنرتّب زيارة هادئة في الهفوف.',
   'contact.formTitle': 'طلب موعد',
+  'contact.formSubtitle':
+    'اختر فترة مفضّلة أو شاركنا التاريخ المناسب وأسئلتك — يؤكد فريقنا كل موعد زيارة مباشرة.',
   'contact.name': 'الاسم الكامل',
   'contact.namePlaceholder': 'مثال: عبدالله الحسن',
   'contact.phone': 'رقم الجوال',
   'contact.phonePlaceholder': '05X XXX XXXX',
+  'contact.emailLabel': 'البريد الإلكتروني',
+  'contact.optionalTag': '(اختياري)',
+  'contact.emailPlaceholder': 'you@example.com',
   'contact.city': 'المدينة',
   'contact.cityPlaceholder': 'الهفوف، الدمام، الرياض…',
   'contact.date': 'التاريخ المفضل',
@@ -428,18 +433,57 @@ export const arDict: Record<string, string> = {
   'contact.sending': 'جارٍ الإرسال…',
   'contact.successTitle': 'تم استلام طلبك',
   'contact.successBody':
-    'سيتواصل معك مختص عناية خلال ساعات المعرض للتأكيد. لأسرع رد، راسلنا على واتساب.',
+    'سيراجع فريق المعرض طلبك خلال ساعات العمل لتأكيد التوفر والموعد.',
   'contact.successAgain': 'أرسل طلبًا آخر',
   'contact.required': 'هذا الحقل مطلوب',
   'contact.invalidPhone': 'أدخل رقم جوال سعودي صحيح',
   'contact.privacyNote': 'تُستخدم بياناتك فقط لترتيب الزيارة ولا تُشارك أبدًا.',
   'contact.quickWhatsapp': 'أو تحدث معنا الآن على واتساب',
+  'contact.optionalWhatsappCta': 'إرسال عبر واتساب',
+  'contact.copySummary': 'نسخ ملخص الزيارة',
+  'contact.copiedSummary': 'تم النسخ',
+  'contact.copyFallbackLabel':
+    'تعذّر النسخ التلقائي للحافظة — يمكنك تحديد الملخص ونسخه يدويًا أدناه:',
+  'contact.referenceLabel': 'رقم الاستفسار',
+  'contact.sentToInbox': 'تم تسجيل طلبك في صندوق المعرض المشترك بالمرجع {reference}.',
+  'contact.savedLocallyNote':
+    'تم الحفظ على هذا الجهاز فقط (المرجع {reference}) — ولم يصل الطلب بعد إلى الصندوق الإلكتروني. يمكنك إرساله اختياريًا عبر واتساب أو نسخ الملخص أدناه.',
   'contact.showroomTitle': 'تفاصيل المعرض',
+  'contact.directLineLabel': 'الهاتف المباشر وواتساب',
+  'contact.phoneAction': 'اتصال',
+  'contact.whatsappAction': 'واتساب',
+  'contact.landmarksTitle': 'إرشاد المنطقة',
+  'contact.landmarksBody':
+    'يقع المعرض في حي المزروعية بمدينة الهفوف في الأحساء — ضمن النطاق العام للمدينة مع معالم معروفة مثل جامعة الملك فيصل والأحساء مول. يرجى الاعتماد على عنوان المعرض ورابط خرائط جوجل أعلاه للوصول الدقيق.',
+  'contact.clinicsDirBadge': 'دليل عيادات بيطرية منفصل',
+  'contact.clinicsDirDesc':
+    'هل تبحث عن رعاية بيطرية مستقلة؟ تصفّح العيادات الموثّقة في دليلنا المنفصل.',
+  'contact.clinicsDirCta': 'استكشف العيادات البيطرية',
+  'contact.checklistEyebrow': 'استعداد اختياري',
+  'contact.checklistTitle': 'قائمة الاستعداد للزيارة الخاصة',
+  'contact.checklistNote': 'نقاط اختيارية لتنظيم الحوار — وليست مطلوبة لإرسال طلب الزيارة.',
+  'contact.checklist1Title': 'إضاءة الغرفة والتهوية',
+  'contact.checklist1Desc': 'راعِ مستوى الإضاءة الطبيعية وتدفق الهواء في الغرفة.',
+  'contact.checklist2Title': 'النوع أو التجهيز المفضّل',
+  'contact.checklist2Desc':
+    'حدّد نوع الطائر أو حوض الأسماك أو موطن السلاحف أو التجهيز الذي ترغب بمناقشته.',
+  'contact.checklist3Title': 'صور المساحة',
+  'contact.checklist3Desc':
+    'جهّز صورًا أو قياسات اختيارية للمكان المخصّص لمشاركتها مع مختص العناية.',
   'contact.mapTitle': 'موقع الهفوف',
   'contact.responseTime': 'متوسط الرد: أقل من 15 دقيقة',
   'contact.savedLocally':
     'حُفظ هذا الاستفسار على هذا الجهاز. أرسله الآن على واتساب ليصل إلى المكتب اليوم — رسالتك مكتوبة جاهزة.',
   'contact.nextVisits': 'أقرب المواعيد المتاحة',
+  'contact.visitSlotsHint':
+    'تتبع المواعيد ساعات عمل المعرض المعلنة وتبقى تفضيلًا فقط حتى يؤكدها فريقنا.',
+  'contact.visitSlotExpired':
+    'هذا الموعد لم يعد متاحًا — يرجى اختيار موعد قادم آخر أو تاريخ مختلف.',
+  'contact.invalidDate': 'يرجى اختيار تاريخ اليوم أو تاريخ قادم.',
+  'contact.noSlotsNow':
+    'لا توجد فترات قريبة مفتوحة حاليًا — اختر تاريخًا مفضلًا أدناه أو راسلنا مباشرة.',
+  'contact.selectedSlotNote': 'الموعد المختار',
+  'contact.clearSlot': 'إلغاء الموعد',
 
   'search.title': 'ابحث في البوتيك',
   'search.placeholder': 'ابحث عن الرمادي الأفريقي، البيوت، التغذية…',

@@ -532,10 +532,16 @@ const dict: Record<string, Leaf> = {
       en: 'Tell us about the space you are preparing and the bird you have in mind, and we will arrange a calm visit in Al Hofuf.',
     },
     formTitle: { en: 'Appointment request' },
+    formSubtitle: {
+      en: 'Pick a preferred window or share your preferred date and questions — every appointment is confirmed directly by our team.',
+    },
     name: { en: 'Full name' },
     namePlaceholder: { en: 'e.g. Abdullah Al Hassan' },
     phone: { en: 'Mobile number' },
     phonePlaceholder: { en: '05X XXX XXXX' },
+    emailLabel: { en: 'Email address' },
+    optionalTag: { en: '(optional)' },
+    emailPlaceholder: { en: 'you@example.com' },
     city: { en: 'City' },
     cityPlaceholder: { en: 'Al Hofuf, Dammam, Riyadh…' },
     date: { en: 'Preferred date' },
@@ -551,7 +557,7 @@ const dict: Record<string, Leaf> = {
     sending: { en: 'Sending…' },
     successTitle: { en: 'Your request is in' },
     successBody: {
-      en: 'A care specialist will contact you during showroom hours to confirm. For the fastest reply, message us on WhatsApp.',
+      en: 'Our showroom team will review your request during opening hours to confirm availability.',
     },
     successAgain: { en: 'Send another request' },
     required: { en: 'This field is required' },
@@ -560,13 +566,65 @@ const dict: Record<string, Leaf> = {
       en: 'Your details are used only to arrange the visit and are never shared.',
     },
     quickWhatsapp: { en: 'Or talk to us now on WhatsApp' },
+    optionalWhatsappCta: { en: 'Send via WhatsApp' },
+    copySummary: { en: 'Copy visit summary' },
+    copiedSummary: { en: 'Copied' },
+    copyFallbackLabel: {
+      en: 'Automatic clipboard copy is unavailable — select and copy your summary below:',
+    },
+    referenceLabel: { en: 'Inquiry reference' },
+    sentToInbox: {
+      en: 'Sent to the shared showroom inbox under reference {reference}.',
+    },
+    savedLocallyNote: {
+      en: 'Saved on this device only (reference {reference}) — it has not reached our online inbox yet. You can send it via WhatsApp or copy the summary below.',
+    },
     showroomTitle: { en: 'Showroom details' },
+    directLineLabel: { en: 'Direct line & WhatsApp' },
+    phoneAction: { en: 'Call' },
+    whatsappAction: { en: 'WhatsApp' },
+    landmarksTitle: { en: 'Area orientation' },
+    landmarksBody: {
+      en: 'Located in Al Mazrouyah within Al Hofuf, Al Ahsa — the same wider city area as King Faisal University and Al-Ahsa Mall. Please use the showroom address and Google Maps link above for exact navigation.',
+    },
+    clinicsDirBadge: { en: 'Separate veterinary directory' },
+    clinicsDirDesc: {
+      en: 'Need independent veterinary care? Browse verified clinics in our separate directory.',
+    },
+    clinicsDirCta: { en: 'Explore Veterinary Clinics' },
+    checklistEyebrow: { en: 'Optional preparation' },
+    checklistTitle: { en: 'Private Visit Readiness Checklist' },
+    checklistNote: {
+      en: 'A quick optional guide before we meet — nothing here is required to book.',
+    },
+    checklist1Title: { en: 'Room lighting and airflow' },
+    checklist1Desc: { en: 'Consider the room’s natural light and ventilation.' },
+    checklist2Title: { en: 'Preferred species or setup' },
+    checklist2Desc: {
+      en: 'Note the bird species, aquarium, tortoise habitat, or setup you want to discuss.',
+    },
+    checklist3Title: { en: 'Space photos' },
+    checklist3Desc: {
+      en: 'Prepare optional photos or measurements of the intended space to share with the care specialist.',
+    },
     mapTitle: { en: 'Al Hofuf location' },
     responseTime: { en: 'Average reply: under 15 minutes' },
     savedLocally: {
       en: 'This inquiry is saved on this device. Send it on WhatsApp now so the desk receives it today — your message is already written for you.',
     },
     nextVisits: { en: 'Next available visits' },
+    visitSlotsHint: {
+      en: 'Slots reflect published showroom hours and remain a preference only until confirmed by our team.',
+    },
+    visitSlotExpired: {
+      en: 'That slot is no longer available — please choose an upcoming slot or pick another date.',
+    },
+    invalidDate: { en: 'Please choose today or an upcoming date.' },
+    noSlotsNow: {
+      en: 'No upcoming windows are open right now — pick a preferred date below or message us directly.',
+    },
+    selectedSlotNote: { en: 'Selected preference' },
+    clearSlot: { en: 'Clear slot' },
   },
   search: {
     title: { en: 'Search the boutique' },

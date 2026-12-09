@@ -463,6 +463,155 @@ test('storeCart enforces out-of-stock guards, stock clamping, immediate cart/wis
   assert.match(productDetailSrc, /disabled=\{outOfStock \|\| justAdded\}/);
 });
 
+import {
+  buildVisitSummaryText,
+  formatLocalizedSlotLabel,
+  localDateYmd,
+  validateVisitFormValues,
+} from './visitForm.mjs';
 
+test('visitForm validates required fields, optional email, Saudi mobile, expired slots, and manual dates', () => {
+  const t = (key) => key;
+  const now = new Date('2026-12-09T12:00:00');
+  const isSlotAvailable = (slotDate, refNow) => slotDate.getTime() > refNow.getTime();
 
+  const missingErrors = validateVisitFormValues(
+    {
+      fullName: ' ',
+      phone: '1234',
+      email: 'bad-email',
+      city: '',
+      preferredDate: '2026-12-08',
+      visitType: 'visit',
+      message: '',
+    },
+    { variant: 'visit', selectedSlot: null, isSlotAvailable, now, t },
+  );
+  assert.equal(missingErrors.fullName, 'contact.required');
+  assert.equal(missingErrors.phone, 'contact.invalidPhone');
+  assert.equal(missingErrors.email, 'footer.emailInvalid');
+  assert.equal(missingErrors.city, 'contact.required');
+  assert.equal(missingErrors.preferredDate, 'contact.invalidDate');
 
+  const expiredSlot = {
+    date: '2026-12-09',
+    minDate: '20261209',
+    label: 'Wed, 9 Dec · 10:00',
+    iso: '2026-12-09T10:00:00',
+  };
+  const expiredErrors = validateVisitFormValues(
+    {
+      fullName: 'Abdullah Al Hassan',
+      phone: '0592049741',
+      email: '',
+      city: 'Al Hofuf',
+      preferredDate: '2026-12-09',
+      visitType: 'visit',
+      message: '',
+    },
+    { variant: 'visit', selectedSlot: expiredSlot, isSlotAvailable, now, t },
+  );
+  assert.equal(expiredErrors.preferredDate, 'contact.visitSlotExpired');
+  assert.equal(expiredErrors.email, undefined);
+
+  const validSlot = {
+    date: '2026-12-09',
+    minDate: '20261209',
+    label: 'Wed, 9 Dec · 17:00',
+    iso: '2026-12-09T17:00:00',
+  };
+  const validErrors = validateVisitFormValues(
+    {
+      fullName: 'Abdullah Al Hassan',
+      phone: '+966592049741',
+      email: 'guest@example.com',
+      city: 'Al Hofuf',
+      preferredDate: localDateYmd(now),
+      visitType: 'habitat',
+      message: 'Custom corner aviary',
+    },
+    { variant: 'visit', selectedSlot: validSlot, isSlotAvailable, now, t },
+  );
+  assert.deepEqual(validErrors, {});
+
+  assert.equal(formatLocalizedSlotLabel(validSlot, 'en'), 'Wed, 9 Dec · 17:00');
+  const arSlot = formatLocalizedSlotLabel(validSlot, 'ar');
+  assert.notEqual(arSlot, '');
+  assert.match(arSlot, /·/);
+
+  const enSummary = buildVisitSummaryText({
+    inquiry: {
+      reference: 'PN-26-0042',
+      fullName: 'Abdullah Al Hassan',
+      phone: '0592049741',
+      email: 'guest@example.com',
+      city: 'Al Hofuf',
+      preferredDate: '2026-12-09',
+      message: 'Quiet introduction',
+    },
+    lang: 'en',
+    visitTypeLabel: 'Private showroom visit',
+    slotLabel: validSlot.label,
+  });
+  assert.match(enSummary, /Reference: PN-26-0042/);
+  assert.match(enSummary, /Preferred slot: Wed, 9 Dec · 17:00/);
+  assert.match(enSummary, /Email: guest@example.com/);
+
+  const arSummary = buildVisitSummaryText({
+    inquiry: {
+      reference: 'PN-26-0042',
+      fullName: 'عبدالله الحسن',
+      phone: '0592049741',
+      email: '',
+      city: 'الهفوف',
+      preferredDate: '2026-12-09',
+      message: '',
+    },
+    lang: 'ar',
+    visitTypeLabel: 'زيارة خاصة للمعرض',
+    slotLabel: arSlot,
+  });
+  assert.match(arSummary, /المرجع: PN-26-0042/);
+  assert.match(arSummary, /الموعد المفضّل:/);
+  assert.doesNotMatch(arSummary, /البريد الإلكتروني:/);
+});
+
+test('Contact page, InquiryForm, and EN/AR contact translations preserve single source of truth and fix regressions', () => {
+  const contactSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/Contact.tsx'), 'utf8');
+  assert.match(contactSrc, /to="\/clinics"/);
+  assert.match(contactSrc, /contact\.directLineLabel/);
+  assert.match(contactSrc, /contact\.landmarksTitle/);
+  assert.match(contactSrc, /contact\.checklist1Title/);
+  assert.match(contactSrc, /contact\.checklist2Title/);
+  assert.match(contactSrc, /contact\.checklist3Title/);
+  assert.doesNotMatch(contactSrc, /<p className="text-\[12\.5px\] text-stone">\{t\('contact\.subtitle'\)\}<\/p>/);
+
+  const formSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/forms/InquiryForm.tsx'), 'utf8');
+  assert.doesNotMatch(formSrc, /\$PN-/);
+  assert.doesNotMatch(formSrc, /\$\{inquiryRef/);
+  assert.match(formSrc, /const \[selectedSlot, setSelectedSlot\] = useState<ShowroomSlot \| null>\(null\)/);
+  assert.match(formSrc, /setSelectedSlot\(null\);\s*setField\('preferredDate', nextDate\)/);
+  assert.match(formSrc, /min=\{minDateValue\}/);
+  assert.match(formSrc, /aria-pressed=\{isSelected\}/);
+  assert.match(formSrc, /contact\.sentToInbox/);
+  assert.match(formSrc, /contact\.savedLocallyNote/);
+  assert.match(formSrc, /contact\.copySummary/);
+  assert.match(formSrc, /contact\.copyFallbackLabel/);
+  assert.match(formSrc, /waMessages\.inquiry\(summaryText, activeReference, lang\)/);
+
+  const enSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/translations.ts'), 'utf8');
+  const arSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/i18n/ar.ts'), 'utf8');
+  assert.match(enSrc, /King Faisal University/);
+  assert.match(enSrc, /Al-Ahsa Mall/);
+  assert.doesNotMatch(enSrc, /landmarksBody:\s*\{[^}]*\b\d+\s*(?:km|minutes|mins)\b/i);
+
+  const contactBlockMatch = enSrc.match(/\n  contact:\s*\{([\s\S]*?)\n  \},\n  search:/);
+  assert.ok(contactBlockMatch, 'Could not parse contact block in translations.ts');
+  const enContactKeys = [...contactBlockMatch[1].matchAll(/\n    ([A-Za-z0-9_]+):\s*\{/g)].map(
+    (m) => `contact.${m[1]}`,
+  );
+  assert.ok(enContactKeys.length >= 40);
+  for (const key of enContactKeys) {
+    assert.ok(arSrc.includes(`'${key}'`), `Missing Arabic translation for ${key}`);
+  }
+});
