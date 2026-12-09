@@ -61,10 +61,55 @@ export function staffReply(name: string, reference?: string): string {
 export const waMessages = {
   general: () =>
     'Hello, I would like a consultation on parrots and supplies from PawNest — Al Hofuf.',
-  product: (name: string, sku: string, price: string) =>
-    `Hello, I would like to order: ${name} (${sku}) at ${price}. Is it in stock and deliverable to my area?`,
-  bird: (name: string) =>
-    `Hello, I would like to ask about the ${name} listed for private inquiry. Could we arrange an introduction visit at the Al Hofuf showroom?`,
+  product: (
+    name: string,
+    sku: string,
+    price: string,
+    details: { lang?: 'en' | 'ar'; quantity?: number; sizes?: string[]; compatibleSpecies?: string[]; total?: string } = {},
+  ) => {
+    const quantity = Math.max(1, details.quantity ?? 1);
+    const lines =
+      details.lang === 'ar'
+        ? [
+            'مرحبًا PawNest، أرغب في طلب المنتج التالي:',
+            `المنتج: ${name}`,
+            `رمز المنتج: ${sku}`,
+            `السعر: ${price}`,
+            ...(quantity > 1 ? [`الكمية: ${quantity}`] : []),
+            ...(details.total ? [`الإجمالي: ${details.total}`] : []),
+            ...(details.sizes?.length ? [`المقاسات المتاحة: ${details.sizes.join('، ')}`] : []),
+            ...(details.compatibleSpecies?.length ? [`الأنواع المتوافقة: ${details.compatibleSpecies.join('، ')}`] : []),
+            'يرجى تأكيد التوفر وإمكانية التوصيل إلى منطقتي.',
+          ]
+        : [
+            'Hello PawNest, I would like to order this product:',
+            `Product: ${name}`,
+            `SKU: ${sku}`,
+            `Price: ${price}`,
+            ...(quantity > 1 ? [`Quantity: ${quantity}`] : []),
+            ...(details.total ? [`Total: ${details.total}`] : []),
+            ...(details.sizes?.length ? [`Available sizes: ${details.sizes.join(', ')}`] : []),
+            ...(details.compatibleSpecies?.length ? [`Compatible species: ${details.compatibleSpecies.join(', ')}`] : []),
+            'Please confirm availability and delivery to my area.',
+          ];
+    return lines.join('\\n');
+  },
+  bird: (name: string, details: { lang?: 'en' | 'ar'; size?: string; age?: string } = {}) =>
+    details.lang === 'ar'
+      ? [
+          'مرحبًا PawNest، أرغب في الاستفسار عن الطائر التالي:',
+          `الطائر: ${name}`,
+          ...(details.size ? [`الحجم: ${details.size}`] : []),
+          ...(details.age ? [`العمر: ${details.age}`] : []),
+          'يرجى تأكيد التوفر وإمكانية ترتيب زيارة تعريفية في معرض الهفوف.',
+        ].join('\\n')
+      : [
+          'Hello PawNest, I would like to enquire about this bird:',
+          `Bird: ${name}`,
+          ...(details.size ? [`Size: ${details.size}`] : []),
+          ...(details.age ? [`Age: ${details.age}`] : []),
+          'Please confirm availability and whether an introduction visit can be arranged at the Al Hofuf showroom.',
+        ].join('\\n'),
   /**
    * The bag handoff. The reference, name and mobile go at the top so the
    * WhatsApp thread and the desk's order record quote the same number.
