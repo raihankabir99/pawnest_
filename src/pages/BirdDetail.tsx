@@ -35,7 +35,7 @@ import { formatSAR } from '../lib/format';
 export default function BirdDetail() {
   const { id = '' } = useParams();
   const bird = birdById(id);
-  const { t, L } = useLocale();
+  const { t, L, lang } = useLocale();
   const { toggleWishlist, isWishlisted, notify, toggleCompare, isComparing, openCompare, compare } = useStore();
   const [lightbox, setLightbox] = useState(false);
   useDismiss(lightbox, () => setLightbox(false));
@@ -94,6 +94,11 @@ export default function BirdDetail() {
   const meta = birdMeta[bird.id];
   const others = birds.filter((item) => item.id !== bird.id).slice(0, 3);
   const birdName = L(bird.name);
+  const birdWhatsappText = waMessages.bird(birdName, {
+    lang,
+    size: L(birdSizeLabels[bird.size]),
+    age: bird.ageLabel?.en ? L(bird.ageLabel) : undefined,
+  });
 
   // Only verified fields present in the bird dataset (never invent missing sex/metrics)
   const verifiedSpecs: Array<{ label: string; value: string; dir?: 'ltr' | 'rtl' }> = [
@@ -200,7 +205,7 @@ export default function BirdDetail() {
 
             <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
               <a
-                href={waLink(waMessages.bird(birdName))}
+                href={waLink(birdWhatsappText)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-whatsapp w-full"
@@ -208,6 +213,9 @@ export default function BirdDetail() {
                 <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
                 {t('birdPage.whatsapp')}
               </a>
+              <p className="text-[11px] leading-relaxed text-stone sm:col-span-2" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                {t('birdPage.whatsappOpenNote')}
+              </p>
               <a href="#inquiry-form" className="btn-outline w-full">
                 <CalendarCheck className="h-4 w-4" aria-hidden="true" />
                 {t('visit.appointmentCta')}
@@ -343,7 +351,7 @@ export default function BirdDetail() {
             <p className="truncate text-[12.5px] font-bold text-ink">{birdName}</p>
           </div>
           <a
-            href={waLink(waMessages.bird(birdName))}
+            href={waLink(birdWhatsappText)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B6E4F] px-3.5 text-[12px] font-semibold text-white"
