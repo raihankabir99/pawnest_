@@ -292,6 +292,7 @@ export const arDict: Record<string, string> = {
   'product.sizesTitle': 'حجم الطائر المناسب',
   'product.addToCart': 'أضف إلى الحقيبة',
   'product.orderWhatsapp': 'اطلب عبر واتساب',
+  'product.whatsappOpenNote': 'سيُفتح واتساب في علامة تبويب أو تطبيق جديد. راجع الرسالة المُعدّة مسبقًا ثم أرسلها إلى فريق العناية لدينا.',
   'product.shippingNote':
     'توصيل مبرّد في اليوم نفسه داخل الأحساء · المنطقة الشرقية 1–2 يوم · بقية المملكة 2–4 أيام.',
   'product.related': 'يتكامل مع هذا الاختيار',
@@ -338,6 +339,7 @@ export const arDict: Record<string, string> = {
   'birdPage.inquiryDesc':
     'اترك بياناتك وسيرتّب مختص عناية زيارة تعارف. لا يُدفع شيء الآن.',
   'birdPage.whatsapp': 'اسأل عن هذا الطائر على واتساب',
+  'birdPage.whatsappOpenNote': 'سيُفتح واتساب في علامة تبويب أو تطبيق جديد. راجع الاستفسار المُعدّ مسبقًا ثم أرسله إلى فريق العناية لدينا.',
   'birdPage.otherBirds': 'طيور أخرى قد تعجبك',
   'birdPage.traitsTitle': 'لمحة سريعة',
   'birdPage.specsTitle': 'بيانات الطائر الموثّقة',
