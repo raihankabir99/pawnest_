@@ -18,6 +18,11 @@ import {
   validatePromoCode,
   type PromoValidationResult,
 } from '../lib/promotions';
+import {
+  applyAddToCart,
+  applyToggleWishlist,
+  calculateCartSummary,
+} from '../lib/storeCart.mjs';
 import { useStorefrontConfig } from '../lib/storefrontConfig';
 
 const MAX_COMPARE = 3;
@@ -134,17 +139,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addToCart = useCallback((productId: string, quantity = 1) => {
-    setCart((prev) => {
-      const existing = prev.find((line) => line.productId === productId);
-      if (existing) {
-        return prev.map((line) =>
-          line.productId === productId
-            ? { ...line, quantity: Math.min(line.quantity + quantity, 20) }
-            : line,
-        );
-      }
-      return [...prev, { productId, quantity }];
-    });
+    const product = products.find((item) => item.id === productId);
+    if (!product || product.stock <= 0) return;
+    setCart((prev) => applyAddToCart(prev, product, quantity).cart);
     announceMascotAction('cart-add');
   }, []);
 
@@ -184,31 +181,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setPromoCode('');
   }, []);
 
-  const { cartCount, cartItemsSubtotal, bundleSubtotal, cartSubtotal } = useMemo(() => {
-    let count = 0;
-    let itemsSubtotal = 0;
-    for (const line of cart) {
-      const product = products.find((item) => item.id === line.productId);
-      if (!product) continue;
-      count += line.quantity;
-      itemsSubtotal += product.price * line.quantity;
-    }
-
-    let bundlesTotal = 0;
-    for (const line of bundleCart) {
-      if (line.bundleId === storefrontConfig.royalBundle.id) {
-        count += line.quantity;
-        bundlesTotal += storefrontConfig.royalBundle.price * line.quantity;
-      }
-    }
-
-    return {
-      cartCount: count,
-      cartItemsSubtotal: itemsSubtotal,
-      bundleSubtotal: bundlesTotal,
-      cartSubtotal: itemsSubtotal + bundlesTotal,
-    };
-  }, [cart, bundleCart, storefrontConfig.royalBundle]);
+  const { cartCount, cartItemsSubtotal, bundleSubtotal, cartSubtotal } = useMemo(
+    () => calculateCartSummary(cart, bundleCart, products, storefrontConfig.royalBundle),
+    [cart, bundleCart, storefrontConfig.royalBundle],
+  );
 
   const promoResult = useMemo(
     () => validatePromoCode(promoCode, storefrontConfig.promoCodes, cartSubtotal),
@@ -237,12 +213,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleWishlist = useCallback((type: WishlistType, id: string) => {
-    setWishlist((prev) => {
-      const exists = prev.some((entry) => entry.type === type && entry.id === id);
-      return exists
-        ? prev.filter((entry) => !(entry.type === type && entry.id === id))
-        : [...prev, { type, id }];
-    });
+    setWishlist((prev) => applyToggleWishlist(prev, type, id).wishlist);
   }, []);
 
   const isWishlisted = useCallback(

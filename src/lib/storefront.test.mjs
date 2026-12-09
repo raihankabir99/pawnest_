@@ -202,7 +202,7 @@ test('ProductDetail displays bird-size compatibility without fake variant state,
   assert.match(productDetailSrc, /pairedProductsForProduct/);
   assert.doesNotMatch(productDetailSrc, /selectedSize/);
   assert.match(productDetailSrc, /sizeLabels\[size\]/);
-  assert.match(productDetailSrc, /disabled=\{outOfStock\}/);
+  assert.match(productDetailSrc, /disabled=\{outOfStock \|\| justAdded\}/);
   assert.match(productDetailSrc, /product\.rating > 0 && product\.reviewCount > 0/);
   assert.match(productDetailSrc, /sm:grid-cols-2/);
   const mobileStickySection = productDetailSrc.split('Thumb-friendly sticky purchase bar')[1] ?? '';
@@ -358,12 +358,21 @@ test('shopFilters reconciles contradictory filters on species tab switch and rem
   assert.equal(afterRemoveSize.maxPrice, 1200);
 });
 
+import { sortCuratedProducts } from './shopFilters.mjs';
+import {
+  applyAddToCart,
+  applyToggleWishlist,
+  calculateCartSummary,
+} from './storeCart.mjs';
+
 test('Shop and FaqAccordion preserve search sync, active filter chips, and cautious unverified policy wording', () => {
   const shopSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/Shop.tsx'), 'utf8');
   assert.match(shopSrc, /id="shop-quick-search"/);
   assert.match(shopSrc, /activeChips\.length/);
   assert.match(shopSrc, /removeChip\(chip\)/);
   assert.match(shopSrc, /reconcileFiltersForSpecies/);
+  assert.match(shopSrc, /sortCuratedProducts/);
+  assert.match(shopSrc, /aria-valuetext=\{formatSAR\(maxPrice\)\}/);
   assert.doesNotMatch(shopSrc, /Live freshwater stock is confirmed weekly/);
 
   const faqSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/FaqAccordion.tsx'), 'utf8');
@@ -371,6 +380,89 @@ test('Shop and FaqAccordion preserve search sync, active filter chips, and cauti
   assert.doesNotMatch(faqSrc, /confirmed weekly/i);
   assert.doesNotMatch(faqSrc, /guaranteed written/i);
 });
+
+test('sortCuratedProducts keeps featured products first while avoiding adjacent duplicate primary images', () => {
+  const sample = [
+    { id: 'f1', featured: true, images: ['/images/nutrition-bowls.jpg'] },
+    { id: 'f2', featured: true, images: ['/images/nutrition-bowls.jpg'] },
+    { id: 'f3', featured: true, images: ['/images/habitat-aviary.jpg'] },
+    { id: 'f4', featured: true, images: ['/images/toys-wood.jpg'] },
+    { id: 'r1', featured: false, images: ['/images/toys-wood.jpg'] },
+    { id: 'r2', featured: false, images: ['/images/care-kit.jpg'] },
+    { id: 'r3', featured: false, images: ['/images/hero-aquarium.jpg'] },
+    { id: 'r4', featured: false, images: ['/images/toys-wood.jpg'] },
+  ];
+
+  const sorted = sortCuratedProducts(sample);
+  assert.equal(sorted.slice(0, 4).every((item) => item.featured), true);
+  assert.equal(sorted.slice(4).every((item) => !item.featured), true);
+
+  for (let i = 1; i < sorted.length; i++) {
+    assert.notEqual(
+      sorted[i].images[0],
+      sorted[i - 1].images[0],
+      `Adjacent products ${sorted[i - 1].id} and ${sorted[i].id} repeated image`,
+    );
+  }
+});
+
+test('storeCart enforces out-of-stock guards, stock clamping, immediate cart/wishlist counts, and rapid feedback accessibility', () => {
+  const catalog = [
+    { id: 'cage', stock: 3, price: 1200 },
+    { id: 'pellet', stock: 0, price: 145 },
+  ];
+
+  const outOfStockAttempt = applyAddToCart([], catalog[1], 1);
+  assert.equal(outOfStockAttempt.added, false);
+  assert.equal(outOfStockAttempt.cart.length, 0);
+
+  const firstAdd = applyAddToCart([], catalog[0], 2);
+  assert.equal(firstAdd.added, true);
+  assert.deepEqual(firstAdd.cart, [{ productId: 'cage', quantity: 2 }]);
+
+  const secondAdd = applyAddToCart(firstAdd.cart, catalog[0], 5);
+  assert.equal(secondAdd.added, true);
+  assert.deepEqual(secondAdd.cart, [{ productId: 'cage', quantity: 3 }]);
+
+  const cappedAtStock = applyAddToCart(secondAdd.cart, catalog[0], 1);
+  assert.equal(cappedAtStock.added, false);
+  assert.deepEqual(cappedAtStock.cart, [{ productId: 'cage', quantity: 3 }]);
+
+  const summary = calculateCartSummary(secondAdd.cart, [{ bundleId: 'b1', quantity: 1 }], catalog, {
+    id: 'b1',
+    price: 500,
+  });
+  assert.equal(summary.cartCount, 4);
+  assert.equal(summary.cartItemsSubtotal, 3600);
+  assert.equal(summary.cartSubtotal, 4100);
+
+  const wish1 = applyToggleWishlist([], 'product', 'cage');
+  assert.equal(wish1.saved, true);
+  assert.equal(wish1.wishlist.length, 1);
+
+  const wish2 = applyToggleWishlist(wish1.wishlist, 'bird', 'african-grey-congo');
+  assert.equal(wish2.saved, true);
+  assert.equal(wish2.wishlist.length, 2);
+
+  const wish3 = applyToggleWishlist(wish2.wishlist, 'product', 'cage');
+  assert.equal(wish3.saved, false);
+  assert.deepEqual(wish3.wishlist, [{ type: 'bird', id: 'african-grey-congo' }]);
+
+  const toastSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/Toast.tsx'), 'utf8');
+  assert.match(toastSrc, /role="status"/);
+  assert.match(toastSrc, /aria-live="polite"/);
+  assert.match(toastSrc, /aria-atomic="true"/);
+  assert.doesNotMatch(toastSrc, /if \(!toast\) return null;/);
+
+  const navbarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/layout/Navbar.tsx'), 'utf8');
+  assert.match(navbarSrc, /wishlistCount > 0/);
+  assert.match(navbarSrc, /cartCount/);
+
+  const productDetailSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/ProductDetail.tsx'), 'utf8');
+  assert.match(productDetailSrc, /if \(outOfStock \|\| justAdded\) return false/);
+  assert.match(productDetailSrc, /disabled=\{outOfStock \|\| justAdded\}/);
+});
+
 
 
 

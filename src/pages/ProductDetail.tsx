@@ -112,13 +112,14 @@ export default function ProductDetail() {
   const hasRealRating = typeof product.rating === 'number' && product.rating > 0 && product.reviewCount > 0;
   const productName = L(product.name);
 
-  const handleAdd = () => {
-    if (outOfStock) return;
+  const handleAdd = (): boolean => {
+    if (outOfStock || justAdded) return false;
     addToCart(product.id, quantity);
     notify(t('toast.addedToCart'));
     setJustAdded(true);
     window.clearTimeout(addedTimerRef.current);
     addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 900);
+    return true;
   };
 
   const whatsappText = waMessages.product(
@@ -353,8 +354,9 @@ export default function ProductDetail() {
               <button
                 type="button"
                 onClick={handleAdd}
-                disabled={outOfStock}
-                className="btn-primary min-w-[160px] flex-1"
+                disabled={outOfStock || justAdded}
+                aria-busy={justAdded}
+                className={`btn-primary min-w-[160px] flex-1 ${justAdded ? 'disabled:opacity-100' : ''}`}
               >
                 {justAdded ? (
                   <Check className="h-4 w-4" aria-hidden="true" />
@@ -478,11 +480,12 @@ export default function ProductDetail() {
           <button
             type="button"
             onClick={() => {
-              if (outOfStock) return;
-              handleAdd();
-              openCart();
+              if (handleAdd()) {
+                openCart();
+              }
             }}
-            disabled={outOfStock}
+            disabled={outOfStock || justAdded}
+            aria-busy={justAdded}
             className={`flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition ${
               outOfStock
                 ? 'cursor-not-allowed border border-hairline bg-sand text-stone'

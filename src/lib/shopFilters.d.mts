@@ -47,3 +47,5 @@ export function removeActiveFilterChip(
   chip: ActiveFilterChip,
   maxBound: number,
 ): ShopFilterState;
+
+export function sortCuratedProducts(list: Product[]): Product[];

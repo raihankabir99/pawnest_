@@ -12,6 +12,7 @@ import {
   productMatchesSpecies,
   reconcileFiltersForSpecies,
   removeActiveFilterChip,
+  sortCuratedProducts,
   speciesSupportsSizes,
   type ActiveFilterChip,
 } from '../lib/shopFilters.mjs';
@@ -402,7 +403,7 @@ export default function Shop() {
       case 'rating':
         return [...list].sort((a, b) => b.rating - a.rating);
       default:
-        return [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+        return sortCuratedProducts(list);
     }
   }, [
     selectedSpecies,
@@ -569,6 +570,7 @@ export default function Shop() {
             onChange={(event) => setMaxPrice(Number(event.target.value))}
             className="range-gold"
             aria-label={t('shop.price')}
+            aria-valuetext={formatSAR(maxPrice)}
           />
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] tabular-nums text-stone">
@@ -723,7 +725,7 @@ export default function Shop() {
                         id="sort"
                         value={sort}
                         onChange={(event) => setSort(event.target.value as SortKey)}
-                        className="h-10 rounded-full border border-hairline bg-white px-4 text-[11.5px] font-medium text-ink focus:border-emerald focus:outline-none"
+                        className="h-10 min-w-0 max-w-full rounded-full border border-hairline bg-white px-4 text-[11.5px] font-medium text-ink focus:border-emerald focus:outline-none"
                       >
                         <option value="featured">{t('shop.sortFeatured')}</option>
                         <option value="price-asc">{t('shop.sortPriceAsc')}</option>
@@ -904,10 +906,15 @@ export default function Shop() {
                     <p className="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-stone">
                       {query.trim()
                         ? L({
-                            en: `Nothing matches “${query.trim()}”. Try a broader term, clear active filters, or pick a suggestion below.`,
-                            ar: `لا توجد نتائج مطابقة لـ «${query.trim()}». جرّب عبارة أوسع أو أزل بعض الفلاتر أو اختر من الاقتراحات أدناه.`,
+                            en: `Nothing matches “${query.trim()}”. Try a broader term, remove a filter chip above, or pick a suggestion below.`,
+                            ar: `لا توجد نتائج مطابقة لـ «${query.trim()}». جرّب عبارة أوسع أو أزل أحد الفلاتر أعلاه أو اختر من الاقتراحات أدناه.`,
                           })
-                        : t('shop.emptyDesc')}
+                        : selectedSpecies !== 'all'
+                          ? L({
+                              en: 'No items match the current filters in this section. Clear active filters or browse All products.',
+                              ar: 'لا توجد منتجات تطابق الفلاتر الحالية في هذا القسم. امسح الفلاتر النشطة أو استعرض كل المنتجات.',
+                            })
+                          : t('shop.emptyDesc')}
                     </p>
                     <SearchSuggestions
                       onPick={pickSuggestion}
@@ -915,9 +922,20 @@ export default function Shop() {
                       showNote
                       className="mx-auto mt-5 max-w-md text-start"
                     />
-                    <button type="button" onClick={reset} className="btn-outline mt-5">
-                      {t('common.resetFilters')}
-                    </button>
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                      <button type="button" onClick={reset} className="btn-outline">
+                        {t('common.resetFilters')}
+                      </button>
+                      {selectedSpecies !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={() => selectSpeciesTab('all')}
+                          className="btn-primary"
+                        >
+                          {L({ en: 'Browse all supplies', ar: 'عرض كل المستلزمات' })}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <div

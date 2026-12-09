@@ -87,7 +87,11 @@ export default function Navbar() {
             <Link
               to="/wishlist"
               className="btn-icon relative h-9 w-9 sm:h-10 sm:w-10"
-              aria-label={t('common.wishlist')}
+              aria-label={
+                wishlistCount > 0
+                  ? `${t('common.wishlist')} — ${wishlistCount}`
+                  : t('common.wishlist')
+              }
             >
               <Heart className="h-[17px] w-[17px] sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
               {wishlistCount > 0 && (

@@ -137,3 +137,38 @@ export function removeActiveFilterChip(state, chip, maxBound) {
       return state;
   }
 }
+
+function arrangeDistinctImages(items, seed = []) {
+  const pool = [...items];
+  const arranged = [];
+  while (pool.length > 0) {
+    const context = arranged.length > 0 ? arranged : seed;
+    const prevImage = context[context.length - 1]?.images?.[0] ?? '';
+    const prevRowImage =
+      arranged.length >= 2
+        ? arranged[arranged.length - 2]?.images?.[0] ?? ''
+        : arranged.length === 1
+          ? seed[seed.length - 1]?.images?.[0] ?? ''
+          : seed[seed.length - 2]?.images?.[0] ?? '';
+    let pickIdx = pool.findIndex((item) => {
+      const img = item.images?.[0] ?? '';
+      return img !== prevImage && img !== prevRowImage;
+    });
+    if (pickIdx === -1) {
+      pickIdx = pool.findIndex((item) => (item.images?.[0] ?? '') !== prevImage);
+    }
+    if (pickIdx === -1) pickIdx = 0;
+    arranged.push(pool.splice(pickIdx, 1)[0]);
+  }
+  return arranged;
+}
+
+export function sortCuratedProducts(list) {
+  const featured = arrangeDistinctImages(list.filter((product) => Boolean(product.featured)));
+  const regular = arrangeDistinctImages(
+    list.filter((product) => !product.featured),
+    featured,
+  );
+  return [...featured, ...regular];
+}
+
