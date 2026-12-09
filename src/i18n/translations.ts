@@ -375,6 +375,9 @@ const dict: Record<string, Leaf> = {
     sizesTitle: { en: 'Bird size fit' },
     addToCart: { en: 'Add to Cart' },
     orderWhatsapp: { en: 'Order via WhatsApp' },
+    whatsappOpenNote: {
+      en: 'WhatsApp opens in a new tab or app. Review the pre-filled message, then send it to our care team.',
+    },
     shippingNote: {
       en: 'Same-day climate-controlled delivery in Al Ahsa · Eastern Province 1–2 days · rest of KSA 2–4 days.',
     },
@@ -431,6 +434,9 @@ const dict: Record<string, Leaf> = {
       en: 'Leave your details and a care specialist will arrange an introduction visit. No payment is taken now.',
     },
     whatsapp: { en: 'Ask about this bird on WhatsApp' },
+    whatsappOpenNote: {
+      en: 'WhatsApp opens in a new tab or app. Review the pre-filled enquiry, then send it to our care team.',
+    },
     otherBirds: { en: 'Other birds you may like' },
     traitsTitle: { en: 'At a glance' },
     specsTitle: { en: 'Verified bird profile' },
