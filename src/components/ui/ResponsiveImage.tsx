@@ -11,6 +11,7 @@ interface Props {
   width?: number;
   height?: number;
   style?: CSSProperties;
+  ariaHidden?: boolean;
 }
 
 function variant(src: string, width: number): string {
@@ -30,6 +31,7 @@ export default function ResponsiveImage({
   width,
   height,
   style,
+  ariaHidden,
 }: Props) {
   const meta = imageManifest[src];
   const dimensions = {
@@ -45,6 +47,7 @@ export default function ResponsiveImage({
       srcSet={srcSet}
       sizes={srcSet ? sizes : undefined}
       alt={alt}
+      aria-hidden={ariaHidden || undefined}
       width={dimensions.width}
       height={dimensions.height}
       loading={priority ? 'eager' : 'lazy'}

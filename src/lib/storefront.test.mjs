@@ -137,6 +137,9 @@ test('Hero removes LightingControl and manual chevron/dot navigation while Visit
   assert.doesNotMatch(heroSrc, /LightingControl/);
   assert.doesNotMatch(heroSrc, /ChevronLeft|ChevronRight/);
   assert.doesNotMatch(heroSrc, /data-mood=/);
+  assert.match(heroSrc, /pointer-events-none absolute inset-0 overflow-hidden lg:hidden/);
+  assert.match(heroSrc, /from-emerald-deep\/75 via-emerald-deep\/55 to-emerald-deep\/80/);
+  assert.match(heroSrc, /relative hidden animate-fade-up \[animation-delay:120ms\] lg:block/);
 
   const visitSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/home/VisitConcierge.tsx'), 'utf8');
   const mapsLinks = visitSrc.match(/href=\{SHOWROOM_MAPS\}/g) ?? [];
@@ -668,5 +671,21 @@ test('StoryTrust omits the duplicated Our Story block on Home while keeping trus
   assert.doesNotMatch(storyTrustSrc, /salon-interior\.jpg/);
   assert.match(storyTrustSrc, /trustPillars/);
   assert.match(storyTrustSrc, /<FaqAccordion/);
+
+  const habitatSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/home/HabitatShowcase.tsx'), 'utf8');
+  assert.doesNotMatch(habitatSrc, /salon-interior\.jpg/);
+  assert.doesNotMatch(habitatSrc, /LightingControl/);
+  assert.match(habitatSrc, /cages-habitats/);
 });
 
+test('Birds page omits the extra filter panel below BirdMatcher while keeping inquiry cards and VisitBar clearance on mobile compare tray', () => {
+  const birdsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/Birds.tsx'), 'utf8');
+  assert.doesNotMatch(birdsSrc, /birdPage\.filterFamily/);
+  assert.doesNotMatch(birdsSrc, /birdPage\.filterVocal/);
+  assert.doesNotMatch(birdsSrc, /birdPage\.filterTemperament/);
+  assert.doesNotMatch(birdsSrc, /birdPage\.filterAge/);
+  assert.match(birdsSrc, /<BirdMatcher/);
+  assert.match(birdsSrc, /<BirdCard/);
+  assert.match(birdsSrc, /var\(--visit-bar-height,0px\)/);
+  assert.doesNotMatch(birdsSrc, /addToCart/);
+});

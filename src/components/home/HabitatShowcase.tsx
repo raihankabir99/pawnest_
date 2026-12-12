@@ -1,28 +1,14 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Ruler } from 'lucide-react';
-import type { LightingMood } from '../../types';
+import { Ruler } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { sizeLabels, products } from '../../data/products';
 import { formatSAR } from '../../lib/format';
 import SectionHeading from '../ui/SectionHeading';
-import LightingControl from './LightingControl';
 import Arrow from '../ui/Arrow';
 
-interface Props {
-  mood: LightingMood;
-  onSelectMood: (mood: LightingMood) => void;
-}
-
-export default function HabitatShowcase({ mood, onSelectMood }: Props) {
+export default function HabitatShowcase() {
   const { t, L } = useLocale();
   const curated = products.filter((product) => product.category === 'cages-habitats').slice(0, 3);
-
-  const moodLabelKey =
-    mood === 'morning'
-      ? 'lighting.morningLabel'
-      : mood === 'golden'
-        ? 'lighting.goldenLabel'
-        : 'lighting.eveningLabel';
 
   return (
     <section className="bg-ivory py-16 sm:py-20">
@@ -85,40 +71,6 @@ export default function HabitatShowcase({ mood, onSelectMood }: Props) {
               </div>
             </article>
           ))}
-        </div>
-
-        <div className="mt-7 overflow-hidden rounded-[26px] border border-hairline bg-white">
-          <div className="grid lg:grid-cols-[1.25fr_1fr]">
-            <div className="mood-stage relative min-h-[220px] sm:min-h-[260px]" data-mood={mood}>
-              <img
-                src="/images/salon-interior.jpg"
-                alt={L({
-                  en: 'An Al Ahsa salon with warm light, an architectural aviary and palms',
-                  ar: 'صالون في الأحساء بإضاءة دافئة ومجثم معماري ونخيل',
-                })}
-                loading="lazy"
-                decoding="async"
-                className="mood-media absolute inset-0 h-full w-full object-cover"
-              />
-              <div className="mood-scrim" aria-hidden="true" />
-              <div className="absolute inset-x-3.5 bottom-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-ivory/92 px-3.5 py-2 backdrop-blur sm:inset-x-4 sm:bottom-4">
-                <p className="text-[10.5px] font-semibold text-ink">{t('hero.locationBadge')}</p>
-                <span className="text-[10px] font-medium text-emerald">{t(moodLabelKey)}</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-center gap-3 p-5 sm:p-6">
-              <p className="eyebrow">{t('habitats.moodPanelTitle')}</p>
-              <LightingControl mood={mood} onSelectMood={onSelectMood} compact />
-              <Link
-                to="/contact"
-                className="mt-1 inline-flex w-fit items-center gap-1.5 text-[11px] font-semibold text-emerald transition hover:text-gold-ink"
-              >
-                {t('visit.appointmentCta')}
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
         </div>
       </div>
     </section>

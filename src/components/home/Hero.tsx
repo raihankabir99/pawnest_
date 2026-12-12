@@ -55,74 +55,103 @@ export default function Hero() {
 
   return (
     <section className="relative overflow-hidden bg-ivory">
+      {/* Mobile borderless background slide with subtle dark scrim for readable contrast */}
+      {activeSlide && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden="true">
+          <ResponsiveImage
+            key={`mobile-${activeSlide.id}`}
+            src={activeSlide.image}
+            alt=""
+            ariaHidden
+            priority
+            sizes="100vw"
+            className="h-full w-full object-cover object-center transition-opacity duration-500"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-b from-emerald-deep/75 via-emerald-deep/55 to-emerald-deep/80"
+            aria-hidden="true"
+          />
+        </div>
+      )}
+
+      {/* Desktop atmospheric accents */}
       <div
-        className="pointer-events-none absolute -top-40 end-[-10%] h-[520px] w-[520px] rounded-full opacity-60 blur-3xl"
+        className="pointer-events-none absolute -top-40 end-[-10%] hidden h-[520px] w-[520px] rounded-full opacity-60 blur-3xl lg:block"
         style={{ background: 'radial-gradient(circle, rgba(197,160,89,0.18), transparent 68%)' }}
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute bottom-[-18%] start-[-12%] h-[460px] w-[460px] rounded-full opacity-70 blur-3xl"
+        className="pointer-events-none absolute bottom-[-18%] start-[-12%] hidden h-[460px] w-[460px] rounded-full opacity-70 blur-3xl lg:block"
         style={{ background: 'radial-gradient(circle, rgba(14,59,46,0.10), transparent 70%)' }}
         aria-hidden="true"
       />
-      <div className="weave pointer-events-none absolute inset-0 opacity-[0.35]" aria-hidden="true" />
+      <div className="weave pointer-events-none absolute inset-0 hidden opacity-[0.35] lg:block" aria-hidden="true" />
 
-      <div className="container-page relative grid items-center gap-10 pb-16 pt-10 sm:pt-14 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:pb-20 lg:pt-14">
-        <div className="animate-fade-up">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-white/75 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur">
-              <MapPin className="h-3 w-3" aria-hidden="true" />
+      <div className="container-page relative grid items-center gap-10 pb-12 pt-9 sm:pb-16 sm:pt-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:pb-20 lg:pt-14">
+        <div className="min-w-0 animate-fade-up">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-ivory/92 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur lg:border-gold/45 lg:bg-white/75">
+              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
               {t('hero.locationBadge')}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-white/65 px-3 py-1.5 text-[10.5px] font-medium text-stone">
-              <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/65 px-3 py-1.5 text-[10.5px] font-medium text-ivory/95 backdrop-blur-sm lg:border-hairline lg:bg-white/65 lg:text-stone lg:backdrop-blur-none">
+              <Sparkles className="h-3 w-3 shrink-0 text-gold" aria-hidden="true" />
               {t('hero.since')}
             </span>
           </div>
 
-          <h1 className="mt-5 font-editorial text-[40px] font-medium leading-[1.03] tracking-[-0.015em] text-emerald sm:text-[54px] lg:text-[64px]">
+          <h1 className="mt-5 font-editorial text-[36px] font-medium leading-[1.06] tracking-[-0.015em] text-ivory drop-shadow-[0_2px_10px_rgba(8,42,32,0.45)] min-[390px]:text-[40px] sm:text-[54px] lg:text-[64px] lg:leading-[1.03] lg:text-emerald lg:drop-shadow-none">
             {t('hero.titleLine1')}
-            <span className="mt-1 block italic text-terracotta">{t('hero.titleLine2')}</span>
-            <span className="mt-1 block text-ink">{t('hero.titleAccent')}</span>
+            <span className="mt-1 block italic text-gold-soft lg:text-terracotta">{t('hero.titleLine2')}</span>
+            <span className="mt-1 block text-ivory/95 lg:text-ink">{t('hero.titleAccent')}</span>
           </h1>
 
-          <p className="mt-5 max-w-xl text-pretty text-[13px] leading-[1.9] text-stone sm:text-[14.5px]">
+          <p className="mt-4 max-w-xl text-pretty text-[13px] leading-[1.85] text-ivory/90 sm:mt-5 sm:text-[14.5px] sm:leading-[1.9] lg:text-stone">
             {t('hero.subtitle')}
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link to="/shop" className="btn-primary group">
+          <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <Link
+              to="/shop"
+              className="btn-primary group min-h-[44px] max-lg:bg-gold max-lg:text-emerald-deep max-lg:hover:bg-gold-soft"
+            >
               {t('common.shopSupplies')}
               <span className="transition-transform duration-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">
                 <Arrow className="h-4 w-4" />
               </span>
             </Link>
-            <Link to="/birds" className="btn-outline">
+            <Link
+              to="/birds"
+              className="btn-outline min-h-[44px] max-lg:border-ivory/50 max-lg:bg-emerald-deep/40 max-lg:text-ivory max-lg:backdrop-blur-sm max-lg:hover:border-ivory max-lg:hover:bg-ivory max-lg:hover:text-emerald-deep"
+            >
               {t('common.exploreBirds')}
             </Link>
           </div>
 
-          <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-hairline pt-5">
+          <dl className="mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-ivory/20 pt-5 sm:mt-9 sm:gap-4 lg:border-hairline">
             {[
               { value: '24', label: t('hero.statBirds') },
               { value: '1,900', label: t('hero.statClients') },
               { value: '12', label: t('hero.statYears') },
             ].map((stat) => (
-              <div key={stat.label}>
+              <div key={stat.label} className="min-w-0">
                 <dt className="sr-only">{stat.label}</dt>
                 <dd>
-                  <span className="block text-[22px] font-bold leading-none tabular-nums text-emerald sm:text-[26px]">
+                  <span className="block text-[21px] font-bold leading-none tabular-nums text-gold-soft sm:text-[26px] lg:text-emerald">
                     {stat.value}
                   </span>
-                  <span className="mt-1.5 block text-[10.5px] leading-snug text-stone">{stat.label}</span>
+                  <span className="mt-1.5 block text-[10.5px] leading-snug text-ivory/85 lg:text-stone">
+                    {stat.label}
+                  </span>
                 </dd>
               </div>
             ))}
           </dl>
         </div>
 
+        {/* Desktop framed hero showcase & slide caption card */}
         <div
-          className="relative animate-fade-up [animation-delay:120ms]"
+          className="relative hidden animate-fade-up [animation-delay:120ms] lg:block"
           onMouseEnter={() => setIsInteracting(true)}
           onMouseLeave={() => setIsInteracting(false)}
           onFocus={() => setIsInteracting(true)}
@@ -135,14 +164,14 @@ export default function Hero() {
           aria-label={L({ en: 'Featured species showcase', ar: 'معرض الأنواع المختارة' })}
         >
           <div className="relative overflow-hidden rounded-t-[230px] rounded-b-[26px] border border-hairline bg-sand shadow-card">
-            <div className="aspect-[4/5] w-full sm:aspect-[5/6] lg:aspect-[4/5]">
+            <div className="aspect-[4/5]">
               {activeSlide && (
                 <ResponsiveImage
                   key={activeSlide.id}
                   src={activeSlide.image}
                   alt={L(activeSlide.alt)}
                   priority
-                  sizes="(min-width: 1024px) 620px, 100vw"
+                  sizes="620px"
                   className="h-full w-full object-cover transition-opacity duration-500"
                 />
               )}
@@ -155,7 +184,7 @@ export default function Hero() {
           </div>
 
           {activeSlide && (
-            <div className="relative z-10 mx-3 -mt-10 rounded-2xl border border-gold/25 bg-ivory/95 p-3.5 shadow-card backdrop-blur-md sm:absolute sm:bottom-3.5 sm:start-3.5 sm:mx-0 sm:mt-0 sm:w-[252px] sm:p-3.5">
+            <div className="absolute bottom-3.5 start-3.5 z-10 w-[252px] rounded-2xl border border-gold/25 bg-ivory/95 p-3.5 shadow-card backdrop-blur-md">
               <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
                 {L(activeSlide.badge)}
               </p>
