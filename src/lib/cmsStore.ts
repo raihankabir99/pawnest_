@@ -89,6 +89,27 @@ export function readCms(): CmsState {
   }
 }
 
+/**
+ * Saves the optional brand for one product in the kiosk catalogue patch layer.
+ * The seed catalogue is never rewritten and no database table is involved: the
+ * patch is applied again on the next load. Clearing stores an empty brand, which
+ * the customer UI treats as "no brand".
+ */
+export function saveProductBrand(productId: string, brand: string): { ok: boolean; brand: string } {
+  const value = brand.trim().slice(0, 80);
+  if (!isBrowser() || !productId) return { ok: false, brand: value };
+  const state = readCms();
+  const products = { ...state.products };
+  products[productId] = { ...(products[productId] ?? {}), brand: value };
+  cache = { ...state, version: 1, products, updatedAt: new Date().toISOString() };
+  try {
+    window.localStorage.setItem(CMS_STORAGE_KEY, JSON.stringify(cache));
+  } catch {
+    return { ok: false, brand: value };
+  }
+  return { ok: true, brand: value };
+}
+
 /* ------------------------------------------------------------------ *
  * Applied to the data modules once, at import time.
  * ------------------------------------------------------------------ */

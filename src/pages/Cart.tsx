@@ -1,25 +1,44 @@
 import { Link } from 'react-router-dom';
-import { PackageCheck, ShoppingBag, Tag, Trash2 } from 'lucide-react';
-import { useMemo, useState, type MouseEvent } from 'react';
+import { CalendarClock, CheckCircle2, PackageCheck, ShoppingBag, Store, Tag, Trash2, Truck } from 'lucide-react';
+import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
 import { deliveryZones } from '../data/content';
-import { productById } from '../data/products';
+import { productById, sizeLabels } from '../data/products';
 import { formatSAR } from '../lib/format';
-import { waLink, waMessages } from '../lib/whatsapp';
-import { nextOrderReference, saveOrderDraft } from '../lib/orders';
+import { waLink } from '../lib/whatsapp';
+import {
+  nextOrderReference,
+  readHandoffReference,
+  readOrders,
+  rememberHandoffReference,
+  retryOrderSync,
+  saveOrderDraft,
+  updateOrder,
+} from '../lib/orders';
+import { useOrderSync } from '../lib/orderSync';
 import { isCampaignExpired } from '../lib/promotions';
+import { recordRedemption, releasePromo, reservePromo, revalidatePromo } from '../lib/promoCodes';
+import { priceFor, quoteOrder, useProductDiscounts } from '../lib/productDiscounts';
 import { useStorefrontConfig } from '../lib/storefrontConfig';
-import { isValidSaudiPhone } from '../lib/submissions';
+import { isValidSaudiPhone, syncOrderDetails } from '../lib/submissions';
+import { isValidEmail, subscribeToNewsletter } from '../lib/newsletter';
 import { requestFollowUp } from '../lib/commerce';
 import { useDocumentMeta } from '../lib/meta';
+import { SHOWROOM } from '../lib/showroom';
+import { buildOrderMessage, lineKey, orderTotal, resolveDeliveryFee, validateCheckout } from '../lib/orderWorkflow.mjs';
+import type { FulfilmentMethod } from '../types';
 import PageHero from '../components/ui/PageHero';
 import QuantityStepper from '../components/ui/QuantityStepper';
 import Arrow from '../components/ui/Arrow';
 import WhatsAppIcon from '../components/ui/WhatsAppIcon';
 
+type ErrorKey = 'name' | 'phone' | 'zoneId' | 'city' | 'area' | 'address' | 'pickupDate';
+
+const PICKUP_ZONE_ID = 'pickup';
+
 export default function Cart() {
-  const { t, L } = useLocale();
+  const { t, L, lang } = useLocale();
   const {
     cart,
     bundleCart,
@@ -27,9 +46,10 @@ export default function Cart() {
     promoCode,
     promoResult,
     discountAmount,
-    cartFinalSubtotal,
-    setQuantity,
-    removeFromCart,
+    promoEligibleSubtotal,
+    bundleSubtotal,
+    setLineQuantity,
+    removeCartLine,
     removeBundleFromCart,
     applyPromoCode,
     clearPromoCode,
@@ -37,19 +57,93 @@ export default function Cart() {
     notify,
   } = useStore();
   const { royalBundle } = useStorefrontConfig();
+  const productDiscounts = useProductDiscounts();
 
+  /** Today's selling price for one product, so a live discount is charged. */
+  const priceOfProduct = (product: { id: string; price: number }): number =>
+    priceFor(product, productDiscounts).finalPrice;
+
+  const [fulfilment, setFulfilment] = useState<FulfilmentMethod>('delivery');
   const [zoneId, setZoneId] = useState('');
-  const [orderRef, setOrderRef] = useState<string | null>(null);
+  const [city, setCity] = useState('');
+  const [area, setArea] = useState('');
+  const [address, setAddress] = useState('');
+  const [pickupDate, setPickupDate] = useState('');
+  const [pickupTime, setPickupTime] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerNotes, setCustomerNotes] = useState('');
   const [followUp, setFollowUp] = useState(false);
+  const [newsletterOptIn, setNewsletterOptIn] = useState(false);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
   const [formError, setFormError] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{ zone?: string; name?: string; phone?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ErrorKey, string>>>({});
+  const [orderRef, setOrderRef] = useState<string | null>(null);
+  /** What the shared database said about this draft, if it was asked at all. */
+  const syncEntry = useOrderSync(orderRef);
+  /** The number in use now; a refused one is replaced by a free one. */
+  const activeReference = syncEntry?.reference ?? orderRef;
+  /** True once this bag has been handed to WhatsApp, so a second click reuses it. */
+  const [handedOff, setHandedOff] = useState(false);
+  const handoffLock = useRef(false);
 
   const [promoInput, setPromoInput] = useState(promoCode);
   const [promoFeedback, setPromoFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
 
   const previewReference = useMemo(() => nextOrderReference(), []);
+
+  /** The bag as the shop database sees it: product lines, bundles marked. */
+  const promoSendLines = useMemo(
+    () => [
+      ...cart
+        .map((line) => {
+          const product = productById(line.productId);
+          return product
+            ? { productId: product.id, quantity: line.quantity, isBundle: false }
+            : null;
+        })
+        .filter((line): line is NonNullable<typeof line> => line !== null),
+      ...bundleCart.map((line) => ({
+        productId: line.bundleId,
+        quantity: line.quantity,
+        isBundle: true,
+      })),
+    ],
+    [cart, bundleCart],
+  );
+
+  /** One place for the reason the shop gives for refusing a code. */
+  const promoReasonText = (reason?: string): string => {
+    const messages: Record<string, string> = {
+      not_found: L({ en: 'Promo code not recognized.', ar: 'رمز الخصم غير صحيح.' }),
+      inactive: L({ en: 'This promo code is currently inactive.', ar: 'رمز الخصم غير مفعّل حاليًا.' }),
+      archived: L({ en: 'This promo code has ended.', ar: 'انتهى هذا الرمز.' }),
+      not_started: L({ en: 'This promo code is not active yet.', ar: 'لم يبدأ هذا الرمز بعد.' }),
+      expired: L({ en: 'This promo code has expired.', ar: 'انتهت صلاحية رمز الخصم.' }),
+      usage_limit: L({
+        en: 'This promo code has reached its usage limit.',
+        ar: 'وصل رمز الخصم إلى حد الاستخدام.',
+      }),
+      not_eligible: L({
+        en: 'This code does not apply to the products in your bag.',
+        ar: 'لا ينطبق هذا الرمز على المنتجات في حقيبتك.',
+      }),
+      min_quantity: L({
+        en: 'Your bag does not have enough eligible pieces for this code.',
+        ar: 'لا تحتوي حقيبتك على عدد قطع مؤهل كافٍ لهذا الرمز.',
+      }),
+      min_subtotal: L({
+        en: 'The eligible subtotal is below the minimum for this code.',
+        ar: 'المبلغ المؤهل أقل من الحد الأدنى لهذا الرمز.',
+      }),
+      rate_limited: L({
+        en: 'Too many attempts. Please try again later.',
+        ar: 'محاولات كثيرة. يُرجى المحاولة لاحقًا.',
+      }),
+    };
+    return messages[reason ?? 'not_found'] ?? messages.not_found;
+  };
 
   useDocumentMeta({
     title: { en: 'Cart · PawNest', ar: 'السلة · PawNest' },
@@ -62,20 +156,48 @@ export default function Cart() {
     bundleCart.some((line) => line.bundleId === royalBundle.id) &&
     (!royalBundle.enabled || isCampaignExpired(royalBundle.campaignEndsAt));
 
-  const zone = deliveryZones.find((item) => item.id === zoneId);
-  const deliveryFee = useMemo(() => {
-    if (!zone) return 0;
-    return cartFinalSubtotal >= zone.freeOver ? 0 : zone.fee;
-  }, [zone, cartFinalSubtotal]);
+  const isPickup = fulfilment === 'pickup';
+  const zone = isPickup ? undefined : deliveryZones.find((item) => item.id === zoneId);
+  // The free-delivery threshold applies to the bag before a discount, which is
+  // the same rule the shop database applies.
+  const deliveryFee = resolveDeliveryFee({
+    fulfilment,
+    zone,
+    subtotal: cartSubtotal,
+  });
+  const total = orderTotal({
+    subtotal: cartSubtotal,
+    discount: discountAmount,
+    deliveryFee,
+  });
 
-  const total = cartFinalSubtotal + deliveryFee;
+  const labelFor = (key: ErrorKey): string =>
+    ({
+      name: L({ en: 'Add the name for this order.', ar: 'أضف الاسم لهذا الطلب.' }),
+      phone: L({
+        en: 'Add a valid Saudi mobile number, e.g. 05X XXX XXXX.',
+        ar: 'أضف رقم جوال سعودي صحيح مثل 05X XXX XXXX.',
+      }),
+      zoneId: L({ en: 'Choose a delivery zone.', ar: 'اختر منطقة التوصيل.' }),
+      city: L({ en: 'Add the city.', ar: 'أضف المدينة.' }),
+      area: L({ en: 'Add the district or area.', ar: 'أضف الحي.' }),
+      address: L({
+        en: 'Add the full delivery address, at least 8 characters.',
+        ar: 'أضف عنوان التوصيل الكامل، 8 أحرف على الأقل.',
+      }),
+      pickupDate: L({
+        en: 'Choose a pickup date today or later.',
+        ar: 'اختر تاريخ استلام اليوم أو لاحقًا.',
+      }),
+    })[key];
 
   const summary = useMemo(() => {
     const productLines = cart
       .map((line) => {
         const product = productById(line.productId);
         if (!product) return '';
-        return `${line.quantity} × ${L(product.name)} — ${formatSAR(product.price * line.quantity)}`;
+        const size = line.options?.size ? ` · ${L(sizeLabels[line.options.size])}` : '';
+        return `${line.quantity} × ${L(product.name)}${size} — ${formatSAR(priceOfProduct(product) * line.quantity)}`;
       })
       .filter(Boolean);
 
@@ -89,67 +211,121 @@ export default function Cart() {
     return [...bundleLinesText, ...productLines].join('\n');
   }, [cart, bundleCart, royalBundle, L]);
 
-  const onApplyPromo = () => {
-    const res = applyPromoCode(promoInput);
-    if (res.reason === 'ok' && res.promo) {
-      setPromoInput(res.promo.code);
-      setPromoFeedback({
-        ok: true,
-        text: L({
-          en: `${res.promo.code} applied (-${formatSAR(res.discount)}).`,
-          ar: `تم تطبيق الرمز ${res.promo.code} (-${formatSAR(res.discount)}).`,
-        }),
-      });
-    } else if (res.reason === 'min_subtotal') {
-      setPromoFeedback({
-        ok: false,
-        text: L({
-          en: `Minimum subtotal of ${formatSAR(res.promo?.minSubtotal ?? 150)} required for this code.`,
-          ar: `الحد الأدنى لتفعيل هذا الرمز هو ${formatSAR(res.promo?.minSubtotal ?? 150)}.`,
-        }),
-      });
-    } else if (res.reason === 'expired') {
-      setPromoFeedback({
-        ok: false,
-        text: L({ en: 'This promo code has expired.', ar: 'انتهت صلاحية رمز الخصم.' }),
-      });
-    } else if (res.reason === 'inactive') {
-      setPromoFeedback({
-        ok: false,
-        text: L({ en: 'This promo code is currently inactive.', ar: 'رمز الخصم غير مفعّل حاليًا.' }),
-      });
-    } else if (res.reason === 'empty') {
-      setPromoFeedback(null);
-    } else {
-      setPromoFeedback({
-        ok: false,
-        text: L({ en: 'Promo code not recognized.', ar: 'رمز الخصم غير صحيح.' }),
-      });
+  /** Numbers from the shop database, when it answered before the handoff. */
+  const messageFor = (
+    reference: string,
+    server?: {
+      subtotal: number;
+      discount: number;
+      deliveryFee: number;
+      total: number;
+      unitPrices: Record<string, number>;
+    } | null,
+  ): string =>
+    buildOrderMessage(
+      {
+        reference,
+        customer: { name: customerName.trim(), phone: customerPhone.trim() },
+        fulfilment,
+        delivery: isPickup
+          ? undefined
+          : { city: city.trim(), area: area.trim(), address: address.trim() },
+        pickup: isPickup
+          ? { showroom: SHOWROOM.address.full, date: pickupDate, time: pickupTime.trim() }
+          : undefined,
+        lines: cart
+          .map((line) => {
+            const product = productById(line.productId);
+            if (!product) return null;
+            return {
+              name: L(product.name),
+              quantity: line.quantity,
+              unitPrice: server?.unitPrices[product.id] ?? priceOfProduct(product),
+              ...(line.options?.size ? { options: { size: line.options.size } } : {}),
+            };
+          })
+          .filter((line): line is NonNullable<typeof line> => line !== null),
+        bundles: bundleCart
+          .filter((line) => line.bundleId === royalBundle.id)
+          .map((line) => ({ name: L(royalBundle.title), quantity: line.quantity, price: royalBundle.price })),
+        subtotal: server?.subtotal ?? cartSubtotal,
+        discount: server?.discount ?? discountAmount,
+        promoCode: promoResult.valid ? promoResult.promo?.code : undefined,
+        deliveryFee: server?.deliveryFee ?? deliveryFee,
+        total: server?.total ?? total,
+        notes: customerNotes.trim(),
+      },
+      lang === 'ar' ? 'ar' : 'en',
+      (value) => formatSAR(value),
+    );
+
+  const whatsappMessage = messageFor(activeReference ?? previewReference);
+
+  /**
+   * The bag itself, not the typed details: if the same items are handed off
+   * again, the existing order is updated instead of duplicated.
+   */
+  const bagSignature = useMemo(
+    () =>
+      JSON.stringify({
+        lines: cart.map((line) => `${lineKey(line)}:${line.quantity}`).sort(),
+        bundles: bundleCart.map((line) => `${line.bundleId}:${line.quantity}`).sort(),
+        promo: promoResult.valid ? (promoResult.promo?.code ?? null) : null,
+      }),
+    [cart, bundleCart, promoResult.valid, promoResult.promo?.code],
+  );
+
+  /**
+   * Apply asks the shop database first, then the local preview. A code that the
+   * server refuses is never shown as applied, even if the local copy is stale.
+   */
+  const onApplyPromo = async () => {
+    if (promoBusy) return;
+    setPromoBusy(true);
+    try {
+      const res = applyPromoCode(promoInput);
+      const server = await revalidatePromo(promoInput, promoSendLines);
+
+      if (server && !server.ok) {
+        clearPromoCode();
+        setPromoFeedback({ ok: false, text: promoReasonText(server.reason) });
+        return;
+      }
+
+      if (res.reason === 'ok' && res.promo) {
+        setPromoInput(res.promo.code);
+        const discount = Math.max(0, (server && server.ok ? server.discount : res.discount) ?? 0);
+        if (server && server.ok && typeof server.discount === 'number' && server.discount !== res.discount) {
+          setPromoFeedback({
+            ok: true,
+            text: L({
+              en: `${res.promo.code} applied. The shop recalculated the discount to ${formatSAR(server.discount)}.`,
+              ar: `تم تطبيق الرمز ${res.promo.code}. أعاد المتجر حساب الخصم إلى ${formatSAR(server.discount)}.`,
+            }),
+          });
+          return;
+        }
+        setPromoFeedback({
+          ok: true,
+          text: L({
+            en: `${res.promo.code} applied (-${formatSAR(discount)}).`,
+            ar: `تم تطبيق الرمز ${res.promo.code} (-${formatSAR(discount)}).`,
+          }),
+        });
+      } else {
+        setPromoFeedback({ ok: false, text: promoReasonText(res.reason) });
+      }
+    } finally {
+      setPromoBusy(false);
     }
   };
 
-  const whatsappMessageFor = (reference: string): string =>
-    waMessages.cart(
-      [
-        summary,
-        '',
-        `${t('common.subtotal')}: ${formatSAR(cartSubtotal)}`,
-        promoResult.valid && discountAmount > 0 && promoResult.promo
-          ? `${L({ en: 'Promo', ar: 'رمز الخصم' })} (${promoResult.promo.code}): -${formatSAR(discountAmount)}`
-          : '',
-        zone
-          ? `${t('common.delivery')} (${L(zone.name)}): ${deliveryFee === 0 ? t('common.free') : formatSAR(deliveryFee)}`
-          : '',
-        `${t('common.total')}: ${formatSAR(total)}`,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      { reference, name: customerName.trim(), phone: customerPhone.trim() },
-    );
+  const clearErrors = () => {
+    setFieldErrors({});
+    setFormError('');
+  };
 
-  const whatsappMessage = whatsappMessageFor(orderRef ?? previewReference);
-
-  const handleHandoff = (event: MouseEvent<HTMLAnchorElement>) => {
+  const handleHandoff = async (event: MouseEvent<HTMLAnchorElement>) => {
     if (bundleExpiredInBag) {
       event.preventDefault();
       setFormError(
@@ -161,84 +337,241 @@ export default function Cart() {
       return;
     }
 
-    const issues: { zone?: string; name?: string; phone?: string } = {};
-    if (!zone) {
-      issues.zone = L({
-        en: 'Choose a delivery zone so the draft can be recorded.',
-        ar: 'اختر منطقة التوصيل لتسجيل مسودة الطلب.',
-      });
-    }
-    if (customerName.trim().length < 2) {
-      issues.name = L({ en: 'Add the name for this order.', ar: 'أضف الاسم لهذا الطلب.' });
-    }
-    if (!isValidSaudiPhone(customerPhone)) {
-      issues.phone = L({
-        en: 'Add a valid Saudi mobile number, e.g. 05X XXX XXXX.',
-        ar: 'أضف رقم جوال سعودي صحيح مثل 05X XXX XXXX.',
-      });
-    }
+    const check = validateCheckout({
+      fulfilment,
+      name: customerName,
+      phone: customerPhone,
+      zoneId,
+      city,
+      area,
+      address,
+      pickupDate,
+    });
 
-    if (Object.keys(issues).length > 0) {
+    if (!check.ok) {
       event.preventDefault();
-      setFieldErrors(issues);
+      const nextErrors: Partial<Record<ErrorKey, string>> = {};
+      for (const key of Object.keys(check.errors) as ErrorKey[]) {
+        nextErrors[key] = labelFor(key);
+      }
+      setFieldErrors(nextErrors);
       setFormError(
         L({
-          en: 'Finish the highlighted fields so the showroom can match this chat to your order.',
-          ar: 'أكمل الحقول المحددة ليطابق المعرض طلبك مع المحادثة.',
+          en: 'Finish the highlighted fields so the showroom can prepare this order.',
+          ar: 'أكمل الحقول المحددة ليجهّز المعرض طلبك.',
         }),
       );
-      const first = issues.zone ? 'delivery-zone' : issues.name ? 'order-name' : 'order-phone';
-      const target = document.getElementById(first);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        target.focus({ preventScroll: true });
+      const order: ErrorKey[] = ['name', 'phone', isPickup ? 'pickupDate' : 'zoneId', 'city', 'area', 'address'];
+      const first = order.find((key) => nextErrors[key]);
+      if (first) {
+        const target = document.getElementById(fieldId(first));
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target?.focus({ preventScroll: true });
       }
       return;
     }
 
     event.preventDefault();
-    setFieldErrors({});
-    setFormError('');
+    clearErrors();
 
-    if (!zone) return;
+    // One draft per bag: a second click reuses the same reference instead of
+    // creating a duplicate order.
+    if (handedOff && orderRef) {
+      window.open(waLink(messageFor(activeReference ?? previewReference)), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (handoffLock.current) return;
+    handoffLock.current = true;
+    let promoReference: string | null = null;
 
-    let reference = orderRef ?? previewReference;
-    if (!orderRef) {
-      const draft = saveOrderDraft({
-        reference,
+    try {
+      const appliedPromo = promoResult.valid ? promoResult.promo : null;
+
+      // The shop recomputes the discount from its own prices before the order
+      // is accepted. If the code changed, stop instead of sending a price the
+      // desk would have to refuse.
+      if (appliedPromo) {
+        const server = await revalidatePromo(appliedPromo.code, promoSendLines);
+        if (server && !server.ok) {
+          clearPromoCode();
+          setPromoInput('');
+          setPromoFeedback({ ok: false, text: promoReasonText(server.reason) });
+          notify(L({ en: 'Promo code removed — it is no longer valid.', ar: 'أُزيل رمز الخصم — لم يعد صالحًا.' }));
+          return;
+        }
+      }
+
+      const memoReference = orderRef ?? readHandoffReference(bagSignature);
+      const existing = memoReference
+        ? readOrders().find((order) => order.reference === memoReference)
+        : undefined;
+      const plannedReference = existing?.reference ?? memoReference ?? previewReference;
+      promoReference = plannedReference;
+
+      // The use is reserved before the order is stored, so two customers cannot
+      // both take the last one. A refusal stops here, before anything is sent.
+      if (appliedPromo) {
+        const reservation = await reservePromo(
+          appliedPromo.code,
+          plannedReference,
+          promoSendLines,
+          customerPhone.trim(),
+        );
+        if (reservation && !reservation.ok) {
+          clearPromoCode();
+          setPromoInput('');
+          setPromoFeedback({
+            ok: false,
+            text: L({
+              en: 'This promo code cannot be used now. Send the order again without it.',
+              ar: 'لا يمكن استخدام رمز الخصم الآن. أرسل الطلب مرة أخرى بدونه.',
+            }),
+          });
+          notify(L({ en: 'Promo code removed.', ar: 'أُزيل رمز الخصم.' }));
+          return;
+        }
+        recordRedemption({
+          id: `redemption-${Date.now()}`,
+          promoId: appliedPromo.id,
+          code: appliedPromo.code,
+          orderReference: plannedReference,
+          customerPhone: customerPhone.trim(),
+          eligibleSubtotal: promoEligibleSubtotal,
+          discountAmount,
+          percent: appliedPromo.percent,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      // The shop's own prices, delivery table and promo rule decide the numbers
+      // written on the order. The local copy stays a preview.
+      const quote = await quoteOrder({
+        lines: promoSendLines,
+        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
+        fulfilment,
+        code: appliedPromo?.code ?? null,
+      });
+      const serverNumbers =
+        quote && quote.ok && quote.missing.length === 0
+          ? {
+              subtotal: quote.productSubtotal,
+              discount: quote.discount,
+              deliveryFee: quote.deliveryFee,
+              total: quote.total,
+              unitPrices: quote.unitPrices,
+            }
+          : null;
+      const finalDiscount = Math.max(0, serverNumbers?.discount ?? discountAmount);
+
+      const fields = {
         lines: cart,
         bundleLines: bundleCart,
         promoCode: promoResult.valid ? promoResult.promo?.code : undefined,
-        discountAmount: discountAmount > 0 ? discountAmount : undefined,
-        subtotal: cartSubtotal,
-        deliveryFee,
-        total,
-        zoneId: zone.id,
-        zoneName: zone.name,
+        discountAmount: finalDiscount > 0 ? finalDiscount : undefined,
+        promoPercent: promoResult.valid ? promoResult.promo?.percent : undefined,
+        eligibleSubtotal: promoResult.valid ? promoEligibleSubtotal : undefined,
+        priceSnapshot: cart
+          .map((line) => {
+            const product = productById(line.productId);
+            if (!product) return null;
+            return {
+              productId: product.id,
+              quantity: line.quantity,
+              unitPrice: serverNumbers?.unitPrices[product.id] ?? priceOfProduct(product),
+              regularPrice: product.price,
+            };
+          })
+          .filter((entry): entry is NonNullable<typeof entry> => entry !== null),
+        subtotal: serverNumbers?.subtotal ?? cartSubtotal,
+        deliveryFee: serverNumbers?.deliveryFee ?? deliveryFee,
+        total: serverNumbers?.total ?? total,
+        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
+        zoneName: isPickup
+          ? { en: 'Store pickup', ar: 'استلام من المعرض' }
+          : (zone?.name ?? { en: 'Delivery', ar: 'توصيل' }),
+        fulfilment,
+        delivery: isPickup
+          ? undefined
+          : { city: city.trim(), area: area.trim(), address: address.trim() },
+        pickup: isPickup
+          ? { showroom: SHOWROOM.address.full, date: pickupDate, time: pickupTime.trim() || undefined }
+          : undefined,
         customer: {
           fullName: customerName,
           phone: customerPhone,
-          city: zone.name.en,
+          city: isPickup ? SHOWROOM.address.city : city.trim(),
+          notes: customerNotes,
         },
-        status: 'sent_whatsapp',
-      });
-      reference = draft.reference;
-      setOrderRef(draft.reference);
-      if (followUp) {
-        requestFollowUp({
-          name: customerName.trim(),
-          phone: customerPhone.trim(),
-          consent: true,
-          channel: 'whatsapp',
-          reference: draft.reference,
-        });
-      }
-    }
+      };
 
-    window.open(waLink(whatsappMessageFor(reference)), '_blank', 'noopener,noreferrer');
+      let reference: string;
+
+      if (existing) {
+        // Same bag, corrected details: keep the reference the customer saw and
+        // the payment status staff may already have touched. The correction is
+        // pushed to the shared desk too, so staff do not work from the old
+        // address on another device.
+        const updated = updateOrder(existing.id, {
+          ...fields,
+          status: existing.status,
+          events: existing.events,
+        });
+        reference = existing.reference;
+        setOrderRef(reference);
+        if (updated) void syncOrderDetails(updated);
+      } else {
+        const draft = saveOrderDraft({
+          ...fields,
+          reference: plannedReference,
+          status: 'sent_whatsapp',
+        });
+        reference = draft.reference;
+        setOrderRef(reference);
+
+        if (followUp) {
+          requestFollowUp({
+            name: customerName.trim(),
+            phone: customerPhone.trim(),
+            consent: true,
+            channel: 'whatsapp',
+            reference: draft.reference,
+          });
+        }
+
+        // Newsletter consent is separate from the order and never blocks it.
+        // The address is not stored on the order; only the list receives it.
+        if (newsletterOptIn && isValidEmail(newsletterEmail)) {
+          void subscribeToNewsletter(newsletterEmail, 'checkout');
+        }
+      }
+
+      rememberHandoffReference(bagSignature, reference);
+      setHandedOff(true);
+      window.open(waLink(messageFor(reference, serverNumbers)), '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      // The order was not stored: give the promo use back.
+      if (promoResult.valid && promoReference) void releasePromo(promoReference);
+      throw error;
+    } finally {
+      handoffLock.current = false;
+    }
+  };
+
+  /** Retry the cloud save for the draft on screen; the reference is unchanged. */
+  const retrySync = () => {
+    if (!orderRef) return;
+    const draft = readOrders().find((order) => order.reference === orderRef);
+    if (draft) void retryOrderSync(draft);
   };
 
   const bagLineCount = cart.length + bundleCart.length;
+
+  const errorText = (key: ErrorKey) =>
+    fieldErrors[key] ? (
+      <p id={`${fieldId(key)}-error`} role="alert" className="mt-1 text-[10.5px] text-terracotta">
+        {fieldErrors[key]}
+      </p>
+    ) : null;
 
   return (
     <>
@@ -276,6 +609,8 @@ export default function Cart() {
                     clearCart();
                     setPromoInput('');
                     setPromoFeedback(null);
+                    setOrderRef(null);
+                    setHandedOff(false);
                     notify(t('toast.cartCleared'));
                   }}
                   className="text-[10.5px] font-semibold text-stone underline underline-offset-4 transition hover:text-terracotta"
@@ -345,8 +680,10 @@ export default function Cart() {
                 {cart.map((line) => {
                   const product = productById(line.productId);
                   if (!product) return null;
+                  const key = lineKey(line);
+                  const size = line.options?.size;
                   return (
-                    <li key={line.productId} className="flex gap-3.5 p-4">
+                    <li key={key} className="flex gap-3.5 p-4">
                       <Link to={`/product/${product.id}`} className="shrink-0">
                         <img
                           src={product.images[0]}
@@ -359,15 +696,17 @@ export default function Cart() {
                       <div className="flex min-w-0 flex-1 flex-col">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
-                              {product.brand}
-                            </p>
                             <Link
                               to={`/product/${product.id}`}
                               className="mt-0.5 line-clamp-2 text-[12.5px] font-semibold text-ink transition hover:text-emerald"
                             >
                               {L(product.name)}
                             </Link>
+                            {size && (
+                              <p className="mt-0.5 text-[10.5px] text-stone">
+                                {t('product.sizesTitle')}: <strong className="font-semibold text-ink">{L(sizeLabels[size])}</strong>
+                              </p>
+                            )}
                             <p className="mt-0.5 text-[10.5px] text-stone" dir="ltr">
                               {product.sku}
                             </p>
@@ -375,7 +714,7 @@ export default function Cart() {
                           <button
                             type="button"
                             onClick={() => {
-                              removeFromCart(product.id);
+                              removeCartLine(key);
                               notify(t('toast.removedFromCart'));
                             }}
                             className="shrink-0 text-stone transition hover:text-terracotta"
@@ -389,10 +728,11 @@ export default function Cart() {
                           <QuantityStepper
                             size="sm"
                             value={line.quantity}
-                            onChange={(next) => setQuantity(product.id, next)}
+                            max={Math.max(1, Math.min(product.stock, 20))}
+                            onChange={(next) => setLineQuantity(key, next)}
                           />
                           <span className="text-[13px] font-bold tabular-nums text-emerald">
-                            {formatSAR(product.price * line.quantity)}
+                            {formatSAR(priceOfProduct(product) * line.quantity)}
                           </span>
                         </div>
                       </div>
@@ -411,8 +751,199 @@ export default function Cart() {
               <div className="rounded-2xl border border-hairline bg-white p-5 lg:sticky lg:top-24">
                 <h2 className="text-[14px] font-bold text-ink">{t('cartPage.summary')}</h2>
 
-                {/* Promo Code box */}
-                <div className="mt-4 border-b border-hairline pb-4">
+                {/* Fulfilment switch — delivery or showroom pickup */}
+                <div className="mt-4">
+                  <p className="field-label">{L({ en: 'How to receive your order', ar: 'طريقة استلام الطلب' })}</p>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-label={L({ en: 'Fulfilment method', ar: 'طريقة الاستلام' })}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFulfilment('delivery');
+                        clearErrors();
+                      }}
+                      aria-pressed={fulfilment === 'delivery'}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[11.5px] font-semibold transition ${
+                        fulfilment === 'delivery'
+                          ? 'border-emerald bg-emerald text-ivory'
+                          : 'border-hairline bg-white text-ink hover:border-emerald/45'
+                      }`}
+                    >
+                      <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+                      {L({ en: 'Delivery', ar: 'توصيل' })}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFulfilment('pickup');
+                        clearErrors();
+                        setZoneId('');
+                      }}
+                      aria-pressed={fulfilment === 'pickup'}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[11.5px] font-semibold transition ${
+                        fulfilment === 'pickup'
+                          ? 'border-emerald bg-emerald text-ivory'
+                          : 'border-hairline bg-white text-ink hover:border-emerald/45'
+                      }`}
+                    >
+                      <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                      {L({ en: 'Store pickup', ar: 'استلام من المعرض' })}
+                    </button>
+                  </div>
+                </div>
+
+                {isPickup ? (
+                  <div className="mt-3 rounded-xl border border-emerald/20 bg-emerald-mist p-3">
+                    <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-emerald">
+                      {L({ en: 'Pickup showroom', ar: 'معرض الاستلام' })}
+                    </p>
+                    <p className="mt-1 text-[11.5px] font-medium leading-relaxed text-ink">
+                      {SHOWROOM.address.full}
+                    </p>
+                    <p className="mt-1 text-[10px] text-stone">
+                      {L({
+                        en: 'No delivery fee. We arrange the exact time on WhatsApp.',
+                        ar: 'بدون رسوم توصيل. نتفق على الوقت المناسب عبر واتساب.',
+                      })}
+                    </p>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="pickup-date" className="field-label">
+                          {L({ en: 'Preferred date', ar: 'التاريخ المفضل' })}{' '}
+                          <span className="text-terracotta">*</span>
+                        </label>
+                        <input
+                          id="pickup-date"
+                          type="date"
+                          value={pickupDate}
+                          onChange={(event) => {
+                            setPickupDate(event.target.value);
+                            setFieldErrors((prev) => ({ ...prev, pickupDate: undefined }));
+                            setFormError('');
+                          }}
+                          aria-invalid={Boolean(fieldErrors.pickupDate)}
+                          aria-describedby={fieldErrors.pickupDate ? 'pickup-date-error' : undefined}
+                          className={`input-field text-[12px] ${fieldErrors.pickupDate ? 'border-terracotta' : ''}`}
+                        />
+                        {errorText('pickupDate')}
+                      </div>
+                      <div>
+                        <label htmlFor="pickup-time" className="field-label">
+                          {L({ en: 'Preferred time', ar: 'الوقت المفضل' })}
+                        </label>
+                        <input
+                          id="pickup-time"
+                          type="text"
+                          value={pickupTime}
+                          onChange={(event) => setPickupTime(event.target.value)}
+                          placeholder={L({ en: 'e.g. evening', ar: 'مثال: مساءً' })}
+                          className="input-field text-[12px]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3">
+                    <label htmlFor="delivery-zone" className="field-label">
+                      {t('cartPage.zone')}
+                    </label>
+                    <select
+                      id="delivery-zone"
+                      value={zoneId}
+                      onChange={(event) => {
+                        setZoneId(event.target.value);
+                        setFieldErrors((prev) => ({ ...prev, zoneId: undefined }));
+                        setFormError('');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.zoneId)}
+                      aria-describedby={fieldErrors.zoneId ? 'delivery-zone-error' : undefined}
+                      className={`input-field text-[12px] ${fieldErrors.zoneId ? 'border-terracotta' : ''}`}
+                    >
+                      <option value="">{t('cartPage.zonePlaceholder')}</option>
+                      {deliveryZones.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {L(item.name)} — {L(item.eta)}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1.5 text-[10px] text-stone">
+                      {zone
+                        ? `${L(zone.eta)} · ${t('visit.freeOver')} ${formatSAR(zone.freeOver)}`
+                        : t('cartPage.selectZone')}
+                    </p>
+                    {errorText('zoneId')}
+
+                    <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="delivery-city" className="field-label">
+                          <CalendarClock className="h-3 w-3 text-gold-ink" aria-hidden="true" />{' '}
+                          {L({ en: 'City', ar: 'المدينة' })} <span className="text-terracotta">*</span>
+                        </label>
+                        <input
+                          id="delivery-city"
+                          type="text"
+                          autoComplete="address-level2"
+                          value={city}
+                          onChange={(event) => {
+                            setCity(event.target.value);
+                            setFieldErrors((prev) => ({ ...prev, city: undefined }));
+                            setFormError('');
+                          }}
+                          aria-invalid={Boolean(fieldErrors.city)}
+                          aria-describedby={fieldErrors.city ? 'delivery-city-error' : undefined}
+                          className={`input-field text-[12px] ${fieldErrors.city ? 'border-terracotta' : ''}`}
+                        />
+                        {errorText('city')}
+                      </div>
+                      <div>
+                        <label htmlFor="delivery-area" className="field-label">
+                          {L({ en: 'District / area', ar: 'الحي' })} <span className="text-terracotta">*</span>
+                        </label>
+                        <input
+                          id="delivery-area"
+                          type="text"
+                          autoComplete="address-level3"
+                          value={area}
+                          onChange={(event) => {
+                            setArea(event.target.value);
+                            setFieldErrors((prev) => ({ ...prev, area: undefined }));
+                            setFormError('');
+                          }}
+                          aria-invalid={Boolean(fieldErrors.area)}
+                          aria-describedby={fieldErrors.area ? 'delivery-area-error' : undefined}
+                          className={`input-field text-[12px] ${fieldErrors.area ? 'border-terracotta' : ''}`}
+                        />
+                        {errorText('area')}
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5">
+                      <label htmlFor="delivery-address" className="field-label">
+                        {L({ en: 'Full delivery address', ar: 'عنوان التوصيل الكامل' })}{' '}
+                        <span className="text-terracotta">*</span>
+                      </label>
+                      <textarea
+                        id="delivery-address"
+                        rows={2}
+                        autoComplete="street-address"
+                        value={address}
+                        onChange={(event) => {
+                          setAddress(event.target.value);
+                          setFieldErrors((prev) => ({ ...prev, address: undefined }));
+                          setFormError('');
+                        }}
+                        placeholder={L({ en: 'Street, building, landmark', ar: 'الشارع، المبنى، علامة قريبة' })}
+                        aria-invalid={Boolean(fieldErrors.address)}
+                        aria-describedby={fieldErrors.address ? 'delivery-address-error' : undefined}
+                        className={`input-field resize-none text-[12px] ${fieldErrors.address ? 'border-terracotta' : ''}`}
+                      />
+                      {errorText('address')}
+                    </div>
+                  </div>
+                )}
+
+                {/* Promo code */}
+                <div className="mt-4 border-t border-hairline pt-4">
                   <label htmlFor="promo-code" className="field-label flex items-center gap-1.5">
                     <Tag className="h-3 w-3 text-gold-ink" aria-hidden="true" />
                     {L({ en: 'Promo code', ar: 'رمز الخصم' })}
@@ -429,17 +960,32 @@ export default function Cart() {
                     />
                     <button
                       type="button"
-                      onClick={onApplyPromo}
-                      className="shrink-0 rounded-full bg-emerald px-4 py-2 text-[11px] font-semibold text-ivory transition hover:bg-emerald-deep"
+                      onClick={() => void onApplyPromo()}
+                      disabled={promoBusy || promoInput.trim().length === 0}
+                      className="shrink-0 rounded-full bg-emerald px-4 py-2 text-[11px] font-semibold text-ivory transition hover:bg-emerald-deep disabled:opacity-60"
                     >
-                      {L({ en: 'Apply', ar: 'تطبيق' })}
+                      {promoBusy ? L({ en: 'Checking…', ar: 'جارٍ التحقق…' }) : L({ en: 'Apply', ar: 'تطبيق' })}
                     </button>
                   </div>
 
                   {promoResult.valid && promoResult.promo ? (
                     <div className="mt-2 flex items-center justify-between rounded-lg bg-emerald-mist px-3 py-1.5 text-[11px] text-emerald">
                       <span>
-                        {promoResult.promo.code} · {L(promoResult.promo.label)}
+                        <span className="block">
+                          {promoResult.promo.code} · {L(promoResult.promo.label)}
+                        </span>
+                        <span className="block text-[10px] text-stone">
+                          {L({
+                            en: `Eligible ${formatSAR(promoEligibleSubtotal)} at ${promoResult.promo.percent}% off`,
+                            ar: `المبلغ المؤهل ${formatSAR(promoEligibleSubtotal)} بخصم ${promoResult.promo.percent}%`,
+                          })}
+                          {promoResult.promo.maxDiscount > 0
+                            ? L({
+                                en: ` · maximum ${formatSAR(promoResult.promo.maxDiscount)}`,
+                                ar: ` · بحد أقصى ${formatSAR(promoResult.promo.maxDiscount)}`,
+                              })
+                            : ''}
+                        </span>
                       </span>
                       <button
                         type="button"
@@ -464,64 +1010,12 @@ export default function Cart() {
                     <p role="alert" className="mt-1.5 text-[10.5px] text-terracotta">
                       {promoFeedback.text}
                     </p>
-                  ) : cartSubtotal >= 150 ? (
-                    <p className="mt-1.5 text-[10.5px] text-stone">
-                      {L({
-                        en: 'Eligible for AHSA25 (25% off) — ',
-                        ar: 'طلبك مؤهل لرمز AHSA25 (خصم 25%) — ',
-                      })}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPromoInput('AHSA25');
-                          applyPromoCode('AHSA25');
-                        }}
-                        className="font-semibold text-emerald underline underline-offset-2"
-                      >
-                        {L({ en: 'Apply AHSA25', ar: 'تطبيق AHSA25' })}
-                      </button>
-                    </p>
                   ) : (
                     <p className="mt-1.5 text-[10.5px] text-stone">
                       {L({
-                        en: `Add ${formatSAR(150 - cartSubtotal)} more to use code AHSA25.`,
-                        ar: `أضف ${formatSAR(150 - cartSubtotal)} لاستخدام الرمز AHSA25.`,
+                        en: 'One code per order. Enter a campaign code to see the discount here.',
+                        ar: 'رمز واحد لكل طلب. أدخل رمز الحملة ليظهر الخصم هنا.',
                       })}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-4">
-                  <label htmlFor="delivery-zone" className="field-label">
-                    {t('cartPage.zone')}
-                  </label>
-                  <select
-                    id="delivery-zone"
-                    value={zoneId}
-                    onChange={(event) => {
-                      setZoneId(event.target.value);
-                      setFieldErrors((prev) => ({ ...prev, zone: undefined }));
-                      setFormError('');
-                    }}
-                    aria-invalid={Boolean(fieldErrors.zone)}
-                    aria-describedby={fieldErrors.zone ? 'zone-error' : undefined}
-                    className={`input-field text-[12px] ${fieldErrors.zone ? 'border-terracotta' : ''}`}
-                  >
-                    <option value="">{t('cartPage.zonePlaceholder')}</option>
-                    {deliveryZones.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {L(item.name)} — {L(item.eta)}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="mt-1.5 text-[10px] text-stone">
-                    {zone
-                      ? `${L(zone.eta)} · ${t('visit.freeOver')} ${formatSAR(zone.freeOver)}`
-                      : t('cartPage.selectZone')}
-                  </p>
-                  {fieldErrors.zone && (
-                    <p id="zone-error" role="alert" className="mt-1 text-[10.5px] text-terracotta">
-                      {fieldErrors.zone}
                     </p>
                   )}
                 </div>
@@ -543,14 +1037,10 @@ export default function Cart() {
                       }}
                       placeholder={L({ en: 'Name on the order', ar: 'الاسم على الطلب' })}
                       aria-invalid={Boolean(fieldErrors.name)}
-                      aria-describedby={fieldErrors.name ? 'name-error' : undefined}
+                      aria-describedby={fieldErrors.name ? 'order-name-error' : undefined}
                       className={`input-field text-[12px] ${fieldErrors.name ? 'border-terracotta' : ''}`}
                     />
-                    {fieldErrors.name && (
-                      <p id="name-error" role="alert" className="mt-1 text-[10.5px] text-terracotta">
-                        {fieldErrors.name}
-                      </p>
-                    )}
+                    {errorText('name')}
                   </div>
                   <div>
                     <label htmlFor="order-phone" className="field-label">
@@ -570,14 +1060,31 @@ export default function Cart() {
                       }}
                       placeholder="05X XXX XXXX"
                       aria-invalid={Boolean(fieldErrors.phone)}
-                      aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
+                      aria-describedby={fieldErrors.phone ? 'order-phone-error' : undefined}
                       className={`input-field text-[12px] ${fieldErrors.phone ? 'border-terracotta' : ''}`}
                     />
-                    {fieldErrors.phone && (
-                      <p id="phone-error" role="alert" className="mt-1 text-[10.5px] text-terracotta">
-                        {fieldErrors.phone}
+                    {errorText('phone')}
+                    {!fieldErrors.phone && customerPhone.length > 0 && !isValidSaudiPhone(customerPhone) && (
+                      <p className="mt-1 text-[10.5px] text-stone">
+                        {L({ en: 'Use a Saudi mobile: 05X XXX XXXX.', ar: 'استخدم جوالًا سعوديًا: 05X XXX XXXX.' })}
                       </p>
                     )}
+                  </div>
+                  <div>
+                    <label htmlFor="order-notes" className="field-label">
+                      {L({ en: 'Order notes', ar: 'ملاحظات الطلب' })}
+                    </label>
+                    <textarea
+                      id="order-notes"
+                      rows={2}
+                      value={customerNotes}
+                      onChange={(event) => setCustomerNotes(event.target.value)}
+                      placeholder={L({
+                        en: 'Anything the team should know',
+                        ar: 'أي شيء يهم الفريق معرفته',
+                      })}
+                      className="input-field resize-none text-[12px]"
+                    />
                   </div>
                   <label htmlFor="order-followup" className="flex items-start gap-2 text-[10px] leading-relaxed text-stone">
                     <input
@@ -594,6 +1101,49 @@ export default function Cart() {
                       })}
                     </span>
                   </label>
+
+                  <div className="rounded-xl border border-hairline bg-ivory/60 p-3">
+                    <label htmlFor="order-newsletter" className="flex items-start gap-2 text-[10px] leading-relaxed text-stone">
+                      <input
+                        id="order-newsletter"
+                        type="checkbox"
+                        checked={newsletterOptIn}
+                        onChange={(event) => setNewsletterOptIn(event.target.checked)}
+                        className="mt-0.5 h-3.5 w-3.5 accent-emerald"
+                      />
+                      <span>
+                        {L({
+                          en: 'Email me PawNest news and offers — optional, unchecked by default.',
+                          ar: 'أرسل لي أخبار PawNest وعروضها — اختياري وغير محدد افتراضيًا.',
+                        })}
+                      </span>
+                    </label>
+                    {newsletterOptIn && (
+                      <div className="mt-2">
+                        <label htmlFor="order-newsletter-email" className="field-label">
+                          {L({ en: 'Email address', ar: 'البريد الإلكتروني' })}
+                        </label>
+                        <input
+                          id="order-newsletter-email"
+                          type="email"
+                          inputMode="email"
+                          dir="ltr"
+                          autoComplete="email"
+                          maxLength={200}
+                          value={newsletterEmail}
+                          onChange={(event) => setNewsletterEmail(event.target.value)}
+                          placeholder="name@example.com"
+                          className="input-field text-[12px]"
+                        />
+                        <p className="mt-1 text-[10px] leading-relaxed text-stone">
+                          {L({
+                            en: 'Unsubscribe at any time. The order does not depend on this box.',
+                            ar: 'يمكنك إلغاء الاشتراك في أي وقت. الطلب لا يعتمد على هذا الخيار.',
+                          })}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <dl className="mt-4 space-y-2.5 border-t border-hairline pt-4 text-[12px]">
@@ -601,6 +1151,12 @@ export default function Cart() {
                     <dt className="text-stone">{t('common.subtotal')}</dt>
                     <dd className="font-semibold tabular-nums text-ink">{formatSAR(cartSubtotal)}</dd>
                   </div>
+                  {promoResult.valid && promoEligibleSubtotal > 0 && (
+                    <div className="flex items-center justify-between text-[11px] text-stone">
+                      <dt>{L({ en: 'Eligible for the code', ar: 'المبلغ المؤهل للرمز' })}</dt>
+                      <dd className="tabular-nums">{formatSAR(promoEligibleSubtotal)}</dd>
+                    </div>
+                  )}
                   {promoResult.valid && discountAmount > 0 && (
                     <div className="flex items-center justify-between text-emerald">
                       <dt>
@@ -612,7 +1168,7 @@ export default function Cart() {
                   <div className="flex items-center justify-between">
                     <dt className="text-stone">{t('common.delivery')}</dt>
                     <dd className="font-semibold tabular-nums text-ink">
-                      {!zone ? '—' : deliveryFee === 0 ? t('common.free') : formatSAR(deliveryFee)}
+                      {isPickup ? t('common.free') : deliveryFee === 0 ? t('common.free') : formatSAR(deliveryFee)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between border-t border-hairline pt-3 text-[15px]">
@@ -641,18 +1197,87 @@ export default function Cart() {
                   className="btn-whatsapp mt-4 w-full"
                 >
                   <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
-                  {t('cartPage.checkoutWhatsapp')}
+                  {handedOff
+                    ? L({ en: 'Open WhatsApp again', ar: 'افتح واتساب مرة أخرى' })
+                    : t('cartPage.checkoutWhatsapp')}
                 </a>
 
                 {orderRef && (
                   <div className="mt-3 rounded-xl border border-emerald/20 bg-emerald-mist p-3">
-                    <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-emerald">
+                    <p className="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-emerald">
+                      {handedOff ? (
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      ) : null}
                       {t('cartPage.reference')}
                     </p>
                     <p className="mt-0.5 font-mono text-[13px] font-bold text-emerald-deep" dir="ltr">
-                      {orderRef}
+                      {activeReference ?? orderRef}
                     </p>
-                    <p className="mt-1 text-[10px] leading-relaxed text-stone">{t('cartPage.referenceNote')}</p>
+                    <p className="mt-1 text-[10px] leading-relaxed text-stone">
+                      {t('cartPage.referenceNote')}
+                    </p>
+                    {syncEntry && (
+                      <div className="mt-1.5 border-t border-emerald/15 pt-1.5">
+                        {syncEntry.renumberedFrom && syncEntry.reference && (
+                          <p className="mb-1 text-[10px] leading-relaxed text-ink">
+                            {L({
+                              en: `The first number was already used by another order, so this order now has ${syncEntry.reference}. Send the WhatsApp message again with this number.`,
+                              ar: `الرقم الأول كان مستخدمًا لطلب آخر، لذلك أصبح رقم طلبك ${syncEntry.reference}. أرسل رسالة واتساب مرة أخرى بهذا الرقم.`,
+                            })}
+                          </p>
+                        )}
+                        <p
+                          role={syncEntry.state === 'failed' ? 'alert' : 'status'}
+                          className={
+                            syncEntry.state === 'synced'
+                              ? 'flex items-center gap-1 text-[10px] leading-relaxed text-emerald'
+                              : syncEntry.state === 'failed'
+                                ? 'text-[10px] leading-relaxed text-terracotta'
+                                : 'text-[10px] leading-relaxed text-stone'
+                          }
+                        >
+                          {syncEntry.state === 'synced' && (
+                            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          )}
+                          {syncEntry.state === 'synced'
+                            ? L({
+                                en: 'Saved to the shop system.',
+                                ar: 'تم الحفظ في نظام المعرض.',
+                              })
+                            : syncEntry.state === 'pending'
+                              ? L({
+                                  en: 'Saving this order to the shop system…',
+                                  ar: 'جارٍ حفظ الطلب في نظام المعرض…',
+                                })
+                              : syncEntry.error === 'reference_taken'
+                                ? L({
+                                    en: 'The shop system already uses this number. Try again to save the order with a free one — your WhatsApp message stays ready to send.',
+                                    ar: 'رقم الطلب مستخدم في نظام المعرض. حاول مرة أخرى لحفظ الطلب برقم جديد — رسالتك في واتساب جاهزة للإرسال.',
+                                  })
+                                : L({
+                                    en: 'Not saved to the shop system yet. Your order is kept on this device — try again, or send the WhatsApp message.',
+                                    ar: 'لم يُحفظ الطلب في نظام المعرض بعد. طلبك محفوظ على هذا الجهاز — حاول مرة أخرى أو أرسل رسالة واتساب.',
+                                  })}
+                        </p>
+                        {syncEntry.state === 'failed' && (
+                          <button
+                            type="button"
+                            onClick={retrySync}
+                            className="mt-1 text-[10px] font-semibold text-emerald underline underline-offset-2 hover:text-emerald-deep"
+                          >
+                            {L({ en: 'Try saving again', ar: 'حاول الحفظ مرة أخرى' })}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {handedOff && (
+                      <p className="mt-1.5 text-[10px] leading-relaxed text-stone">
+                        {L({
+                          en: 'WhatsApp was opened with this order. It only counts as sent when the chat shows the message, and the shop confirms it there.',
+                          ar: 'فُتح واتساب مع هذا الطلب. يُعد مرسلًا فقط عندما تظهر الرسالة في المحادثة ويؤكدها المعرض.',
+                        })}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -668,7 +1293,10 @@ export default function Cart() {
       {bagLineCount > 0 && (
         <>
           <div className="h-[78px] lg:hidden" aria-hidden="true" />
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden">
+          <div
+            data-birdbot-avoid="true"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden"
+          >
             <div className="flex items-center gap-2.5 sm:gap-3">
               <div className="shrink-0">
                 <p className="text-[9px] uppercase tracking-[0.14em] text-stone">{t('common.total')}</p>
@@ -683,7 +1311,9 @@ export default function Cart() {
                 className="btn-whatsapp h-11 min-w-0 flex-1 justify-center px-4 text-[11.5px]"
               >
                 <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
-                {t('cartPage.checkoutWhatsapp')}
+                {handedOff
+                  ? L({ en: 'Open WhatsApp again', ar: 'افتح واتساب مرة أخرى' })
+                  : t('cartPage.checkoutWhatsapp')}
               </a>
             </div>
             {formError && <p className="mt-1.5 text-[10px] leading-relaxed text-terracotta">{formError}</p>}
@@ -692,4 +1322,23 @@ export default function Cart() {
       )}
     </>
   );
+}
+
+function fieldId(key: ErrorKey): string {
+  switch (key) {
+    case 'name':
+      return 'order-name';
+    case 'phone':
+      return 'order-phone';
+    case 'pickupDate':
+      return 'pickup-date';
+    case 'zoneId':
+      return 'delivery-zone';
+    case 'city':
+      return 'delivery-city';
+    case 'area':
+      return 'delivery-area';
+    default:
+      return 'delivery-address';
+  }
 }

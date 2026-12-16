@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import { Check, Heart, Plus, ShieldCheck, Star, Truck, ZoomIn } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
+import type { BirdSize } from '../types';
 import { categoryLabels, productById, sizeLabels } from '../data/products';
 import { birds, familyLabels } from '../data/birds';
 import { pairedProductsForProduct } from '../lib/searchCatalog';
 import { discountPercent, formatSAR } from '../lib/format';
+import { priceFor, useProductDiscounts } from '../lib/productDiscounts';
 import { waLink, waMessages } from '../lib/whatsapp';
 import { breadcrumbJsonLd, useDocumentMeta } from '../lib/meta';
 import { useTrackView } from '../lib/recentlyViewed';
@@ -27,6 +29,11 @@ export default function ProductDetail() {
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [zoom, setZoom] = useState(false);
+  // The chosen size comes from the product's own `sizes` list, so no product
+  // ever shows a selector it does not really offer.
+  const [selectedSize, setSelectedSize] = useState<BirdSize | undefined>(
+    product?.sizes?.[0],
+  );
   const [justAdded, setJustAdded] = useState(false);
   const addedTimerRef = useRef<number | undefined>(undefined);
 
@@ -36,7 +43,9 @@ export default function ProductDetail() {
     setQuantity(1);
     setZoom(false);
     setJustAdded(false);
-  }, [id]);
+    setSelectedSize(product?.sizes?.[0]);
+  }, [id, product]);
+
 
   useEffect(() => () => window.clearTimeout(addedTimerRef.current), []);
 
@@ -56,7 +65,7 @@ export default function ProductDetail() {
             name: L(product.name),
             description: L(product.shortDescription),
             sku: product.sku,
-            brand: { '@type': 'Brand', name: product.brand },
+            ...(product.brand?.trim() ? { brand: { '@type': 'Brand', name: product.brand.trim() } } : {}),
             ...(product.rating > 0 && product.reviewCount > 0
               ? {
                   aggregateRating: {
@@ -104,17 +113,33 @@ export default function ProductDetail() {
     );
   }
 
+  const discounts = useProductDiscounts();
   const saved = isWishlisted('product', product.id);
   const outOfStock = product.stock <= 0;
   const lowStock = product.stock > 0 && product.stock <= 5;
-  const discount = discountPercent(product.price, product.compareAt);
+  /** Today's price: a live shop discount first, then the catalogue comparison. */
+  const sale = priceFor(product, discounts);
+  const comparisonPrice = sale.active ? sale.regularPrice : product.compareAt;
+  const discount = sale.active ? sale.percent : discountPercent(product.price, product.compareAt);
   const gallery = product.images;
   const hasRealRating = typeof product.rating === 'number' && product.rating > 0 && product.reviewCount > 0;
   const productName = L(product.name);
 
+  /**
+   * Only a piece whose own physical size is a choice offers a size option —
+   * habitats and accessories. Nutrition shows its `sizes` as compatibility
+   * information, which is not a variant to pick.
+   */
+  const sizeOptions =
+    (product.category === 'cages-habitats' || product.category === 'accessories') &&
+    Array.isArray(product.sizes)
+      ? product.sizes
+      : undefined;
+
   const handleAdd = (): boolean => {
+    const chosenSize = sizeOptions && selectedSize ? { size: selectedSize } : undefined;
     if (outOfStock || justAdded) return false;
-    addToCart(product.id, quantity);
+    addToCart(product.id, quantity, chosenSize);
     notify(t('toast.addedToCart'));
     setJustAdded(true);
     window.clearTimeout(addedTimerRef.current);
@@ -125,17 +150,22 @@ export default function ProductDetail() {
   const whatsappText = waMessages.product(
     productName,
     product.sku,
-    formatSAR(product.price),
+    formatSAR(sale.finalPrice),
     {
       lang,
       quantity,
-      total: formatSAR(product.price * quantity),
+      total: formatSAR(sale.finalPrice * quantity),
       sizes: product.sizes?.map((size) => L(sizeLabels[size])),
+      selected: sizeOptions && selectedSize ? L(sizeLabels[selectedSize]) : undefined,
       compatibleSpecies: product.fitsSpecies?.map((family) => L(familyLabels[family])),
     },
   );
 
   const structuredSpecs = [
+    // Brand sits with the real specifications, and only when the shop has one.
+    ...(product.brand?.trim()
+      ? [{ label: t('product.brandLabel'), value: product.brand.trim() }]
+      : []),
     ...product.specs.map((spec) => ({
       label: L(spec.label),
       value: L(spec.value),
@@ -258,7 +288,6 @@ export default function ProductDetail() {
 
           <div className="lg:sticky lg:top-24 lg:self-start">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold-ink">
-              {product.brand} <span className="text-stone/60" aria-hidden="true">·</span>{' '}
               <span className="text-stone">{L(categoryLabels[product.category])}</span>
             </p>
 
@@ -287,11 +316,11 @@ export default function ProductDetail() {
             <div className="mt-5 border-y border-hairline/80 py-4">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
                 <span className="text-[26px] font-bold leading-none tabular-nums text-emerald sm:text-[28px]">
-                  {formatSAR(product.price)}
+                  {formatSAR(sale.finalPrice)}
                 </span>
-                {product.compareAt && product.compareAt > product.price && (
+                {comparisonPrice && comparisonPrice > sale.finalPrice && (
                   <span className="text-[13.5px] tabular-nums text-stone/75 line-through">
-                    {formatSAR(product.compareAt)}
+                    {formatSAR(comparisonPrice)}
                   </span>
                 )}
                 {discount > 0 && (
@@ -307,21 +336,44 @@ export default function ProductDetail() {
               )}
             </div>
 
-            {product.sizes && product.sizes.length > 0 && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px]">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone">
-                  {t('product.sizesTitle')}:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {product.sizes.map((size) => (
-                    <span
-                      key={size}
-                      className="inline-flex items-center rounded-full border border-hairline bg-white px-3 py-1 text-[11.5px] font-medium text-ink"
-                    >
-                      {L(sizeLabels[size])}
-                    </span>
-                  ))}
+            {sizeOptions && sizeOptions.length > 1 && (
+              <div className="mt-4">
+                <p
+                  id="product-size-label"
+                  className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone"
+                >
+                  {t('product.sizesTitle')}
+                </p>
+                <div
+                  className="mt-2 flex flex-wrap gap-1.5"
+                  role="group"
+                  aria-labelledby="product-size-label"
+                >
+                  {sizeOptions.map((size) => {
+                    const active = selectedSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => setSelectedSize(size)}
+                        aria-pressed={active}
+                        className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-[11.5px] font-medium transition ${
+                          active
+                            ? 'border-emerald bg-emerald text-ivory'
+                            : 'border-hairline bg-white text-ink hover:border-emerald/45'
+                        }`}
+                      >
+                        {L(sizeLabels[size])}
+                      </button>
+                    );
+                  })}
                 </div>
+                <p className="mt-1.5 text-[10.5px] text-stone">
+                  {L({
+                    en: 'Your chosen size is kept with this item in the bag and on the order.',
+                    ar: 'يُحفظ المقاس المختار مع هذه القطعة في الحقيبة وعلى الطلب.',
+                  })}
+                </p>
               </div>
             )}
 
@@ -479,12 +531,14 @@ export default function ProductDetail() {
       </div>
 
       {/* Thumb-friendly sticky purchase bar for mobile */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden">
+      <div
+        data-birdbot-avoid="true"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden"
+      >
         <div className="flex items-center gap-2.5">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[10px] text-stone">{product.brand}</p>
             <p className="text-[14px] font-bold tabular-nums text-emerald">
-              {formatSAR(product.price * quantity)}
+              {formatSAR(sale.finalPrice * quantity)}
             </p>
           </div>
           <button

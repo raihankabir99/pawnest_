@@ -58,6 +58,7 @@ export default function VisitBar() {
       ref={barRef}
       role="region"
       aria-label={t('common.showroomOnly')}
+      data-birdbot-avoid="true"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/96 px-3.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-8px_24px_-18px_rgba(8,42,32,0.22)] backdrop-blur-lg sm:px-5 lg:hidden"
     >
       <div className="mx-auto flex max-w-[680px] items-center justify-between gap-2.5 max-[339px]:flex-wrap">

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X, type LucideIcon } from 'lucide-react';
 import { cx } from '../../lib/format';
 
@@ -100,17 +100,50 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => {
+      const first = panelRef.current?.querySelector<HTMLElement>(
+        'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])',
+      );
+      (first ?? panelRef.current)?.focus();
+    }, 0);
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !panelRef.current) return;
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
+
     window.addEventListener('keydown', onKey);
-    const previous = document.body.style.overflow;
+    const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previous;
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
     };
   }, [open, onClose]);
 
@@ -125,9 +158,11 @@ export function Modal({
         className="absolute inset-0 bg-emerald-deep/45 backdrop-blur-[2px]"
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className={cx(
           'relative max-h-[92vh] w-full overflow-y-auto rounded-t-[24px] border border-hairline bg-white p-5 shadow-drawer sm:rounded-[24px]',
           wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
@@ -135,7 +170,7 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-[15px] font-bold text-emerald">{title}</h2>
+            <h2 id={titleId} className="text-[15px] font-bold text-emerald">{title}</h2>
             {description && <p className="mt-1 text-[11px] leading-relaxed text-stone">{description}</p>}
           </div>
           <button type="button" onClick={onClose} className="btn-icon h-8 w-8 shrink-0" aria-label="Close">

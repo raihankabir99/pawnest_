@@ -1,0 +1,55 @@
+# Phase 1.2 catalog and hybrid inventory tests
+[2026-12-16T12:29:50.429Z] Seeded synthetic categories, products, options, variants, inventory, bundle and promo.
+[2026-12-16T12:29:50.462Z] PASS baseline confirmed order trigger deducted dedicated readback stock: stock=9
+[2026-12-16T12:29:50.784Z] --- Resolver and quote behavior ---
+[2026-12-16T12:29:50.788Z] PASS anon order_quote product-level delivery: {"ok":true,"lines":[{"sku":"PROD-A","options":{},"line_key":"product-a||{}","quantity":2,"line_total":200,"product_id":"product-a","unit_price":100,"variant_id":null,"regular_price":100,"product_name_ar":null,"product_name_en":"Active Product A","variant_name_ar":null,"variant_name_en":null}],"total":225,"errors":[],"reason":"ok","missing":[],"discount":0,"unit_prices":{"product-a":100},"delivery_fee":25,"promo_reason":"none","product_subtotal":200}
+[2026-12-16T12:29:50.789Z] PASS product-level quote computes subtotal 200 delivery 25 total 225: {"ok":true,"lines":[{"sku":"PROD-A","options":{},"line_key":"product-a||{}","quantity":2,"line_total":200,"product_id":"product-a","unit_price":100,"variant_id":null,"regular_price":100,"product_name_ar":null,"product_name_en":"Active Product A","variant_name_ar":null,"variant_name_en":null}],"total":225,"errors":[],"reason":"ok","missing":[],"discount":0,"unit_prices":{"product-a":100},"delivery_fee":25,"promo_reason":"none","product_subtotal":200}
+[2026-12-16T12:29:50.793Z] PASS anon order_quote pickup ignores delivery fee: {"ok":true,"lines":[{"sku":"PROD-A","options":{},"line_key":"product-a||{}","quantity":1,"line_total":100,"product_id":"product-a","unit_price":100,"variant_id":null,"regular_price":100,"product_name_ar":null,"product_name_en":"Active Product A","variant_name_ar":null,"variant_name_en":null}],"total":100,"errors":[],"reason":"ok","missing":[],"discount":0,"unit_prices":{"product-a":100},"delivery_fee":0,"promo_reason":"none","product_subtotal":100}
+[2026-12-16T12:29:50.794Z] PASS pickup quote total equals subtotal
+[2026-12-16T12:29:50.797Z] PASS anon order_quote variant line: {"ok":true,"lines":[{"sku":"PROD-VAR-S","options":{"size":"small"},"line_key":"product-variant|40000000-0000-4000-8000-000000000001|{\"size\": \"small\"}","quantity":1,"line_total":80,"product_id":"product-variant","unit_price":80,"variant_id":"40000000-0000-4000-8000-000000000001","regular_price":80,"product_name_ar":null,"product_name_en":"Variant Product","variant_name_ar":null,"variant_name_en":"Small"}],"total":80,"errors":[],"reason":"ok","missing":[],"discount":0,"unit_prices":{"product-variant":80},"delivery_fee":0,"promo_reason":"none","product_subtotal":80}
+[2026-12-16T12:29:50.797Z] PASS variant quote resolves price 80 and variant metadata: {"ok":true,"lines":[{"sku":"PROD-VAR-S","options":{"size":"small"},"line_key":"product-variant|40000000-0000-4000-8000-000000000001|{\"size\": \"small\"}","quantity":1,"line_total":80,"product_id":"product-variant","unit_price":80,"variant_id":"40000000-0000-4000-8000-000000000001","regular_price":80,"product_name_ar":null,"product_name_en":"Variant Product","variant_name_ar":null,"variant_name_en":"Small"}],"total":80,"errors":[],"reason":"ok","missing":[],"discount":0,"unit_prices":{"product-variant":80},"delivery_fee":0,"promo_reason":"none","product_subtotal":80}
+[2026-12-16T12:29:50.798Z] PASS owner resolver missing variant rejected: {"ok":false,"reason":"variant_required","product_id":"product-variant"}
+[2026-12-16T12:29:50.798Z] PASS variant product without variant rejected: {"ok":false,"reason":"variant_required","product_id":"product-variant"}
+[2026-12-16T12:29:50.799Z] PASS owner resolver inactive variant rejected: {"ok":false,"reason":"variant_unavailable","product_id":"product-variant"}
+[2026-12-16T12:29:50.799Z] PASS inactive variant rejected: {"ok":false,"reason":"variant_unavailable","product_id":"product-variant"}
+[2026-12-16T12:29:50.800Z] PASS owner resolver draft product rejected: {"ok":false,"reason":"product_unavailable","product_id":"product-draft"}
+[2026-12-16T12:29:50.801Z] PASS draft product rejected by resolver
+[2026-12-16T12:29:50.802Z] PASS owner resolver inactive option value rejected: {"ok":false,"reason":"variant_required","product_id":"product-variant"}
+[2026-12-16T12:29:50.802Z] PASS inactive option value rejected: {"ok":false,"reason":"variant_required","product_id":"product-variant"}
+[2026-12-16T12:29:50.802Z] --- Product-level inventory ---
+[2026-12-16T12:29:50.806Z] PASS staff product-level adjustment adds stock and writes movement: {"res":{"ok":true,"product_id":"product-a","variant_id":null,"movement_id":"4bc7f230-f784-47b4-b4b5-4389102118c2","new_quantity":25,"change_amount":5,"movement_type":"increase","previous_quantity":20},"qty":25,"mov":{"previous_quantity":20,"change_amount":5,"new_quantity":25,"movement_type":"increase","variant_id":null}}
+[2026-12-16T12:29:50.810Z] PASS negative staff adjustment cannot take stock negative: Insufficient stock for product-a (available 20)
+[2026-12-16T12:29:50.822Z] PASS admin opening stock set creates opening movement: {"ok":true,"product_id":"product-a","variant_id":null,"movement_id":"574d3f13-b4a2-48e8-8ce3-4a6c6f2efa9f","new_quantity":30,"change_amount":10,"movement_type":"opening","previous_quantity":20}
+[2026-12-16T12:29:50.824Z] PASS staff/admin low-stock threshold updates
+[2026-12-16T12:29:50.833Z] PASS staff bulk adjustment applies atomically and logs movements: {"ok":true,"results":[{"product_id":"bundle-cage","variant_id":null,"movement_id":"1a2a5391-09f3-44cd-9a54-07944271c506","new_quantity":4,"change_amount":-1,"previous_quantity":5},{"product_id":"product-a","variant_id":null,"movement_id":"5c1c4bf7-e3bd-4ae1-b051-6a0bd0333154","new_quantity":22,"change_amount":2,"previous_quantity":20}]}
+[2026-12-16T12:29:50.836Z] PASS negative bulk adjustment rolls back on insufficient stock: Insufficient stock for bundle-cage (available 5)
+[2026-12-16T12:29:50.837Z] --- Variant-level inventory and ownership ---
+[2026-12-16T12:29:50.845Z] PASS staff variant adjustment updates only variant stock: {"res":{"ok":true,"product_id":"product-variant","variant_id":"40000000-0000-4000-8000-000000000001","movement_id":"c6809b37-71fc-4f65-86ad-9630363b1c00","new_quantity":5,"change_amount":-2,"movement_type":"decrease","previous_quantity":7},"qty":5,"mov":{"variant_id":"40000000-0000-4000-8000-000000000001","previous_quantity":7,"change_amount":-2,"new_quantity":5,"movement_type":"decrease"}}
+[2026-12-16T12:29:50.849Z] PASS negative variant ownership enforced for foreign variant: Variant does not belong to product
+[2026-12-16T12:29:50.854Z] PASS negative product-mode stock cannot target a variant: Inventory target does not match the product inventory mode
+[2026-12-16T12:29:50.859Z] PASS negative variant-mode stock cannot target product-level: Inventory target does not match the product inventory mode
+[2026-12-16T12:29:50.861Z] PASS negative direct product-level inventory row for variant-mode product rejected by trigger: Variant-level inventory requires a variant
+[2026-12-16T12:29:50.863Z] PASS negative direct variant inventory row for wrong product rejected by trigger: Product-level inventory cannot target a variant
+[2026-12-16T12:29:50.867Z] PASS negative inventory direct API insert denied by RLS/trigger even if a grant were added: new row violates row-level security policy for table "inventory"
+[2026-12-16T12:29:50.868Z] --- Variant and option structural guards ---
+[2026-12-16T12:29:50.869Z] PASS negative variant on product-mode product rejected: Variants require inventory_tracking_mode = variant
+[2026-12-16T12:29:50.872Z] PASS negative variant invalid option value rejected: Invalid option size=bogus for product product-variant
+[2026-12-16T12:29:50.875Z] PASS negative variant missing required option rejected: Variant is missing required option size
+[2026-12-16T12:29:50.878Z] PASS negative option deactivation blocked while active variant uses it: Deactivate variants that use option size first
+[2026-12-16T12:29:50.885Z] PASS negative option value deactivation blocked while active variant uses it: Deactivate variants that use option value size=small first
+[2026-12-16T12:29:50.888Z] PASS negative variant product cannot be changed: Variant product cannot be changed
+[2026-12-16T12:29:50.888Z] --- Product activation/deactivation visibility ---
+[2026-12-16T12:29:50.896Z] PASS admin activation/deactivation changes public visibility: {"visibleActivated":1,"hiddenDeactivated":0,"hiddenInventory":0,"archivedAt":null}
+[2026-12-16T12:29:50.900Z] PASS archive timestamp set on archive and cleared when restored to draft
+[2026-12-16T12:29:50.900Z] --- Inventory mode switch guards ---
+[2026-12-16T12:29:50.903Z] PASS negative mode switch on active product rejected before unpublished: Unpublish the product before changing its inventory tracking mode
+[2026-12-16T12:29:50.906Z] PASS negative mode switch with stock on hand rejected: Set stock to zero with an adjustment before changing inventory mode
+[2026-12-16T12:29:50.908Z] PASS negative admin direct inventory_tracking_mode UPDATE blocked by trigger: Use set_product_inventory_mode() to change inventory tracking mode
+[2026-12-16T12:29:50.918Z] PASS safe mode switch product->variant->product succeeds with zero stock: {"res":{"ok":true,"mode":"variant","changed":true},"mode":"variant","back":{"ok":true,"mode":"product","changed":true},"modeBack":"product"}
+[2026-12-16T12:29:50.928Z] PASS negative mode switch variant->product blocked while active variant exists: Deactivate every variant before switching to product-level inventory
+[2026-12-16T12:29:50.935Z] PASS mode switch variant->product succeeds after deactivating variants: {"ok":true,"mode":"product","changed":true}
+[2026-12-16T12:29:50.949Z] PASS mode-switch-alloc stock deducted to zero by confirmed order: stock=0
+[2026-12-16T12:29:50.952Z] PASS negative mode switch blocked while product is active: Unpublish the product before changing its inventory tracking mode
+[2026-12-16T12:29:50.955Z] PASS negative mode switch blocked by active deducted allocation after unpublish: Active order stock allocations must be resolved before changing mode
+[2026-12-16T12:29:50.964Z] PASS cancelling releases allocation and restores stock: {"stockAfterCancel":2,"allocState":"released"}
+[2026-12-16T12:29:50.968Z] PASS mode switch succeeds after cancellation releases allocation and stock zero: {"zero":{"ok":true,"product_id":"mode-switch-alloc","variant_id":null,"movement_id":"710e0ed7-623e-4f1b-bab5-808fd81c9f34","new_quantity":0,"change_amount":-2,"movement_type":"adjustment","previous_quantity":2},"res":{"ok":true,"mode":"variant","changed":true},"mode":"variant"}

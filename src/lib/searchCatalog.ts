@@ -20,7 +20,8 @@ function productDoc(product: Product): string[] {
     product.name.en,
     ar(product.name),
     product.sku,
-    product.brand,
+    // Brand stays searchable even though the shop no longer filters by it.
+    product.brand ?? '',
     product.shortDescription.en,
     ar(product.shortDescription),
     category.en,

@@ -4,7 +4,7 @@ import { Search, SearchX, ShieldCheck, SlidersHorizontal, X } from 'lucide-react
 import type { AccessoryGroup, BirdSize, CategoryId, UnifiedShopSpecies } from '../types';
 import { useLocale } from '../context/LocaleContext';
 import { birds } from '../data/birds';
-import { brands, categoryLabels, priceBounds, products, sizeLabels } from '../data/products';
+import { categoryLabels, priceBounds, products, sizeLabels } from '../data/products';
 import { formatSAR } from '../lib/format';
 import { birdMatchesQuery, productMatchesQuery } from '../lib/searchCatalog';
 import {
@@ -87,7 +87,6 @@ export default function Shop() {
     categoryParam && SUPPLY_CATEGORY_IDS.includes(categoryParam) ? [categoryParam] : [],
   );
   const [selectedSizes, setSelectedSizes] = useState<BirdSize[]>([]);
-  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [maxPrice, setMaxPrice] = useState(priceBounds.max);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>('featured');
@@ -179,7 +178,6 @@ export default function Shop() {
         group: selectedGroup,
         categories: selectedCategories,
         sizes: selectedSizes,
-        brands: selectedBrands,
         maxPrice,
         inStockOnly,
         query,
@@ -193,7 +191,6 @@ export default function Shop() {
       setSelectedGroup(reconciled.group);
       setSelectedCategories(reconciled.categories);
       setSelectedSizes(reconciled.sizes);
-      setSelectedBrands(reconciled.brands);
       setMaxPrice(reconciled.maxPrice);
       setInStockOnly(reconciled.inStockOnly);
     });
@@ -218,7 +215,6 @@ export default function Shop() {
         group,
         categories: selectedCategories,
         sizes: selectedSizes,
-        brands: selectedBrands,
         maxPrice,
         inStockOnly,
         query,
@@ -231,7 +227,6 @@ export default function Shop() {
       setSelectedSpecies('accessories');
       setSelectedGroup(group);
       setSelectedCategories(reconciled.categories);
-      setSelectedBrands(reconciled.brands);
     });
 
     const next = new URLSearchParams(searchParams);
@@ -259,13 +254,6 @@ export default function Shop() {
       ),
     );
 
-  const toggleBrand = (brand: string) =>
-    startTransition(() =>
-      setSelectedBrands((prev) =>
-        prev.includes(brand) ? prev.filter((item) => item !== brand) : [...prev, brand],
-      ),
-    );
-
   const reset = () => {
     setSearchInput('');
     startTransition(() => {
@@ -273,7 +261,6 @@ export default function Shop() {
       setSelectedGroup('all');
       setSelectedCategories([]);
       setSelectedSizes([]);
-      setSelectedBrands([]);
       setMaxPrice(priceBounds.max);
       setInStockOnly(false);
       setSort('featured');
@@ -295,7 +282,6 @@ export default function Shop() {
         group: selectedGroup,
         categories: selectedCategories,
         sizes: selectedSizes,
-        brands: selectedBrands,
         maxPrice,
         inStockOnly,
         query,
@@ -311,7 +297,6 @@ export default function Shop() {
       setSelectedGroup(nextState.group);
       setSelectedCategories(nextState.categories);
       setSelectedSizes(nextState.sizes);
-      setSelectedBrands(nextState.brands);
       setMaxPrice(nextState.maxPrice);
       setInStockOnly(nextState.inStockOnly);
     });
@@ -332,7 +317,6 @@ export default function Shop() {
         group: selectedGroup,
         categories: selectedCategories,
         sizes: selectedSizes,
-        brands: selectedBrands,
         maxPrice,
         maxBound: priceBounds.max,
         inStockOnly,
@@ -343,7 +327,6 @@ export default function Shop() {
       selectedGroup,
       selectedCategories,
       selectedSizes,
-      selectedBrands,
       maxPrice,
       inStockOnly,
       query,
@@ -372,11 +355,6 @@ export default function Shop() {
     [scopedSupplyProducts],
   );
 
-  const availableBrands = useMemo(() => {
-    const brandSet = new Set(scopedSupplyProducts.map((product) => product.brand));
-    return brands.filter((brand) => brandSet.has(brand));
-  }, [scopedSupplyProducts]);
-
   const showSizesFilter = useMemo(
     () => speciesSupportsSizes(selectedSpecies, products),
     [selectedSpecies],
@@ -388,7 +366,6 @@ export default function Shop() {
       if (selectedCategories.length && !selectedCategories.includes(product.category)) return false;
       if (selectedSizes.length && !(product.sizes ?? []).some((size) => selectedSizes.includes(size)))
         return false;
-      if (selectedBrands.length && !selectedBrands.includes(product.brand)) return false;
       if (product.price > deferredMaxPrice) return false;
       if (inStockOnly && product.stock <= 0) return false;
       if (query.trim() && !productMatchesQuery(product, query)) return false;
@@ -410,7 +387,6 @@ export default function Shop() {
     selectedGroup,
     selectedCategories,
     selectedSizes,
-    selectedBrands,
     deferredMaxPrice,
     inStockOnly,
     sort,
@@ -445,8 +421,6 @@ export default function Shop() {
         return L(categoryLabels[chip.value]);
       case 'size':
         return `${t('shop.birdSize')}: ${L(sizeLabels[chip.value])}`;
-      case 'brand':
-        return chip.value;
       case 'price':
         return `${t('shop.priceMaxLabel')}: ${formatSAR(Number(chip.value))}`;
       case 'inStock':
@@ -534,25 +508,6 @@ export default function Shop() {
               >
                 {L(sizeLabels[size])}
               </button>
-            ))}
-          </div>
-        </fieldset>
-      )}
-
-      {availableBrands.length > 0 && (
-        <fieldset className="border-t border-hairline pt-5">
-          <legend className="field-label">{t('shop.brand')}</legend>
-          <div className="space-y-2">
-            {availableBrands.map((brand) => (
-              <label key={brand} className="flex cursor-pointer items-center gap-2.5 text-[12px] text-ink/80">
-                <input
-                  type="checkbox"
-                  checked={selectedBrands.includes(brand)}
-                  onChange={() => toggleBrand(brand)}
-                  className="h-4 w-4 rounded border-hairline accent-[#0E3B2E]"
-                />
-                <span>{brand}</span>
-              </label>
             ))}
           </div>
         </fieldset>

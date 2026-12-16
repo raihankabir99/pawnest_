@@ -55,7 +55,8 @@ export interface Product {
   /** Unified shop species tab and accessories cabinet shelf mapping. */
   speciesGroup?: Exclude<UnifiedShopSpecies, 'all'>;
   accessoryGroup?: AccessoryGroup;
-  brand: string;
+  /** Optional maker name. `''` or missing means the shop has no brand for it. */
+  brand?: string;
   price: number;
   compareAt?: number;
   images: string[];
@@ -124,10 +125,27 @@ export interface Bird {
   featured?: boolean;
 }
 
+export interface CartLineOptions {
+  /** The size the customer chose from the product's own `sizes` list. */
+  size?: BirdSize;
+}
+
 export interface CartLine {
   productId: string;
+  /** Explicit stock-bearing variant, when the product uses variant inventory. */
+  variantId?: string;
   quantity: number;
+  /** Chosen product options. Absent for products that offer none. */
+  options?: CartLineOptions;
+  /** Stable line identity: `productId` or `productId|size=medium`. */
+  key?: string;
 }
+
+/** WhatsApp ordering only: delivery to an address, or pickup at the showroom. */
+export type FulfilmentMethod = 'delivery' | 'pickup';
+
+/** Paying happens in person; staff set this by hand. No online payment exists. */
+export type PaymentStatus = 'unpaid' | 'paid';
 
 export interface CartBundleLine {
   bundleId: string;
@@ -206,16 +224,39 @@ export interface Inquiry {
 
 export type OrderStatus =
   | 'draft'
+  /** The WhatsApp window was opened with this order. Not proof of sending. */
   | 'sent_whatsapp'
   | 'confirmed'
   | 'packed'
+  | 'ready_for_pickup'
   | 'shipped'
   | 'delivered'
   | 'cancelled';
 
+/** Who changed what, and when. Kept on the order for the desk. */
+export interface OrderEvent {
+  status: OrderStatus;
+  at: string;
+  by?: string;
+}
+
+export interface OrderDeliveryDetails {
+  city: string;
+  area: string;
+  address: string;
+}
+
+export interface OrderPickupDetails {
+  showroom: string;
+  /** `YYYY-MM-DD`, as the date input returns it. */
+  date: string;
+  time?: string;
+}
+
 export interface Order {
   id: string;
   createdAt: string;
+  updatedAt?: string;
   lines: CartLine[];
   bundleLines?: CartBundleLine[];
   promoCode?: string;
@@ -225,6 +266,17 @@ export interface Order {
   total: number;
   zoneId: string;
   status: OrderStatus;
+  /** Defaults to `delivery` for orders saved before pickup existed. */
+  fulfilment?: FulfilmentMethod;
+  delivery?: OrderDeliveryDetails;
+  pickup?: OrderPickupDetails;
+  /** `unpaid` until staff record the showroom payment. */
+  paymentStatus?: PaymentStatus;
+  paidAt?: string;
+  paidBy?: string;
+  confirmedAt?: string;
+  confirmedBy?: string;
+  events?: OrderEvent[];
   customer: {
     fullName: string;
     phone: string;
@@ -270,51 +322,6 @@ export interface ProductQuestion {
   answeredAt?: string;
   status: QuestionStatus;
   createdAt: string;
-}
-
-export type ClinicVerificationStatus =
-  | 'pending'
-  | 'under_review'
-  | 'verified'
-  | 'rejected'
-  | 'expired'
-  | 'suspended';
-
-export type ClinicSpecialtyCategory =
-  | 'avian'
-  | 'aquatic'
-  | 'tortoise_exotic'
-  | 'general';
-
-export interface VetClinic {
-  id: string;
-  remoteId?: string;
-  name: string;
-  city: string;
-  area?: string;
-  address: string;
-  phone?: string;
-  mapsUrl?: string;
-  openingHours?: string;
-  specialties: ClinicSpecialtyCategory[];
-  services: string[];
-  description?: string;
-  verificationStatus: ClinicVerificationStatus;
-  verified: boolean;
-  verifiedAt?: string | null;
-  verifiedBy?: string | null;
-  verifiedByLabel?: string | null;
-  identitySource?: string;
-  addressSource?: string;
-  contactSource?: string;
-  specialtySource?: string;
-  evidenceReference?: string;
-  reviewDueAt?: string | null;
-  statusReason?: string;
-  active: boolean;
-  cloudSynced?: boolean;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface HeroSlide {
@@ -374,6 +381,66 @@ export interface PromoCodeRule {
   expiresAt?: string | null;
 }
 
+/**
+ * One promo rule as the owner manages it. Percent only: the older fixed-amount
+ * rules stay readable through `PromoCodeRule`, but new ones are not created.
+ */
+export interface PromoRule {
+  id: string;
+  code: string;
+  label: Bilingual;
+  percent: number;
+  /** Highest discount in SAR. `0` means no cap. */
+  maxDiscount: number;
+  minSubtotal: number;
+  /** Minimum number of eligible pieces in the bag. */
+  minQuantity: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  /** `0` means unlimited. */
+  usageLimit: number;
+  usedCount: number;
+  active: boolean;
+  archivedAt: string | null;
+  notes: string;
+  /** Every eligible product, before exclusions. */
+  includeAll: boolean;
+  includeProductIds: string[];
+  includeCategories: CategoryId[];
+  excludeProductIds: string[];
+  allowAnimals: boolean;
+  allowDiscounted: boolean;
+  updatedAt: string;
+}
+
+/** One recorded use of a promo code on one order. Never deleted. */
+export interface PromoRedemption {
+  id: string;
+  promoId: string;
+  code: string;
+  orderReference: string;
+  customerPhone?: string;
+  eligibleSubtotal: number;
+  discountAmount: number;
+  percent: number;
+  createdAt: string;
+}
+
+/**
+ * A product discount rule. The regular price is the catalogue price and is
+ * never overwritten; this row only says when the product sells for less.
+ */
+export interface ProductDiscount {
+  productId: string;
+  regularPrice: number;
+  percent: number;
+  salePrice: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  active: boolean;
+  updatedAt: string;
+}
+
 export interface StorefrontConfig {
   heroCarousel: HeroCarouselConfig;
   shopCategories: ShopCategoryConfig[];
@@ -400,6 +467,9 @@ export interface Article {
   takeaways: Bilingual[];
   relatedBirdIds: string[];
   relatedProductIds: string[];
+  /** Seeded articles are published; a CMS article can be a draft. */
+  status?: 'draft' | 'published';
+  updatedAt?: string;
 }
 
 /** Commercial figures that do not belong inside a bird's care file. */
@@ -413,10 +483,36 @@ export interface BirdMeta {
   minHabitat: Bilingual;
 }
 
+/** One frozen line snapshot; database rows also keep line keys, variants and options. */
+export interface OrderPriceSnapshotLine {
+  productId?: string | null;
+  product_id?: string | null;
+  variantId?: string | null;
+  variant_id?: string | null;
+  key?: string;
+  lineKey?: string;
+  lineType?: string;
+  bundleId?: string | null;
+  options?: CartLineOptions | Record<string, string>;
+  quantity?: number;
+  unitPrice?: number;
+  regularPrice?: number;
+  sku?: string | null;
+  [field: string]: unknown;
+}
+
 /** Stored order draft created when a bag is handed to WhatsApp. */
 export interface StoredOrder extends Order {
   reference: string;
+  /** Stable UUID written to `order_drafts.id`; separate from local `id` and customer `reference`. */
+  databaseId?: string;
   zoneName: Bilingual;
+  /** Discount percentage frozen with the order, for the desk and the history. */
+  promoPercent?: number;
+  /** The part of the bag the promo code was allowed to touch. */
+  eligibleSubtotal?: number;
+  /** The unit prices the customer was shown, frozen at handoff. */
+  priceSnapshot?: OrderPriceSnapshotLine[];
   /** Route the draft was created from. */
   sourcePage?: string;
   /** Primary key of the row in the shared database, once it is stored. */
@@ -426,6 +522,8 @@ export interface StoredOrder extends Order {
 /** Optional marketing follow-up a customer explicitly opted into. */
 export interface FollowUpRequest {
   id: string;
+  /** Stable UUID written to `follow_up_requests.id`; separate from local `id`. */
+  databaseId?: string;
   createdAt: string;
   name: string;
   phone: string;

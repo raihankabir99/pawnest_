@@ -1,0 +1,45 @@
+---STATIC CONTRACT CHECKS---
+[cart route]
+103:              <Route path="/cart" element={<Cart />} />
+[CartDrawer /cart link]
+210:                <Link to="/cart" onClick={closeCart} className="btn-primary w-full">
+[WhatsApp handoff]
+src/pages/Cart.tsx:9:import { waLink } from '../lib/whatsapp';
+src/pages/Cart.tsx:34:import WhatsAppIcon from '../components/ui/WhatsAppIcon';
+src/pages/Cart.tsx:86:  /** True once this bag has been handed to WhatsApp, so a second click reuses it. */
+src/pages/Cart.tsx:262:  const whatsappMessage = messageFor(activeReference ?? previewReference);
+src/pages/Cart.tsx:526:          status: 'sent_whatsapp',
+src/pages/Cart.tsx:536:            channel: 'whatsapp',
+src/pages/Cart.tsx:804:                        en: 'No delivery fee. We arrange the exact time on WhatsApp.',
+src/pages/Cart.tsx:1099:                        en: 'Send me a WhatsApp follow-up about this order — one message, no marketing list.',
+src/pages/Cart.tsx:1192:                  href={waLink(whatsappMessage)}
+src/pages/Cart.tsx:1197:                  className="btn-whatsapp mt-4 w-full"
+src/pages/Cart.tsx:1199:                  <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
+src/pages/Cart.tsx:1201:                    ? L({ en: 'Open WhatsApp again', ar: 'افتح واتساب مرة أخرى' })
+[Care Journal route]
+101:              <Route path="/journal" element={<CareJournal />} />
+[Roles only admin/staff]
+11:export const ROLES = ['admin', 'staff'];
+[Vet directory removed]
+no UI references found
+ls: cannot access 'src/pages/VetClinics.tsx': No such file or directory
+[Delivery/pickup]
+16:  'ready_for_pickup',
+30:  packed: ['ready_for_pickup', 'shipped', 'cancelled'],
+31:  ready_for_pickup: ['delivered', 'cancelled'],
+38:export const FULFILMENT_METHODS = ['delivery', 'pickup'];
+49:  return FULFILMENT_METHODS.includes(value);
+284: * pickup needs a date and never needs a zone or a delivery fee.
+298:    if (!input.pickupDate) errors.pickupDate = 'pickupDate';
+299:    else if (isPastDate(input.pickupDate, input.today ?? new Date())) errors.pickupDate = 'pickupDate';
+305:/** Delivery fee stays exactly as the zones define it; pickup is always free. */
+307:  if (fulfilment === 'pickup') return 0;
+[Promotions]
+263:    const { data, error } = await supabase.rpc('promo_preview', {
+325:  /** Proves this browser owns the reservation; `promo_release` needs it. */
+342:    const { data, error } = await supabase.rpc('promo_reserve', {
+389:    await supabase.rpc('promo_release', { p_reference: reference, p_token: proof });
+[Payment gateway scan]
+no payment gateway library/reference found
+[UI/design files untouched by Phase 1.2]
+103

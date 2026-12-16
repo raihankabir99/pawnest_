@@ -1,0 +1,29 @@
+# Phase 1.2 disposable staging rollback/reapply evidence
+[2026-12-16T12:29:51.144Z] --- Pre-rollback integrity snapshot ---
+[2026-12-16T12:29:51.168Z] PASS in-transaction failure rolls back: division by zero
+[2026-12-16T12:29:51.172Z] PASS in-transaction migration failure leaves no probe table
+[2026-12-16T12:29:51.485Z] PASS captured pre/post definitions for guard_order_promo: post_hash=3606a8f826511bbab6da7a2e5b406d08f05d26d7fd6e75f29fb1538fca9e24c1
+[2026-12-16T12:29:51.486Z] PASS captured pre/post definitions for order_quote: post_hash=b38655d420cd43a4cc6793d4dbd73ada5924ccdea48cd0d829fdf06a880cb756
+[2026-12-16T12:29:51.486Z] PASS captured pre/post definitions for product_unit_price: post_hash=9cf9c20c1b4f6a26a2133fefe6e4206774d073e8bf4dbc7307ddf06888b8abdc
+[2026-12-16T12:29:51.486Z] PASS captured pre/post definitions for promo_preview: post_hash=3cb61c5f007b1eee349ea000e4e3fddff4c20fba65b3f5c0600ed898d0f7c0fe
+[2026-12-16T12:29:51.487Z] PASS captured pre/post definitions for update_order_details: post_hash=60ba18b8d355bc906438bc8d38d4a9610eb9995d4c1ae9d6b098f4cca8c618a4
+[2026-12-16T12:29:51.487Z] --- Applying rollback_to_pre_migration_2.sql ---
+[2026-12-16T12:29:51.491Z] OK rollback_to_pre_migration_2.sql (4 ms)
+[2026-12-16T12:29:51.492Z] order_drafts triggers after rollback: order_drafts_guard_payment, order_drafts_guard_promo, order_drafts_touch
+[2026-12-16T12:29:51.493Z] PASS Migration 2 lifecycle/snapshot/status/capture triggers removed by rollback
+[2026-12-16T12:29:51.505Z] PASS rollback keeps all additive tables and row counts intact: {"beforeTables":11,"afterTables":11,"rls":11}
+[2026-12-16T12:29:51.507Z] PASS rollback restores all 5 replaced function definitions exactly
+[2026-12-16T12:29:51.507Z] --- Reapplying Migration 2 ---
+[2026-12-16T12:29:51.520Z] OK 20261215091000_catalog_server_pricing_and_orders.sql (reapply) (12 ms)
+[2026-12-16T12:29:51.521Z] PASS reapply restores all 5 order triggers: order_drafts_capture_lines,order_drafts_guard_payment,order_drafts_guard_promo,order_drafts_guard_status,order_drafts_protect_snapshot,order_drafts_stock_lifecycle,order_drafts_touch
+[2026-12-16T12:29:51.523Z] PASS reapply restores Migration 2 function definitions exactly
+[2026-12-16T12:29:51.532Z] PASS data counts and stock ledger unchanged after rollback/reapply
+[2026-12-16T12:29:51.533Z] Integrity row counts: {"categories":3,"products":11,"product_categories":12,"product_images":2,"product_options":3,"product_option_values":7,"product_variants":4,"inventory":13,"stock_movements":2,"order_draft_lines":1,"order_stock_allocations":1,"order_drafts":1,"inquiries":1,"follow_up_requests":0,"storefront_config":1,"promo_codes":1,"promo_redemptions":0,"delivery_zones":4}
+[2026-12-16T12:29:51.533Z] RLS-enabled new tables after reapply: 11/11
+[2026-12-16T12:29:51.550Z] PASS post-reapply smoke: guest order + confirmation deducts stock once: before=20 after=19
+[2026-12-16T12:29:51.801Z] Updated schema-export.sql after rollback/reapply and integrity checks.
+[2026-12-16T12:29:51.801Z] NOTE: Migration 1 is additive and was NOT rolled back (tables/RLS/storage policies remain).
+[2026-12-16T12:29:51.801Z] NOTE: rolling back Migration 2 after real order use requires forward-fix/care; rollback drops lifecycle triggers and is only safe before using new order/stock contract.
+[2026-12-16T12:29:51.801Z] KNOWN CRITICAL APP FAILURES: 2
+[2026-12-16T12:29:51.801Z] FAIL (confirmed app defect) guest order with id 'order-1797424190972' rejected by order_drafts.id uuid: invalid input syntax for type uuid: "order-1797424190972"
+[2026-12-16T12:29:51.801Z] FAIL (confirmed app defect) follow-up with id 'follow-1797424190975' rejected by follow_up_requests.id uuid: invalid input syntax for type uuid: "follow-1797424190975"

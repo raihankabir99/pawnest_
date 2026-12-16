@@ -8,21 +8,27 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { CartBundleLine, CartLine, WishlistEntry, WishlistType } from '../types';
+import type { CartBundleLine, CartLine, CartLineOptions, WishlistEntry, WishlistType } from '../types';
 import { products } from '../data/products';
 import { STORAGE_KEYS, driver } from '../lib/persistence';
 import { announceMascotAction } from '../lib/mascotEvents';
+import { addBundleLineSafely, normalizePromoCode } from '../lib/promotions';
+import { evaluatePromo, type PromoEvaluation, type PromoLine } from '../lib/promoRules.mjs';
+import { findPromoRule, usePromoRules } from '../lib/promoCodes';
+import { priceFor, useProductDiscounts } from '../lib/productDiscounts';
+import type { PromoRule } from '../types';
+
+/** A promo answer with the rule it came from, for the cart's copy. */
+export type PromoResult = PromoEvaluation & { promo: PromoRule | null };
+import { applyToggleWishlist, calculateCartSummary } from '../lib/storeCart.mjs';
 import {
-  addBundleLineSafely,
-  normalizePromoCode,
-  validatePromoCode,
-  type PromoValidationResult,
-} from '../lib/promotions';
-import {
-  applyAddToCart,
-  applyToggleWishlist,
-  calculateCartSummary,
-} from '../lib/storeCart.mjs';
+  addLineToCart,
+  firstLineForProduct,
+  lineKey,
+  removeLine as removeLineFromCart,
+  setLineQuantity as setCartLineQuantity,
+  withLineIdentity,
+} from '../lib/orderWorkflow.mjs';
 import { useStorefrontConfig } from '../lib/storefrontConfig';
 
 const MAX_COMPARE = 3;
@@ -38,16 +44,23 @@ interface StoreValue {
   bundleSubtotal: number;
   cartSubtotal: number;
   promoCode: string;
-  promoResult: PromoValidationResult;
+  promoResult: PromoResult;
   discountAmount: number;
+  /** The part of the bag a promo code may discount. Bundles are excluded. */
+  promoEligibleSubtotal: number;
   cartFinalSubtotal: number;
-  addToCart: (productId: string, quantity?: number) => void;
+  addToCart: (productId: string, quantity?: number, options?: CartLineOptions) => void;
+  /** Legacy id-based update: acts on the first line of that product. */
   setQuantity: (productId: string, quantity: number) => void;
+  /** Legacy id-based removal: acts on the first line of that product. */
   removeFromCart: (productId: string) => void;
+  /** Variant-aware update and removal, keyed by `lineKey(line)`. */
+  setLineQuantity: (key: string, quantity: number) => void;
+  removeCartLine: (key: string) => void;
   addBundleToCart: () => BundleAddStatus;
   removeBundleFromCart: (bundleId: string) => void;
   hasBundle: (bundleId: string) => boolean;
-  applyPromoCode: (rawCode: string) => PromoValidationResult;
+  applyPromoCode: (rawCode: string) => PromoResult;
   clearPromoCode: () => void;
   clearCart: () => void;
   wishlist: WishlistEntry[];
@@ -83,8 +96,12 @@ function readList<T>(key: string): T[] {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const storefrontConfig = useStorefrontConfig();
+  const promoRules = usePromoRules();
+  const productDiscounts = useProductDiscounts();
 
-  const [cart, setCart] = useState<CartLine[]>(() => readList<CartLine>(STORAGE_KEYS.cart));
+  const [cart, setCart] = useState<CartLine[]>(() =>
+    readList<CartLine>(STORAGE_KEYS.cart).map(withLineIdentity),
+  );
   const [bundleCart, setBundleCart] = useState<CartBundleLine[]>(() =>
     readList<CartBundleLine>(STORAGE_KEYS.bundleCart),
   );
@@ -138,23 +155,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 2800);
   }, []);
 
-  const addToCart = useCallback((productId: string, quantity = 1) => {
-    const product = products.find((item) => item.id === productId);
-    if (!product || product.stock <= 0) return;
-    setCart((prev) => applyAddToCart(prev, product, quantity).cart);
-    announceMascotAction('cart-add');
-  }, []);
+  const addToCart = useCallback(
+    (productId: string, quantity = 1, options?: CartLineOptions) => {
+      const product = products.find((item) => item.id === productId);
+      if (!product || product.stock <= 0) return;
+      setCart((prev) => addLineToCart(prev, product, quantity, options).cart);
+      announceMascotAction('cart-add');
+    },
+    [],
+  );
 
   const setQuantity = useCallback((productId: string, quantity: number) => {
-    setCart((prev) =>
-      quantity <= 0
-        ? prev.filter((line) => line.productId !== productId)
-        : prev.map((line) => (line.productId === productId ? { ...line, quantity } : line)),
-    );
+    setCart((prev) => {
+      const line = firstLineForProduct(prev, productId);
+      if (!line) return prev;
+      return setCartLineQuantity(prev, lineKey(line), quantity);
+    });
   }, []);
 
   const removeFromCart = useCallback((productId: string) => {
-    setCart((prev) => prev.filter((line) => line.productId !== productId));
+    setCart((prev) => {
+      const line = firstLineForProduct(prev, productId);
+      if (!line) return prev;
+      return removeLineFromCart(prev, lineKey(line));
+    });
+  }, []);
+
+  const setLineQuantity = useCallback((key: string, quantity: number) => {
+    setCart((prev) => setCartLineQuantity(prev, key, quantity));
+  }, []);
+
+  const removeCartLine = useCallback((key: string) => {
+    setCart((prev) => removeLineFromCart(prev, key));
   }, []);
 
   const addBundleToCart = useCallback((): BundleAddStatus => {
@@ -181,23 +213,60 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setPromoCode('');
   }, []);
 
-  const { cartCount, cartItemsSubtotal, bundleSubtotal, cartSubtotal } = useMemo(
-    () => calculateCartSummary(cart, bundleCart, products, storefrontConfig.royalBundle),
-    [cart, bundleCart, storefrontConfig.royalBundle],
+  /** Today's selling price for one product, which honours a live discount. */
+  const priceOf = useCallback(
+    (product: { id: string; price: number }) => priceFor(product, productDiscounts).finalPrice,
+    [productDiscounts],
   );
 
-  const promoResult = useMemo(
-    () => validatePromoCode(promoCode, storefrontConfig.promoCodes, cartSubtotal),
-    [promoCode, storefrontConfig.promoCodes, cartSubtotal],
+  const { cartCount, cartItemsSubtotal, bundleSubtotal, cartSubtotal } = useMemo(
+    () => calculateCartSummary(cart, bundleCart, products, storefrontConfig.royalBundle, priceOf),
+    [cart, bundleCart, storefrontConfig.royalBundle, priceOf],
   );
+
+  /** Cart lines as the promo rules see them: price, category, bundle flag. */
+  const promoLines = useMemo<PromoLine[]>(() => {
+    const lines: PromoLine[] = cart.flatMap((line) => {
+      const product = products.find((item) => item.id === line.productId);
+      if (!product) return [];
+      const price = priceFor(product, productDiscounts);
+      return [
+        {
+          productId: product.id,
+          quantity: line.quantity,
+          unitPrice: price.finalPrice,
+          regularPrice: price.regularPrice,
+          category: product.category,
+        },
+      ];
+    });
+    for (const bundleLine of bundleCart) {
+      if (bundleLine.bundleId !== storefrontConfig.royalBundle.id) continue;
+      lines.push({
+        productId: storefrontConfig.royalBundle.id,
+        quantity: bundleLine.quantity,
+        unitPrice: storefrontConfig.royalBundle.price,
+        regularPrice: storefrontConfig.royalBundle.compareAt,
+        isBundle: true,
+      });
+    }
+    return lines;
+  }, [cart, bundleCart, productDiscounts, storefrontConfig.royalBundle]);
+
+  const promoResult = useMemo<PromoResult>(() => {
+    const promo = promoCode ? (findPromoRule(promoRules, promoCode) ?? null) : null;
+    return { ...evaluatePromo({ promo, lines: promoLines }), promo };
+  }, [promoCode, promoRules, promoLines]);
 
   const discountAmount = promoResult.valid ? promoResult.discount : 0;
+  const promoEligibleSubtotal = promoResult.eligibleSubtotal;
   const cartFinalSubtotal = Math.max(0, cartSubtotal - discountAmount);
 
   const applyPromoCode = useCallback(
-    (rawCode: string): PromoValidationResult => {
+    (rawCode: string): PromoResult => {
       const clean = normalizePromoCode(rawCode);
-      const evaluation = validatePromoCode(clean, storefrontConfig.promoCodes, cartSubtotal);
+      const promo = clean ? (findPromoRule(promoRules, clean) ?? null) : null;
+      const evaluation: PromoResult = { ...evaluatePromo({ promo, lines: promoLines }), promo };
       if (evaluation.valid) {
         setPromoCode(clean);
       } else if (!clean) {
@@ -205,7 +274,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       return evaluation;
     },
-    [storefrontConfig.promoCodes, cartSubtotal],
+    [promoRules, promoLines],
   );
 
   const clearPromoCode = useCallback(() => {
@@ -248,10 +317,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       promoCode,
       promoResult,
       discountAmount,
+      promoEligibleSubtotal,
       cartFinalSubtotal,
       addToCart,
       setQuantity,
       removeFromCart,
+      setLineQuantity,
+      removeCartLine,
       addBundleToCart,
       removeBundleFromCart,
       hasBundle,
@@ -291,10 +363,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       promoCode,
       promoResult,
       discountAmount,
+      promoEligibleSubtotal,
       cartFinalSubtotal,
       addToCart,
       setQuantity,
       removeFromCart,
+      setLineQuantity,
+      removeCartLine,
       addBundleToCart,
       removeBundleFromCart,
       hasBundle,

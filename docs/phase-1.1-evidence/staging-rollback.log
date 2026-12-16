@@ -1,0 +1,5 @@
+-- PASS in-transaction failure rolls back: division by zero
+-- PASS transaction rollback left no probe table: probe=0 tables_before=41
+-- PASS executed rollback_to_pre_migration_2.sql
+-- PASS legacy order insert after rollback: id=9b45da9b-b130-4913-b0a9-24e1aca8cfee
+-- PASS new triggers after rollback: 0

@@ -14,16 +14,7 @@ import WhatsAppIcon from '../ui/WhatsAppIcon';
 
 export default function OffersSection() {
   const { t, L } = useLocale();
-  const {
-    cartSubtotal,
-    promoResult,
-    addToCart,
-    addBundleToCart,
-    hasBundle,
-    applyPromoCode,
-    notify,
-    openCart,
-  } = useStore();
+  const { addToCart, addBundleToCart, hasBundle, notify, openCart } = useStore();
   const { royalBundle, promoCodes } = useStorefrontConfig();
 
   const [copiedPromo, setCopiedPromo] = useState(false);
@@ -36,41 +27,29 @@ export default function OffersSection() {
     (item) => item.code.toUpperCase() === String(royalBundle.promoCode ?? '').trim().toUpperCase(),
   );
   const minSubtotal = Number(promoRule?.minSubtotal ?? 150);
-  const promoApplied =
-    Boolean(royalBundle.promoCode) &&
-    promoResult.valid &&
-    promoResult.promo?.code.toUpperCase() === royalBundle.promoCode?.toUpperCase();
-  const amountNeeded = Math.max(0, minSubtotal - cartSubtotal);
 
   useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
 
+  /**
+   * Copies the code only. A promo is applied in the cart, where its eligibility
+   * is checked — never from the homepage.
+   */
   const handleCopyPromo = async () => {
     if (!royalBundle.promoCode) return;
     try {
       await navigator.clipboard?.writeText(royalBundle.promoCode);
     } catch {
-      // Clipboard may be unavailable in restricted contexts; feedback still confirms action.
+      // Clipboard may be unavailable in restricted contexts; the code stays on screen.
     }
-    const result = applyPromoCode(royalBundle.promoCode);
     setCopiedPromo(true);
     window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => setCopiedPromo(false), 2200);
-
-    if (result.valid) {
-      notify(
-        L({
-          en: `Promo code ${royalBundle.promoCode} copied & applied.`,
-          ar: `تم نسخ وتطبيق رمز الخصم ${royalBundle.promoCode}.`,
-        }),
-      );
-    } else {
-      notify(
-        L({
-          en: `Promo code ${royalBundle.promoCode} copied — eligible once bag subtotal reaches ${formatSAR(minSubtotal)}.`,
-          ar: `تم نسخ رمز الخصم ${royalBundle.promoCode} — يُطبّق عند بلوغ المجموع الفرعي ${formatSAR(minSubtotal)}.`,
-        }),
-      );
-    }
+    notify(
+      L({
+        en: `Promo code ${royalBundle.promoCode} copied. Apply it in the cart.`,
+        ar: `تم نسخ الرمز ${royalBundle.promoCode}. طبّقه في السلة.`,
+      }),
+    );
   };
 
   const handleRoyalBundleAction = () => {
@@ -215,20 +194,10 @@ export default function OffersSection() {
 
               {royalBundle.promoCode && (
                 <p className="mt-2.5 text-[11px] leading-relaxed text-gold-soft/80">
-                  {promoApplied
-                    ? L({
-                        en: `${royalBundle.promoCode} is active on your current bag.`,
-                        ar: `الرمز ${royalBundle.promoCode} مفعّل حاليًا على حقيبتك.`,
-                      })
-                    : cartSubtotal === 0 || amountNeeded === 0
-                      ? L({
-                          en: `Code ${royalBundle.promoCode} takes ${promoRule?.value ?? 25}% off eligible orders of ${formatSAR(minSubtotal)} or more at checkout.`,
-                          ar: `يمنحك الرمز ${royalBundle.promoCode} خصم ${promoRule?.value ?? 25}% للطلبات المؤهلة بقيمة ${formatSAR(minSubtotal)} فأكثر عند الدفع.`,
-                        })
-                      : L({
-                          en: `Add ${formatSAR(amountNeeded)} more to your bag to qualify for ${royalBundle.promoCode}.`,
-                          ar: `أضف ${formatSAR(amountNeeded)} إضافية لتفعيل الرمز ${royalBundle.promoCode}.`,
-                        })}
+                  {L({
+                    en: `Code ${royalBundle.promoCode} takes ${promoRule?.value ?? 25}% off eligible orders of ${formatSAR(minSubtotal)} or more. Apply it in the cart — never automatically.`,
+                    ar: `يمنحك الرمز ${royalBundle.promoCode} خصم ${promoRule?.value ?? 25}% للطلبات المؤهلة من ${formatSAR(minSubtotal)} فأكثر. يُطبّق من السلة ولا يُطبّق تلقائيًا.`,
+                  })}
                 </p>
               )}
 

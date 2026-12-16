@@ -1,0 +1,62 @@
+[0m[32mDownload[0m https://esm.sh/@supabase/auth-js@2.120.1/denonext/auth-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/functions-js@2.120.1/denonext/functions-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/postgrest-js@2.120.1/denonext/postgrest-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/realtime-js@2.120.1/denonext/realtime-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/storage-js@2.120.1/denonext/storage-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/supabase-js@2.120.1/denonext/dist/tracingRegistry.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/supabase-js@2.120.1/denonext/supabase-js.mjs
+[0m[32mDownload[0m https://esm.sh/tslib@2.8.1/denonext/tslib.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/phoenix@0.4.5/denonext/phoenix.mjs
+[0m[32mDownload[0m https://esm.sh/iceberg-js@%5E0.8.1?target=denonext
+[0m[32mDownload[0m https://esm.sh/iceberg-js@0.8.1?target=denonext
+[0m[32mDownload[0m https://esm.sh/iceberg-js@0.8.1/denonext/iceberg-js.mjs
+--- staff-admin handler tests (mock auth server) ---
+PASS staff-admin GET returns 405: status=405
+PASS staff-admin missing token returns 401: status=401 body={"error":"Missing access token"}
+PASS staff-admin staff token returns 403: status=403 body={"error":"Only the owner can manage staff accounts"}
+PASS staff-admin admin invalid JSON returns 400: status=400
+PASS staff-admin admin unknown action returns 400: status=400 body={"error":"Unknown action"}
+PASS staff-admin create invalid email returns 400: status=400
+PASS staff-admin create short password returns 400: status=400
+PASS staff-admin create role outside admin/staff returns 400: status=400
+PASS staff-admin setRole invalid role returns 400: status=400
+PASS staff-admin setActive missing userId returns 400: status=400
+--- newsletter-send handler tests (mock auth server) ---
+PASS newsletter-send GET returns 405: status=405
+PASS newsletter-send missing token returns 401: status=401
+PASS newsletter-send staff token returns 403: status=403
+PASS newsletter-send admin invalid JSON returns 400: status=400
+PASS newsletter-send admin missing campaignId returns 400: status=400 body={"error":"campaignId is required"}
+[0m[32mDownload[0m https://esm.sh/@supabase/auth-js@2.65.0/denonext/auth-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/functions-js@2.4.1/denonext/functions-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/node-fetch@2.6.15/denonext/node-fetch.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/postgrest-js@1.16.1/denonext/postgrest-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/realtime-js@2.10.2/denonext/realtime-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/storage-js@2.7.0/denonext/storage-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/supabase-js@2.45.4/denonext/supabase-js.mjs
+[0m[32mDownload[0m https://esm.sh/@supabase/node-fetch@%5E2.6.14?target=denonext
+[0m[32mDownload[0m https://esm.sh/whatwg-url@%5E5.0.0?target=denonext
+[0m[32mDownload[0m https://esm.sh/ws@%5E8.14.2?target=denonext
+[0m[32mDownload[0m https://esm.sh/@supabase/node-fetch@2.6.15?target=denonext
+[0m[32mDownload[0m https://esm.sh/whatwg-url@5.0.0?target=denonext
+[0m[32mDownload[0m https://esm.sh/ws@8.23.3?target=denonext
+[0m[32mDownload[0m https://esm.sh/tr46@~0.0.3?target=denonext
+[0m[32mDownload[0m https://esm.sh/webidl-conversions@%5E3.0.0?target=denonext
+[0m[32mDownload[0m https://esm.sh/whatwg-url@5.0.0/denonext/whatwg-url.mjs
+[0m[32mDownload[0m https://esm.sh/ws@8.23.3/denonext/ws.mjs
+[0m[32mDownload[0m https://esm.sh/tr46@0.0.3?target=denonext
+[0m[32mDownload[0m https://esm.sh/webidl-conversions@3.0.1?target=denonext
+[0m[32mDownload[0m https://esm.sh/tr46@0.0.3/denonext/tr46.mjs
+[0m[32mDownload[0m https://esm.sh/webidl-conversions@3.0.1/denonext/webidl-conversions.mjs
+--- paw-nest-intake handler tests (validation before database; function is dormant) ---
+PASS paw-nest-intake GET returns 405: status=405
+PASS paw-nest-intake malformed JSON returns 400: status=400
+PASS paw-nest-intake unknown type returns 400: status=400
+PASS paw-nest-intake inquiry short name returns 400: status=400
+PASS paw-nest-intake order bad reference returns 400: status=400
+PASS paw-nest-intake follow-up without consent returns 400: status=400
+PASS paw-nest-intake stock_sync bad reference returns 400: status=400
+PASS paw-nest-intake newsletter bad email returns 400: status=400
+PASS paw-nest-intake bot_handoff missing session returns 400: status=400
+PASS paw-nest-intake validation failures make no database/network call: fetch_calls=[]
+TOTAL_FAILURES=0

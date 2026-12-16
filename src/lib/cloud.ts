@@ -38,7 +38,11 @@ import {
   mergeCloudInquiries,
 } from './inquiries';
 import { mergeCloudOrders, updateOrder } from './orders';
+import { orderRecordFromRow, parseOrderItems } from './orderReadback.mjs';
+import { databaseBundleLines, databaseOrderLines } from './orderWorkflow.mjs';
+import { ensureDatabaseId } from './orderIdentity.mjs';
 import { isSupabaseConfigured, supabase } from './supabase';
+import { normaliseRole, type DeskRole } from './roles.mjs';
 import { uuid } from './ids';
 
 type Row = Record<string, unknown>;
@@ -59,10 +63,12 @@ const ORDER_STATUSES = new Set<OrderStatus>([
   'sent_whatsapp',
   'confirmed',
   'packed',
+  'ready_for_pickup',
   'shipped',
   'delivered',
   'cancelled',
 ]);
+const PAYMENT_STATUSES = new Set(['unpaid', 'paid']);
 const BOT_CATEGORIES = new Set<BotCategory>([
   'Birds',
   'Habitats',
@@ -107,11 +113,30 @@ export async function hasStaffSession(): Promise<boolean> {
  * staff-only read: RLS errors for a user without the `app_metadata.role` claim,
  * so the desk never shows “Live” to a customer's own login.
  */
+/** Who is signed in; used to sign confirmations and payment records. */
+export async function currentStaffLabel(): Promise<string> {
+  if (!supabase) return '';
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.email ?? '';
+}
+
+/**
+ * The role from the server-issued token (`app_metadata.role`). A user cannot
+ * edit this claim, and a missing or unknown value grants nothing.
+ */
+export async function getStaffRole(): Promise<DeskRole | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return normaliseRole(data.session?.user?.app_metadata?.role);
+}
+
 export async function hasStaffAccess(): Promise<boolean> {
   if (!supabase) return false;
   const { data } = await supabase.auth.getSession();
   if (!data.session?.user) return false;
-  const probe = await supabase.from('inquiries').select('id').limit(1);
+  // Orders are readable by both roles, so this probe works for the shop team
+  // too; inquiries are owner-only and can no longer serve as the check.
+  const probe = await supabase.from('order_drafts').select('id').limit(1);
   return !probe.error;
 }
 
@@ -142,88 +167,14 @@ function inquiryFromRow(row: Row): Inquiry {
   };
 }
 
-function linesFromItems(items: unknown): {
-  lines: CartLine[];
-  bundleLines: CartBundleLine[];
-  promoCode?: string;
-  discountAmount?: number;
-  deliveryFee: number;
-  total: number;
-  zoneId: string;
-  zoneName: string;
-} {
-  const fallback = {
-    lines: [] as CartLine[],
-    bundleLines: [] as CartBundleLine[],
-    promoCode: undefined as string | undefined,
-    discountAmount: undefined as number | undefined,
-    deliveryFee: 0,
-    total: 0,
-    zoneId: '',
-    zoneName: '',
-  };
-  if (Array.isArray(items)) {
-    return {
-      ...fallback,
-      lines: items
-        .map((item) => item as Partial<CartLine>)
-        .filter((line): line is CartLine => typeof line?.productId === 'string')
-        .map((line) => ({ productId: line.productId, quantity: num(line.quantity, 1) || 1 })),
-    };
-  }
-  if (items && typeof items === 'object') {
-    const record = items as Row;
-    const lines = Array.isArray(record.lines) ? record.lines : [];
-    const bundleLines = Array.isArray(record.bundleLines) ? record.bundleLines : [];
-    const discountAmount = num(record.discountAmount);
-    return {
-      lines: lines
-        .map((item) => item as Partial<CartLine>)
-        .filter((line): line is CartLine => typeof line?.productId === 'string')
-        .map((line) => ({ productId: line.productId, quantity: num(line.quantity, 1) || 1 })),
-      bundleLines: bundleLines
-        .map((item) => item as Partial<CartBundleLine>)
-        .filter((line): line is CartBundleLine => typeof line?.bundleId === 'string')
-        .map((line) => ({ bundleId: line.bundleId, quantity: num(line.quantity, 1) || 1 })),
-      promoCode: str(record.promoCode) || undefined,
-      discountAmount: discountAmount > 0 ? discountAmount : undefined,
-      deliveryFee: num(record.deliveryFee),
-      total: num(record.total),
-      zoneId: str(record.zoneId),
-      zoneName: str((record.zoneName as Row | undefined)?.en),
-    };
-  }
-  return fallback;
+/** Parses an order line blob; canonical and legacy fields are both accepted. */
+export function linesFromItems(items: unknown) {
+  return parseOrderItems(items);
 }
 
-function orderFromRow(row: Row): StoredOrder {
-  const status = str(row.status, 'draft');
-  const items = linesFromItems(row.items_json);
-  const subtotal = num(row.subtotal);
-  const zoneName = str(row.delivery_zone) || items.zoneName || 'Delivery';
-  return {
-    id: str(row.id) || `order-${Date.now()}`,
-    remoteId: str(row.id) || undefined,
-    reference: str(row.reference_code),
-    createdAt: str(row.created_at, new Date().toISOString()),
-    lines: items.lines,
-    ...(items.bundleLines.length > 0 ? { bundleLines: items.bundleLines } : {}),
-    ...(items.promoCode ? { promoCode: items.promoCode } : {}),
-    ...(items.discountAmount ? { discountAmount: items.discountAmount } : {}),
-    subtotal,
-    deliveryFee: items.deliveryFee,
-    total: items.total || Math.max(0, subtotal - (items.discountAmount ?? 0) + items.deliveryFee),
-    zoneId: items.zoneId || zoneName,
-    zoneName: { en: zoneName },
-    status: ORDER_STATUSES.has(status as OrderStatus) ? (status as OrderStatus) : 'draft',
-    customer: {
-      fullName: str(row.customer_name),
-      phone: str(row.customer_phone),
-      city: '',
-      ...(str(row.notes) ? { notes: str(row.notes) } : {}),
-    },
-    sourcePage: str(row.source_page) || undefined,
-  };
+/** Maps a remote order row to the local StoredOrder contract. */
+export function orderFromRow(row: Row): StoredOrder {
+  return orderRecordFromRow(row);
 }
 
 function missFromRow(row: Row): BotMiss {
@@ -367,9 +318,9 @@ export async function pullDesk(): Promise<DeskSnapshot | null> {
   if (!supabase) return null;
   if (!(await hasStaffSession())) return null;
 
-  // Prove the session is actually a staff session: RLS returns an error for a
-  // signed-in user without the claim, and the desk must not claim "live".
-  const probe = await supabase.from('inquiries').select('id').limit(1);
+  // Prove the session is actually a desk session: RLS returns an error for a
+  // signed-in user without a role claim, and the desk must not claim "live".
+  const probe = await supabase.from('order_drafts').select('id').limit(1);
   if (probe.error) return null;
 
   const [inquiries, orders, conversations, misses, knowledge, mascot] = await Promise.all([
@@ -441,16 +392,68 @@ export async function syncInquiryRecord(inquiry: Inquiry): Promise<boolean> {
 }
 
 
+/**
+ * Staff-owned order fields, shared by the insert and the update. Only a signed-in
+ * staff session can write these: RLS rejects everyone else.
+ */
+function orderStaffColumns(order: StoredOrder): Row {
+  return {
+    status: order.status,
+    notes: order.customer.notes ?? null,
+    payment_status: order.paymentStatus ?? 'unpaid',
+    paid_at: order.paidAt ?? null,
+    paid_by: order.paidBy ?? null,
+    confirmed_at: order.confirmedAt ?? null,
+    confirmed_by: order.confirmedBy ?? null,
+    status_history: order.events ?? [],
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function orderFulfilmentColumns(order: StoredOrder): Row {
+  return {
+    fulfilment_method: order.fulfilment ?? 'delivery',
+    delivery_city: order.delivery?.city ?? null,
+    delivery_area: order.delivery?.area ?? null,
+    delivery_address: order.delivery?.address ?? null,
+    pickup_showroom: order.pickup?.showroom ?? null,
+    pickup_date: order.pickup?.date || null,
+    pickup_time: order.pickup?.time ?? null,
+    delivery_fee: order.deliveryFee,
+    discount_amount: order.discountAmount ?? 0,
+    promo_code: order.promoCode ?? null,
+    promo_percent: order.promoPercent ?? 0,
+    eligible_subtotal: order.eligibleSubtotal ?? 0,
+    price_snapshot: order.priceSnapshot ?? [],
+    total: order.total,
+  };
+}
+
 export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
   if (!supabase) return false;
   if (order.remoteId) {
+    // Status, payment and notes are mutable. Prices, items, promo values and
+    // fulfilment are frozen at creation and must not be sent on a staff edit.
     const { error } = await supabase
       .from('order_drafts')
-      .update({ status: order.status, notes: order.customer.notes ?? null })
+      .update(orderStaffColumns(order))
       .eq('id', order.remoteId);
-    return !error;
+    if (!error) return true;
+    // Retry with the same mutable staff fields so a payment record is never
+    // dropped by a fallback update.
+    const legacy = await supabase
+      .from('order_drafts')
+      .update(orderStaffColumns(order))
+      .eq('id', order.remoteId);
+    return !legacy.error;
   }
-  const remoteId = uuid();
+  // A desk-created row uses the same persisted UUID as a guest insert, so a
+  // retry can never create a second logical order.
+  const ensured = ensureDatabaseId(order, uuid);
+  const remoteId = ensured.id;
+  if (ensured.created || order.databaseId !== remoteId) {
+    updateOrder(order.id, { databaseId: remoteId });
+  }
   const { error } = await supabase
     .from('order_drafts')
     .insert({
@@ -460,8 +463,8 @@ export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
       customer_phone: order.customer.phone,
       delivery_zone: order.zoneName.en,
       items_json: {
-        lines: order.lines,
-        ...(order.bundleLines ? { bundleLines: order.bundleLines } : {}),
+        lines: databaseOrderLines(order.lines),
+        bundleLines: databaseBundleLines(order.bundleLines ?? []),
         ...(order.promoCode ? { promoCode: order.promoCode } : {}),
         ...(order.discountAmount ? { discountAmount: order.discountAmount } : {}),
         deliveryFee: order.deliveryFee,
@@ -470,11 +473,29 @@ export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
         zoneName: order.zoneName,
       },
       subtotal: order.subtotal,
-      notes: order.customer.notes ?? null,
+      ...orderStaffColumns(order),
+      ...orderFulfilmentColumns(order),
+      // A staff-created row may start in any staff status.
       status: order.status === 'draft' || order.status === 'sent_whatsapp' ? order.status : 'confirmed',
       source_page: order.sourcePage ?? null,
     });
-  if (error) return false;
+  if (error) {
+    // The row may already exist under this same UUID (for example the guest
+    // insert succeeded but its response was lost). Treat only a primary-key
+    // clash as an existing row and apply the staff update; a reference_code
+    // clash belongs to another order and stays a failure.
+    if (error.code === '23505' && !/reference_code/i.test(`${error.message ?? ''}`)) {
+      const { error: updateError } = await supabase
+        .from('order_drafts')
+        .update(orderStaffColumns(order))
+        .eq('id', remoteId);
+      if (!updateError) {
+        updateOrder(order.id, { remoteId });
+        return true;
+      }
+    }
+    return false;
+  }
   updateOrder(order.id, { remoteId });
   return true;
 }

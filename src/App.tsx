@@ -6,6 +6,7 @@ import MobileMenu from './components/layout/MobileMenu';
 import CartDrawer from './components/layout/CartDrawer';
 import SearchDrawer from './components/layout/SearchDrawer';
 import Footer from './components/layout/Footer';
+import NewsletterPopup from './components/newsletter/NewsletterPopup';
 import Toast from './components/ui/Toast';
 import VisitBar from './components/layout/VisitBar';
 import CompareDrawer from './components/birds/CompareDrawer';
@@ -19,9 +20,10 @@ import { loadMascotConfig } from './lib/botStore';
 import { syncPublicKnowledge } from './lib/birdbotConfig';
 import { loadRemoteStorefrontConfig } from './lib/storefrontConfig';
 import { pullQuestions } from './lib/qaStore';
-import { pullVetClinics } from './lib/clinicsStore';
 import { installWhatsAppTracking } from './lib/analytics';
 import { initSubmissions } from './lib/submissions';
+import { pullPromoRules } from './lib/promoCodes';
+import { pullProductDiscounts } from './lib/productDiscounts';
 
 // Route-level code splitting: each page ships its own chunk, so the first
 // paint only carries the shell, the hero and the shared UI.
@@ -36,8 +38,8 @@ const About = lazyWithRetry(() => import('./pages/About'), 'about');
 const Contact = lazyWithRetry(() => import('./pages/Contact'), 'contact');
 const CareJournal = lazyWithRetry(() => import('./pages/CareJournal'), 'care-journal');
 const CareArticle = lazyWithRetry(() => import('./pages/CareArticle'), 'care-article');
-const VetClinics = lazyWithRetry(() => import('./pages/VetClinics'), 'vet-clinics');
 const Admin = lazyWithRetry(() => import('./pages/Admin'), 'admin');
+const Unsubscribe = lazyWithRetry(() => import('./pages/Unsubscribe'), 'unsubscribe');
 const NotFound = lazyWithRetry(() => import('./pages/NotFound'), 'not-found');
 
 function ScrollToTop() {
@@ -60,7 +62,10 @@ export default function App() {
     void syncPublicKnowledge();
     void loadRemoteStorefrontConfig();
     void pullQuestions(false);
-    void pullVetClinics(false);
+    // Owner-set codes and product discounts reach every storefront on boot, so
+    // a customer never sees a stale price or an old promo rule.
+    void pullPromoRules();
+    void pullProductDiscounts();
   }, []);
 
   // One delegated listener covers every WhatsApp / phone link in the shop.
@@ -95,12 +100,12 @@ export default function App() {
               <Route path="/birds/:id" element={<BirdDetail />} />
               <Route path="/journal" element={<CareJournal />} />
               <Route path="/journal/:slug" element={<CareArticle />} />
-              <Route path="/clinics" element={<VetClinics />} />
               <Route path="/cart" element={<Cart />} />
               <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
-              <Route path="/admin" element={<Admin />} />
+              <Route path="/admin/*" element={<Admin />} />
+              <Route path="/unsubscribe" element={<Unsubscribe />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
@@ -108,6 +113,7 @@ export default function App() {
       </main>
 
       <Footer />
+      <NewsletterPopup />
 
       <MobileMenu />
       <CartDrawer />

@@ -1,0 +1,74 @@
+[2026-12-16T11:56:01.520Z] STAGING PostgreSQL server_version=17.12 version=PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[2026-12-16T11:56:02.036Z] OK bootstrap_supabase_stub.sql
+[2026-12-16T11:56:02.258Z] OK 20261201090000_pawnest_schema.sql
+[2026-12-16T11:56:02.384Z] OK 20261201091000_bot_miss_upsert.sql
+[2026-12-16T11:56:02.604Z] OK 20261207120000_mascot_config.sql
+[2026-12-16T11:56:02.792Z] OK 20261207130000_bot_security_and_sync.sql
+[2026-12-16T11:56:03.027Z] OK 20261207140000_storefront_features.sql
+[2026-12-16T11:56:03.260Z] OK 20261208050000_vet_clinics_verification_hardening.sql
+[2026-12-16T11:56:03.393Z] OK 20261212150000_order_fulfilment_and_payment.sql
+[2026-12-16T11:56:03.511Z] OK 20261212180000_two_role_access.sql
+[2026-12-16T11:56:03.673Z] OK 20261212200000_promotions_and_discounts.sql
+[2026-12-16T11:56:03.832Z] OK 20261213090000_server_pricing_and_promo_security.sql
+[2026-12-16T11:56:03.947Z] OK 20261214120000_newsletter_subscriptions.sql
+[2026-12-16T11:56:04.069Z] OK 20261214130000_content_and_system.sql
+[2026-12-16T11:56:04.256Z] OK 20261215090000_catalog_and_hybrid_inventory.sql
+[2026-12-16T11:56:04.256Z] Applied 13 pre-Phase-1.1 migrations.
+[2026-12-16T11:56:04.259Z] Captured 5 replaced function definitions for rollback evidence.
+[2026-12-16T11:56:04.265Z] PASS in-transaction failure rolls back: division by zero
+[2026-12-16T11:56:04.267Z] PASS transaction rollback left no probe table: probe=0 tables_before=41
+[2026-12-16T11:56:04.483Z] OK 20261215091000_catalog_server_pricing_and_orders.sql
+[2026-12-16T11:56:04.566Z] Seeded staging catalogue, inventory and bundle config.
+[2026-12-16T11:56:04.576Z] PASS valid bundle quote ok=true subtotal=120 lines=1
+[2026-12-16T11:56:04.632Z] PASS missing productIds quote rejected: ok=false reason=bundle_components_missing
+[2026-12-16T11:56:04.719Z] PASS empty productIds quote rejected: ok=false reason=bundle_components_missing
+[2026-12-16T11:56:04.829Z] PASS non-string component quote rejected: ok=false reason=bundle_component_invalid
+[2026-12-16T11:56:05.039Z] PASS blank component quote rejected: ok=false reason=bundle_component_invalid
+[2026-12-16T11:56:05.286Z] PASS inactive component quote rejected: ok=false reason=bundle_component_unavailable
+[2026-12-16T11:56:05.347Z] PASS variant-mode component quote rejected: ok=false reason=bundle_component_unavailable
+[2026-12-16T11:56:05.425Z] PASS duplicate component quote rejected: ok=false reason=bundle_component_duplicate
+[2026-12-16T11:56:05.666Z] PASS out-of-stock component quote rejected: ok=false reason=bundle_component_out_of_stock
+[2026-12-16T11:56:05.933Z] PASS negative guard missing productIds: Bundle components are not configured
+[2026-12-16T11:56:05.935Z] PASS negative guard empty productIds: Bundle components are not configured
+[2026-12-16T11:56:05.937Z] PASS negative guard non-string component: Bundle component must be a product id string
+[2026-12-16T11:56:05.940Z] PASS negative guard blank component: Bundle component must be a product id string
+[2026-12-16T11:56:05.942Z] PASS negative guard inactive component: Bundle component inactive-item is not available: product_unavailable
+[2026-12-16T11:56:05.944Z] PASS negative guard variant-mode component: Bundle component variant-item is not available: variant_required
+[2026-12-16T11:56:05.948Z] PASS negative guard out-of-stock component: Insufficient stock for bundle component bundle-food
+[2026-12-16T11:56:05.953Z] PASS negative combined stock check across normal lines: Insufficient stock for bundle-cage (requested 6, available 5)
+[2026-12-16T11:56:05.962Z] PASS valid bundle draft inserted id=8a6d5e85-0009-46d7-a6cd-f468d29b30ba subtotal=120.00 snapshotLines=3
+[2026-12-16T11:56:05.979Z] PASS confirm deducts once: cage 5->4, allocations=2, movements=2
+[2026-12-16T11:56:05.982Z] PASS repeated confirm is idempotent: cage=4, movements=2
+[2026-12-16T11:56:05.990Z] PASS cancel releases once: cage=5, states=[{"allocation_state":"released","count":2}]
+[2026-12-16T11:56:05.999Z] PASS executed rollback_to_pre_migration_2.sql
+[2026-12-16T11:56:06.003Z] PASS legacy order insert works after rollback: id=9b45da9b-b130-4913-b0a9-24e1aca8cfee
+[2026-12-16T11:56:06.004Z] PASS rollback removed new triggers: count=0
+[2026-12-16T11:56:06.017Z] OK reapply 20261215091000_catalog_server_pricing_and_orders.sql after rollback
+[2026-12-16T11:56:06.022Z] PASS re-applied migration and valid quote ok=true
+-- valid quote: {"ok":true,"lines":[{"quantity":1,"bundle_id":"royal-starter-bundle","is_bundle":true,"line_total":120,"unit_price":120}],"total":120,"errors":[],"reason":"ok","missing":[],"discount":0,"unit_prices":{"royal-starter-bundle":120},"delivery_fee":0,"promo_reason":"none","product_subtotal":120}
+-- missing productIds quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_components_missing"],"reason":"bundle_components_missing","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- empty productIds quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_components_missing"],"reason":"bundle_components_missing","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- non-string quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_component_invalid"],"reason":"bundle_component_invalid","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- blank component quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_component_invalid"],"reason":"bundle_component_invalid","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- inactive component quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_component_unavailable"],"reason":"bundle_component_unavailable","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- variant-mode quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_component_unavailable"],"reason":"bundle_component_unavailable","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- duplicate quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_component_duplicate"],"reason":"bundle_component_duplicate","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- out-of-stock quote: {"ok":false,"lines":[],"total":0,"errors":["bundle_component_out_of_stock"],"reason":"bundle_component_out_of_stock","missing":[],"discount":0,"unit_prices":{},"delivery_fee":0,"promo_reason":"none","product_subtotal":0}
+-- PASS negative guard missing productIds: Bundle components are not configured
+-- PASS negative guard empty productIds: Bundle components are not configured
+-- PASS negative guard non-string component: Bundle component must be a product id string
+-- PASS negative guard blank component: Bundle component must be a product id string
+-- PASS negative guard inactive component: Bundle component inactive-item is not available: product_unavailable
+-- PASS negative guard variant-mode component: Bundle component variant-item is not available: variant_required
+-- PASS negative guard out-of-stock component: Insufficient stock for bundle component bundle-food
+-- PASS negative combined stock check across normal lines: Insufficient stock for bundle-cage (requested 6, available 5)
+-- inserted bundle order id=8a6d5e85-0009-46d7-a6cd-f468d29b30ba snapshot=[{"sku":"royal-starter-bundle","lineKey":"bundle:royal-starter-bundle","options":{},"bundleId":"royal-starter-bundle","lineType":"bundle","quantity":1,"productId":null,"unitPrice":120,"variantId":null,"regularPrice":120,"productNameAr":null,"productNameEn":"Royal Starter Bundle","variantNameAr":null,"variantNameEn":null},{"sku":"B-CAGE-1","lineKey":"bundle:royal-starter-bundle:bundle-cage","options":{},"bundleId":"royal-starter-bundle","lineType":"bundle_component","quantity":1,"productId":"bundle-cage","unitPrice":0,"variantId":null,"regularPrice":0,"productNameAr":null,"productNameEn":"Bundle Cage","variantNameAr":null,"variantNameEn":null},{"sku":"B-FOOD-1","lineKey":"bundle:royal-starter-bundle:bundle-food","options":{},"bundleId":"royal-starter-bundle","lineType":"bundle_component","quantity":1,"productId":"bundle-food","unitPrice":0,"variantId":null,"regularPrice":0,"productNameAr":null,"productNameEn":"Bundle Food","variantNameAr":null,"variantNameEn":null}]
+-- confirm: cage 5->4 allocations=2 movements=2
+-- repeated confirm: cage=4 movements=2
+-- cancel: cage=5 states=[{"allocation_state":"released","count":2}]
+
+-- PASS in-transaction failure rolls back: division by zero
+-- PASS transaction rollback left no probe table: probe=0 tables_before=41
+-- PASS executed rollback_to_pre_migration_2.sql
+-- PASS legacy order insert after rollback: id=9b45da9b-b130-4913-b0a9-24e1aca8cfee
+-- PASS new triggers after rollback: 0

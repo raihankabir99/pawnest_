@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import {
   Check,
   Clock,
@@ -7,7 +6,6 @@ import {
   MapPin,
   Navigation,
   Phone,
-  Stethoscope,
   UserRound,
 } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
@@ -21,7 +19,6 @@ import {
   waMessages,
 } from '../lib/whatsapp';
 import { breadcrumbJsonLd, localBusinessJsonLd, useDocumentMeta } from '../lib/meta';
-import Arrow from '../components/ui/Arrow';
 import PageHero from '../components/ui/PageHero';
 import InquiryForm from '../components/forms/InquiryForm';
 import WhatsAppIcon from '../components/ui/WhatsAppIcon';
@@ -246,33 +243,12 @@ export default function Contact() {
               </ol>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-              <div className="rounded-2xl border border-hairline bg-white p-5">
-                <h2 className="flex items-center gap-2 text-[12.5px] font-bold text-ink">
-                  <UserRound className="h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
-                  {t('contact.responseTime')}
-                </h2>
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone">{t('visit.conciergeDesc')}</p>
-              </div>
-
-              <div className="flex flex-col justify-between rounded-2xl border border-hairline bg-white p-5">
-                <div>
-                  <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-ink">
-                    <Stethoscope className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {t('contact.clinicsDirBadge')}
-                  </p>
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone">
-                    {t('contact.clinicsDirDesc')}
-                  </p>
-                </div>
-                <Link
-                  to="/clinics"
-                  className="mt-3 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-emerald/25 bg-ivory px-3.5 py-2 text-[11.5px] font-semibold text-emerald transition hover:border-emerald hover:bg-emerald hover:text-ivory"
-                >
-                  <span>{t('contact.clinicsDirCta')}</span>
-                  <Arrow className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+            <div className="rounded-2xl border border-hairline bg-white p-5">
+              <h2 className="flex items-center gap-2 text-[12.5px] font-bold text-ink">
+                <UserRound className="h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
+                {t('contact.responseTime')}
+              </h2>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone">{t('visit.conciergeDesc')}</p>
             </div>
           </div>
 

@@ -1,0 +1,65 @@
+{
+  "version": "5",
+  "redirects": {
+    "https://esm.sh/@supabase/node-fetch@%5E2.6.14?target=denonext": "https://esm.sh/@supabase/node-fetch@2.6.15?target=denonext",
+    "https://esm.sh/@supabase/supabase-js@2": "https://esm.sh/@supabase/supabase-js@2.120.1",
+    "https://esm.sh/iceberg-js@%5E0.8.1?target=denonext": "https://esm.sh/iceberg-js@0.8.1?target=denonext",
+    "https://esm.sh/tr46@~0.0.3?target=denonext": "https://esm.sh/tr46@0.0.3?target=denonext",
+    "https://esm.sh/webidl-conversions@%5E3.0.0?target=denonext": "https://esm.sh/webidl-conversions@3.0.1?target=denonext",
+    "https://esm.sh/whatwg-url@%5E5.0.0?target=denonext": "https://esm.sh/whatwg-url@5.0.0?target=denonext",
+    "https://esm.sh/ws@%5E8.14.2?target=denonext": "https://esm.sh/ws@8.23.3?target=denonext"
+  },
+  "remote": {
+    "https://esm.sh/@supabase/auth-js@2.120.1/denonext/auth-js.mjs": "70c08345971b4638223024ec13b8683a9787b01305624bc1f3bcfdbf64685f12",
+    "https://esm.sh/@supabase/auth-js@2.65.0/denonext/auth-js.mjs": "b0dae93271b199b26f7990e9091ecd2556125f2bfe1c9a443893bf0519908858",
+    "https://esm.sh/@supabase/functions-js@2.120.1/denonext/functions-js.mjs": "b0e7682a2c7297a935b6241474b6ae417469aca821432913056ee915663f1e28",
+    "https://esm.sh/@supabase/functions-js@2.4.1/denonext/functions-js.mjs": "0dfa81270bba8ae5af371b273a564203b4625b3a18e70774235b0b46ef40d940",
+    "https://esm.sh/@supabase/node-fetch@2.6.15/denonext/node-fetch.mjs": "0bae9052231f4f6dbccc7234d05ea96923dbf967be12f402764580b6bf9f713d",
+    "https://esm.sh/@supabase/node-fetch@2.6.15?target=denonext": "4d28c4ad97328403184353f68434f2b6973971507919e9150297413664919cf3",
+    "https://esm.sh/@supabase/phoenix@0.4.5/denonext/phoenix.mjs": "40bd2a70829cd847848baac58e635bacd83fd62188f6624b44e2c295341004eb",
+    "https://esm.sh/@supabase/postgrest-js@1.16.1/denonext/postgrest-js.mjs": "1c62b0354f3bcf923c92a1bce3fea042ec76abc51d3aac4b53957fcb0854428a",
+    "https://esm.sh/@supabase/postgrest-js@2.120.1/denonext/postgrest-js.mjs": "da5bd27d4067ed216f61f6e9992601074a833781ec1d17fd54cda1a6ebc40c2e",
+    "https://esm.sh/@supabase/realtime-js@2.10.2/denonext/realtime-js.mjs": "3a5a350e881736135ec1bd8c4361c96edeb647d3c56be7cf3a68eddfaf3ce242",
+    "https://esm.sh/@supabase/realtime-js@2.120.1/denonext/realtime-js.mjs": "f98ee5b1c611c7ea586c945ae95421f99e026fc98392e57e2396342fa1662c02",
+    "https://esm.sh/@supabase/storage-js@2.120.1/denonext/storage-js.mjs": "be1110ee040d2237b3ec1f918a6527f27a1321a799607296fb331b7eca570fed",
+    "https://esm.sh/@supabase/storage-js@2.7.0/denonext/storage-js.mjs": "e831f9ac91b49f5e7026879efa7b61a360bc1c4b9fa2dd9890432c2e877a6611",
+    "https://esm.sh/@supabase/supabase-js@2.120.1": "4bdd16d0a097c786ecb23ca69e8361e4d5e731e4060cd4bf6d1195c0673a0abc",
+    "https://esm.sh/@supabase/supabase-js@2.120.1/denonext/dist/tracingRegistry.mjs": "accbe52063e8f6764bba7966846c6c91c3124312cc7046394043ac24ea5c39a0",
+    "https://esm.sh/@supabase/supabase-js@2.120.1/denonext/supabase-js.mjs": "f1f4947f959806c041090dad62deaad4a96e8e3287f9fbb995d1c03bfdc493fc",
+    "https://esm.sh/@supabase/supabase-js@2.45.4": "1108d69216995335d057dbd15907caaf514a4d1ef082f097050573b9d589a57c",
+    "https://esm.sh/@supabase/supabase-js@2.45.4/denonext/supabase-js.mjs": "8d7c017f03473b9c0f9cd1be611dc51d8c4f359183ece1fcffda731ccc55aba3",
+    "https://esm.sh/iceberg-js@0.8.1/denonext/iceberg-js.mjs": "d839d81a2e3966500ca2cdd0c1cb458e9608bacfc91f7bb67a69b2e878dcdb4f",
+    "https://esm.sh/iceberg-js@0.8.1?target=denonext": "58c849d7fe2bf4eca4a84eb501e83c161a7d8c34ca1bec15a962b3bec3062633",
+    "https://esm.sh/tr46@0.0.3/denonext/tr46.mjs": "5753ec0a99414f4055f0c1f97691100f13d88e48a8443b00aebb90a512785fa2",
+    "https://esm.sh/tr46@0.0.3?target=denonext": "19cb9be0f0d418a0c3abb81f2df31f080e9540a04e43b0f699bce1149cba0cbb",
+    "https://esm.sh/tslib@2.8.1/denonext/tslib.mjs": "ebce3cd5facb654623020337f867b426ba95f71596ba87acc9e6c6f4e55905ca",
+    "https://esm.sh/webidl-conversions@3.0.1/denonext/webidl-conversions.mjs": "238cd0743827707cbc1c2d7c2cf1027dbc536fb53ec9a3fde0ff8026a3ac5385",
+    "https://esm.sh/webidl-conversions@3.0.1?target=denonext": "4e20318d50528084616c79d7b3f6e7f0fe7b6d09013bd01b3974d7448d767e29",
+    "https://esm.sh/whatwg-url@5.0.0/denonext/whatwg-url.mjs": "29b16d74ee72624c915745bbd25b617cfd2248c6af0f5120d131e232a9a9af79",
+    "https://esm.sh/whatwg-url@5.0.0?target=denonext": "f001a2cadf81312d214ca330033f474e74d81a003e21e8c5d70a1f46dc97b02d",
+    "https://esm.sh/ws@8.23.3/denonext/ws.mjs": "8aec49cd91f4bb39cfba913ca1ecc03d38bb22641a2dece7684fbdb447ab95c5",
+    "https://esm.sh/ws@8.23.3?target=denonext": "ad94920c7071d41081cc283aca351b8a7472d94498dc29bb464f96df1086e4af"
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/supabase-js@^2.120.0",
+        "npm:@types/react-dom@^18.3.1",
+        "npm:@types/react@^18.3.12",
+        "npm:@types/three@0.187",
+        "npm:@vitejs/plugin-react@^4.3.4",
+        "npm:autoprefixer@^10.4.20",
+        "npm:lucide-react@0.468",
+        "npm:postcss@^8.4.49",
+        "npm:react-dom@^18.3.1",
+        "npm:react-router-dom@^6.28.0",
+        "npm:react@^18.3.1",
+        "npm:sharp@~0.35.5",
+        "npm:tailwindcss@^3.4.17",
+        "npm:three@0.187",
+        "npm:typescript@^5.6.3",
+        "npm:vite@^5.4.11"
+      ]
+    }
+  }
+}

@@ -8,7 +8,6 @@ import {
   isCampaignExpired,
   isConfirmedOrderMatch,
   normalizePromoCode,
-  sanitizeMapsUrl,
   validatePromoCode,
 } from './promotions.mjs';
 
@@ -117,13 +116,6 @@ test('isConfirmedOrderMatch grants verified status strictly to confirmed orders,
   assert.equal(isConfirmedOrderMatch('PN-26-0004', orders), true);
 });
 
-test('sanitizeMapsUrl permits only http(s) URLs and rejects javascript/invalid schemes', () => {
-  assert.equal(sanitizeMapsUrl('https://maps.google.com/?q=Al+Hofuf'), 'https://maps.google.com/?q=Al+Hofuf');
-  assert.equal(sanitizeMapsUrl('javascript:alert(1)'), undefined);
-  assert.equal(sanitizeMapsUrl('data:text/html,hi'), undefined);
-  assert.equal(sanitizeMapsUrl(''), undefined);
-});
-
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 test('DEFAULT_ROYAL_BUNDLE ships with no invented countdown date', () => {
@@ -200,10 +192,13 @@ import {
   speciesSupportsSizes,
 } from './shopFilters.mjs';
 
-test('ProductDetail displays bird-size compatibility without fake variant state, keeps mobile Check gated behind justAdded, and BirdDetail protects live birds', () => {
+test('ProductDetail offers only the product\'s own sizes as a real choice, keeps mobile Check gated behind justAdded, and BirdDetail protects live birds', () => {
   const productDetailSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/ProductDetail.tsx'), 'utf8');
   assert.match(productDetailSrc, /pairedProductsForProduct/);
-  assert.doesNotMatch(productDetailSrc, /selectedSize/);
+  // The size selector is driven by the catalogue (`product.sizes`), never by a
+  // universal field, and the choice travels with the cart line.
+  assert.match(productDetailSrc, /product\.sizes\.map\(\(size\)/);
+  assert.match(productDetailSrc, /selectedSize \? \{ size: selectedSize \} : undefined/);
   assert.match(productDetailSrc, /sizeLabels\[size\]/);
   assert.match(productDetailSrc, /disabled=\{outOfStock \|\| justAdded\}/);
   assert.match(productDetailSrc, /product\.rating > 0 && product\.reviewCount > 0/);
@@ -287,7 +282,6 @@ test('shopFilters reconciles contradictory filters on species tab switch and rem
       group: 'birds',
       categories: ['cages-habitats', 'aquarium-fish'],
       sizes: ['large'],
-      brands: ['PawNest Atelier', 'Oasis Aqua'],
       maxPrice: 1500,
       inStockOnly: true,
     },
@@ -299,7 +293,6 @@ test('shopFilters reconciles contradictory filters on species tab switch and rem
     group: 'all',
     categories: ['aquarium-fish'],
     sizes: [],
-    brands: ['Oasis Aqua'],
     maxPrice: 1500,
     inStockOnly: true,
   });
@@ -311,7 +304,6 @@ test('shopFilters reconciles contradictory filters on species tab switch and rem
       group: 'aquarium',
       categories: ['cages-habitats'],
       sizes: ['small', 'medium'],
-      brands: ['PawNest Atelier'],
       maxPrice: 900,
       inStockOnly: true,
     },
@@ -323,7 +315,6 @@ test('shopFilters reconciles contradictory filters on species tab switch and rem
     group: 'all',
     categories: [],
     sizes: ['small', 'medium'],
-    brands: [],
     maxPrice: 2500,
     inStockOnly: false,
   });
@@ -333,13 +324,13 @@ test('shopFilters reconciles contradictory filters on species tab switch and rem
     group: 'birds',
     categories: ['cages-habitats'],
     sizes: ['medium'],
-    brands: ['PawNest Atelier'],
     maxPrice: 1200,
     maxBound: 2500,
     inStockOnly: true,
     query: 'aviary',
   });
-  assert.equal(chips.length, 7);
+  assert.equal(chips.length, 6);
+  assert.equal(chips.some((chip) => chip.kind === 'brand'), false);
 
   const afterRemoveSize = removeActiveFilterChip(
     {
@@ -347,7 +338,6 @@ test('shopFilters reconciles contradictory filters on species tab switch and rem
       group: 'birds',
       categories: ['cages-habitats'],
       sizes: ['medium'],
-      brands: ['PawNest Atelier'],
       maxPrice: 1200,
       inStockOnly: true,
       query: 'aviary',
@@ -377,6 +367,11 @@ test('Shop and FaqAccordion preserve search sync, active filter chips, and cauti
   assert.match(shopSrc, /sortCuratedProducts/);
   assert.match(shopSrc, /aria-valuetext=\{formatSAR\(maxPrice\)\}/);
   assert.doesNotMatch(shopSrc, /Live freshwater stock is confirmed weekly/);
+  // The Brand filter is gone from the customer shop; other filters stay.
+  assert.doesNotMatch(shopSrc, /availableBrands|selectedBrands|shop\.brand/);
+  assert.match(shopSrc, /t\('shop\.category'\)/);
+  assert.match(shopSrc, /t\('shop\.price'\)/);
+  assert.match(shopSrc, /t\('shop\.inStockOnly'\)/);
 
   const faqSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/FaqAccordion.tsx'), 'utf8');
   assert.doesNotMatch(faqSrc, /including cash, mada, or bank transfer/i);
@@ -581,7 +576,6 @@ test('visitForm validates required fields, optional email, Saudi mobile, expired
 
 test('Contact page, InquiryForm, and EN/AR contact translations preserve single source of truth and fix regressions', () => {
   const contactSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/Contact.tsx'), 'utf8');
-  assert.match(contactSrc, /to="\/clinics"/);
   assert.match(contactSrc, /contact\.directLineLabel/);
   assert.match(contactSrc, /contact\.landmarksTitle/);
   assert.match(contactSrc, /contact\.checklist1Title/);

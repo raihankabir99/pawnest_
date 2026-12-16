@@ -1,0 +1,25 @@
+# Phase 1.4 changed and new files
+# No source, migration, package, lockfile, environment or Supabase config was changed.
+# Only evidence files were added; unrelated pre-existing working-tree changes preserved.
+
+New evidence files:
+docs/phase-1.4-evidence/REPORT.md
+docs/phase-1.4-evidence/environment-audit.md
+docs/phase-1.4-evidence/migration-audit.md
+docs/phase-1.4-evidence/database-rls-security.md
+docs/phase-1.4-evidence/auth-admin-staff.md
+docs/phase-1.4-evidence/guest-orders.md
+docs/phase-1.4-evidence/follow-up-requests.md
+docs/phase-1.4-evidence/hybrid-inventory.md
+docs/phase-1.4-evidence/storage-audit.md
+docs/phase-1.4-evidence/edge-functions.md
+docs/phase-1.4-evidence/frontend-e2e.md
+docs/phase-1.4-evidence/test-results.log
+docs/phase-1.4-evidence/typecheck.log
+docs/phase-1.4-evidence/build.log
+docs/phase-1.4-evidence/git-diff-check.log
+docs/phase-1.4-evidence/changed-files.txt
+docs/phase-1.4-evidence/remaining-risks.md
+docs/phase-1.4-evidence/staging-cleanup.md
+docs/phase-1.4-evidence/edge-function-check.log
+docs/phase-1.4-evidence/edge-function-local-tests.log

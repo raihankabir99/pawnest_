@@ -6,6 +6,7 @@ import { categoryLabels } from '../../data/products';
 import { useLocale } from '../../context/LocaleContext';
 import { useStore } from '../../context/StoreContext';
 import { discountPercent, formatSAR } from '../../lib/format';
+import { priceFor, useProductDiscounts } from '../../lib/productDiscounts';
 import ResponsiveImage from './ResponsiveImage';
 
 /**
@@ -25,7 +26,11 @@ function ProductCard({ product }: { product: Product }) {
   const saved = isWishlisted('product', product.id);
   const outOfStock = product.stock <= 0;
   const lowStock = product.stock > 0 && product.stock <= 5;
-  const discount = discountPercent(product.price, product.compareAt);
+  const discounts = useProductDiscounts();
+  const sale = priceFor(product, discounts);
+  /** A live shop discount wins over the older catalogue comparison price. */
+  const comparisonPrice = sale.active ? sale.regularPrice : product.compareAt;
+  const discount = sale.active ? sale.percent : discountPercent(product.price, product.compareAt);
   const primaryBadge = product.badges?.[0];
   const secondaryImage = product.images[1];
   const hasRealRating = typeof product.rating === 'number' && product.rating > 0 && product.reviewCount > 0;
@@ -154,10 +159,8 @@ function ProductCard({ product }: { product: Product }) {
 
       <div className="flex flex-1 flex-col p-3.5 sm:p-4">
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] text-gold-ink sm:text-[10px]">
-            <span>{product.brand}</span>
-            <span className="text-stone/60" aria-hidden="true"> · </span>
-            <span className="text-stone">{categoryName}</span>
+          <p className="min-w-0 truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] text-stone sm:text-[10px]">
+            {categoryName}
           </p>
           {hasRealRating && (
             <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium tabular-nums text-stone">
@@ -183,11 +186,11 @@ function ProductCard({ product }: { product: Product }) {
         <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-1 border-t border-hairline/75 pt-3">
           <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
             <span className="text-[13.5px] font-bold tabular-nums text-emerald sm:text-[14.5px]">
-              {formatSAR(product.price)}
+              {formatSAR(sale.finalPrice)}
             </span>
-            {product.compareAt && product.compareAt > product.price && (
+            {comparisonPrice && comparisonPrice > sale.finalPrice && (
               <span className="text-[10px] tabular-nums text-stone/75 line-through sm:text-[10.5px]">
-                {formatSAR(product.compareAt)}
+                {formatSAR(comparisonPrice)}
               </span>
             )}
             {primaryBadge && discount > 0 && (

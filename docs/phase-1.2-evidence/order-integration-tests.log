@@ -1,0 +1,45 @@
+# Phase 1.2 order and bundle integration tests
+[2026-12-16T12:29:50.972Z] --- Actual frontend payload id compatibility (critical path) ---
+[2026-12-16T12:29:50.974Z] FAIL (confirmed app defect) guest order with id 'order-1797424190972' rejected by order_drafts.id uuid: invalid input syntax for type uuid: "order-1797424190972"
+[2026-12-16T12:29:50.976Z] FAIL (confirmed app defect) follow-up with id 'follow-1797424190975' rejected by follow_up_requests.id uuid: invalid input syntax for type uuid: "follow-1797424190975"
+[2026-12-16T12:29:50.982Z] PASS positive control: valid UUID inquiry and follow-up inserts succeed as anon (inquiry=1, follow=1)
+[2026-12-16T12:29:50.982Z] --- Canonical guest order, staff confirmation, idempotency, desk readback ---
+[2026-12-16T12:29:50.987Z] PASS anon guest order with valid UUID id inserted (RLS + guard accepted actual payload shape)
+[2026-12-16T12:29:50.988Z] PASS anon cannot SELECT own order row (no public read policy): count=0
+[2026-12-16T12:29:50.991Z] PASS server recomputed subtotal/delivery/total and froze price_snapshot: {"subtotal":"200.00","delivery_fee":"25.00","total":"225.00","snapshot":[{"sku":"PROD-A","lineKey":"product-a||{}","options":{},"lineType":"product","quantity":2,"productId":"product-a","unitPrice":100,"variantId":null,"regularPrice":100,"productNameAr":null,"productNameEn":"Active Product A","variantNameAr":null,"variantNameEn":null}]}
+[2026-12-16T12:29:50.992Z] PASS order_draft_lines captured 1 line; no allocation before confirmation
+[2026-12-16T12:29:50.992Z] PASS stock not deducted before staff confirmation
+[2026-12-16T12:29:50.995Z] PASS staff can retrieve guest order from desk
+[2026-12-16T12:29:50.996Z] PASS staff can retrieve captured order lines
+[2026-12-16T12:29:51.005Z] PASS confirmation deducts stock atomically once with allocation and movement: {"stock2":18,"alloc2":[{"quantity":2,"allocation_state":"deducted"}],"mov2":[{"id":"69a97477-9567-41d0-bf02-e1ec6a72122e","product_id":"product-a","variant_id":null,"previous_quantity":20,"change_amount":-2,"new_quantity":18,"reason":"Order PN-26-7001 confirmed","movement_type":"order_confirmed","order_id":"b8dbfc77-9a5b-4044-86bb-0f001cdef464","order_reference":"PN-26-7001","actor_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","actor_label":"staff@pawnest.test","created_at":"2026-12-16T12:29:50.982Z"}]}
+[2026-12-16T12:29:51.005Z] PASS status history recorded
+[2026-12-16T12:29:51.009Z] PASS repeating confirmed status is idempotent (no duplicate deduction): {"stock3":18,"alloc":1,"movements":1}
+[2026-12-16T12:29:51.010Z] PASS negative staff cannot mutate total after creation: Order items, fulfilment, prices and promo values are immutable after creation
+[2026-12-16T12:29:51.014Z] PASS negative staff cannot mutate promo/total fields after creation: Order items, fulfilment, prices and promo values are immutable after creation
+[2026-12-16T12:29:51.018Z] PASS negative invalid status jump confirmed->delivered rejected: Invalid order status transition from confirmed to delivered
+[2026-12-16T12:29:51.024Z] PASS orderRecordFromRow reads actual DB row preserving reference, lines, totals, payment, history: {"reference":"PN-26-7001","lines":[{"productId":"product-a","quantity":2,"key":"product-a||{}"}],"total":225,"status":"confirmed","events":[{"status":"confirmed","at":"2026-12-16 12:29:50.982777+00","by":"staff@test"}],"snapshot":1,"payment":"unpaid"}
+[2026-12-16T12:29:51.025Z] PASS incomplete remote row does not erase valid local lines/snapshot/promo: {"lines":1,"snapshot":1}
+[2026-12-16T12:29:51.027Z] --- Cancellation and stock restoration ---
+[2026-12-16T12:29:51.055Z] PASS confirm then cancel restores stock exactly once: {"afterConfirm":7,"afterCancel":10,"alloc":{"allocation_state":"released","released_at":"2026-12-16T12:29:51.028Z"},"movs":[{"movement_type":"order_confirmed","change_amount":-3},{"movement_type":"order_cancelled","change_amount":3}],"afterRepeat":10,"movCount":2}
+[2026-12-16T12:29:51.055Z] --- Delivery/pickup, promo, duplicate reference, variant options ---
+[2026-12-16T12:29:51.062Z] PASS pickup order preserves pickup data and ignores delivery fee: {"fulfilment":"pickup","showroom":"PawNest Showroom","pickup_date":"2026-12-21T00:00:00.000Z","pickup_time":"16:30","fee":"0.00","total":"100.00","delivery_address":null}
+[2026-12-16T12:29:51.072Z] PASS promo_reserve reserves campaign use: {"valid":true,"capped":false,"reason":"ok","percent":10,"discount":20,"release_token":"99b43c11-879d-49cd-94f3-da2da51e6a71","eligible_quantity":2,"eligible_subtotal":200}
+[2026-12-16T12:29:51.080Z] PASS server-authoritative promo recomputes frozen discount/percent/eligible/total: {"promo":"SAVE10","subtotal":"200.00","discount":"20.00","percent":"10.00","eligible":"200.00","fee":"25.00","total":"205.00"}
+[2026-12-16T12:29:51.081Z] PASS readback keeps promo fields and price snapshot
+[2026-12-16T12:29:51.084Z] PASS promo_release with wrong token returns false
+[2026-12-16T12:29:51.090Z] PASS duplicate reference rejected with 23505 and reference_code message: 23505 duplicate key value violates unique constraint "order_drafts_reference_code_key"
+[2026-12-16T12:29:51.096Z] PASS variant order line preserves variant/options/SKU/frozen price: [{"sku":"PROD-VAR-S","lineKey":"product-variant|40000000-0000-4000-8000-000000000001|{\"size\": \"small\"}","options":{"size":"small"},"lineType":"product","quantity":1,"productId":"product-variant","unitPrice":80,"variantId":"40000000-0000-4000-8000-000000000001","regularPrice":80,"productNameAr":null,"productNameEn":"Variant Product","variantNameAr":null,"variantNameEn":"Small"}]
+[2026-12-16T12:29:51.101Z] PASS variant stock deducted once and allocation keeps variant/options: {"stock":6,"alloc":{"variant_id":"40000000-0000-4000-8000-000000000001","quantity":1,"selected_options":{"size":"small"}}}
+[2026-12-16T12:29:51.101Z] --- Bundle parent and component lines, atomic stock, idempotency, cancel restore ---
+[2026-12-16T12:29:51.107Z] PASS bundle insert creates parent and 2 component snapshot lines at configured price: [{"sku":"royal-starter-bundle","lineKey":"bundle:royal-starter-bundle","options":{},"bundleId":"royal-starter-bundle","lineType":"bundle","quantity":1,"productId":null,"unitPrice":120,"variantId":null,"regularPrice":120,"productNameAr":"حزمة","productNameEn":"Royal Starter Bundle","variantNameAr":null,"variantNameEn":null},{"sku":"B-CAGE-1","lineKey":"bundle:royal-starter-bundle:bundle-cage","options":{},"bundleId":"royal-starter-bundle","lineType":"bundle_component","quantity":1,"productId":"bundle-cage","unitPrice":0,"variantId":null,"regularPrice":0,"productNameAr":null,"productNameEn":"Bundle Cage","variantNameAr":null,"variantNameEn":null},{"sku":"B-FOOD-1","lineKey":"bundle:royal-starter-bundle:bundle-food","options":{},"bundleId":"royal-starter-bundle","lineType":"bundle_component","quantity":1,"productId":"bundle-food","unitPrice":0,"variantId":null,"regularPrice":0,"productNameAr":null,"productNameEn":"Bundle Food","variantNameAr":null,"variantNameEn":null}]
+[2026-12-16T12:29:51.108Z] PASS order_draft_lines contains bundle + 2 components: [{"line_type":"bundle","c":1},{"line_type":"bundle_component","c":2}]
+[2026-12-16T12:29:51.118Z] PASS bundle confirmation deducts each component once; parent has no allocation: {"cage":4,"food":4,"allocs":[{"product_id":"bundle-cage","quantity":1,"allocation_state":"deducted"},{"product_id":"bundle-food","quantity":1,"allocation_state":"deducted"}],"movs":[{"product_id":"bundle-cage","movement_type":"order_confirmed","change_amount":-1},{"product_id":"bundle-food","movement_type":"order_confirmed","change_amount":-1}]}
+[2026-12-16T12:29:51.121Z] PASS bundle confirmation repeat is idempotent
+[2026-12-16T12:29:51.129Z] PASS bundle cancellation restores component stock once: {"cage3":5,"food3":5,"states":[{"allocation_state":"released"},{"allocation_state":"released"}]}
+[2026-12-16T12:29:51.130Z] --- Customer detail edit RPC cannot alter frozen fulfilment/money ---
+[2026-12-16T12:29:51.139Z] PASS update_order_details rejects fulfilment mismatch: result=false
+[2026-12-16T12:29:51.143Z] PASS update_order_details updates only customer details and keeps totals/items frozen: {"same":true,"name":"Changed Name","total":"125.00"}
+[2026-12-16T12:29:51.144Z] --- Desk readback/merge preserved legacy tests covered; UI/browser not executed ---
+[2026-12-16T12:29:51.144Z] KNOWN FAILURES COUNT=2
+[2026-12-16T12:29:51.144Z] FAIL (confirmed app defect) guest order with id 'order-1797424190972' rejected by order_drafts.id uuid: invalid input syntax for type uuid: "order-1797424190972"
+[2026-12-16T12:29:51.144Z] FAIL (confirmed app defect) follow-up with id 'follow-1797424190975' rejected by follow_up_requests.id uuid: invalid input syntax for type uuid: "follow-1797424190975"

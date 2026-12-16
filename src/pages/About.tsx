@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { BadgeCheck, HeartHandshake, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { aboutStandards, boutiqueStats, trustPillars } from '../data/content';
+import { useSiteContent } from '../lib/contentCms';
 import { SHOWROOM } from '../lib/showroom';
 import { breadcrumbJsonLd, localBusinessJsonLd, useDocumentMeta } from '../lib/meta';
 import PageHero from '../components/ui/PageHero';
@@ -45,6 +46,9 @@ const STORY_SPECIES_FRAMES = [
 export default function About() {
   const { t, L } = useLocale();
   const { hash } = useLocation();
+  const content = useSiteContent();
+  const storyParagraphs =
+    content.storyParagraphs.length > 0 ? content.storyParagraphs : null;
 
   useEffect(() => {
     if (hash === '#faq' || hash === '#our-standards') {
@@ -78,7 +82,11 @@ export default function About() {
 
   return (
     <>
-      <PageHero eyebrow={t('about.eyebrow')} title={t('about.title')} subtitle={t('about.subtitle')} />
+      <PageHero
+        eyebrow={t('about.eyebrow')}
+        title={t('about.title')}
+        subtitle={storyParagraphs ? L(content.tagline) : t('about.subtitle')}
+      />
 
       <section className="bg-ivory py-14 sm:py-16 lg:py-20">
         <div className="container-page grid items-center gap-10 lg:grid-cols-[0.94fr_1.06fr] lg:gap-16">
@@ -135,14 +143,27 @@ export default function About() {
               {t('story.eyebrow')}
             </p>
             <h2 className="text-balance text-[26px] font-bold leading-[1.2] text-emerald sm:text-[34px] lg:text-[36px]">
-              {t('story.title')}
+              {storyParagraphs ? L(content.storyTitle) : t('story.title')}
             </h2>
-            <p className="mt-4 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
-              {t('story.paragraph1')}
-            </p>
-            <p className="mt-3 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
-              {t('story.paragraph2')}
-            </p>
+            {storyParagraphs ? (
+              storyParagraphs.map((paragraph) => (
+                <p
+                  key={paragraph.en}
+                  className="mt-3 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone first:mt-4"
+                >
+                  {L(paragraph)}
+                </p>
+              ))
+            ) : (
+              <>
+                <p className="mt-4 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
+                  {t('story.paragraph1')}
+                </p>
+                <p className="mt-3 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
+                  {t('story.paragraph2')}
+                </p>
+              </>
+            )}
             <p className="mt-3 max-w-xl text-pretty text-[13.5px] leading-[1.9] text-stone">
               {t('about.heritageBody')}
             </p>
@@ -184,7 +205,9 @@ export default function About() {
       <section id="our-standards" className="scroll-mt-24 border-y border-hairline bg-white/60 py-14 sm:py-16">
         <div className="container-page">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <h2 className="text-[22px] font-bold text-emerald sm:text-[28px]">{t('about.standardsTitle')}</h2>
+            <h2 className="text-[22px] font-bold text-emerald sm:text-[28px]">
+              {content.standardsIntro.en ? L(content.standardsTitle) : t('about.standardsTitle')}
+            </h2>
             <p className="text-[10.5px] uppercase tracking-[0.2em] text-stone">{t('story.pillarsEyebrow')}</p>
           </div>
 

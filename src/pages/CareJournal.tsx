@@ -2,13 +2,18 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Clock, Leaf } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { articles } from '../data/articles';
+import { useJournalArticles } from '../lib/contentCms';
+import { isArticleLive } from '../lib/contentRules.mjs';
 import { useDocumentMeta } from '../lib/meta';
 import PageHero from '../components/ui/PageHero';
 
 export default function CareJournal() {
   const { t, L, lang } = useLocale();
 
-  const sortedArticles = [...articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const merged = useJournalArticles(articles);
+  const sortedArticles = merged
+    .filter((article) => isArticleLive(article))
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 
   useDocumentMeta({
     title: {
@@ -81,25 +86,6 @@ export default function CareJournal() {
           ))}
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 rounded-2xl border border-hairline bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[13px] font-bold text-ink">
-              {L({
-                en: 'Looking for an in-person veterinary checkup?',
-                ar: 'هل تبحث عن فحص بيطري حضوري؟',
-              })}
-            </p>
-            <p className="mt-0.5 text-[11.5px] text-stone">
-              {L({
-                en: 'Open our Veterinary Clinics Directory to see verified clinics, addresses, and directions.',
-                ar: 'اطّلع على دليل العيادات البيطرية للوصول إلى العيادات الموثّقة وعناوينها.',
-              })}
-            </p>
-          </div>
-          <Link to="/clinics" className="btn-outline shrink-0">
-            {t('nav.clinics')}
-          </Link>
-        </div>
       </div>
     </>
   );

@@ -8,8 +8,15 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const url = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
-const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+// Accept both the Vite-prefixed names (used in Vercel and .env.local) and the
+// unprefixed names that Freebuff writes into .env.local from project secrets,
+// so local development works without duplicating values.
+const url = (
+  import.meta.env.VITE_SUPABASE_URL ?? import.meta.env.SUPABASE_URL ?? ''
+).trim();
+const anonKey = (
+  import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.SUPABASE_ANON_KEY ?? ''
+).trim();
 
 export const SUPABASE_URL = url;
 

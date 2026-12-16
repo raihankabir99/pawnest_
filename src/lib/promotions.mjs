@@ -1,6 +1,6 @@
 /**
  * Pure business rules for PawNest campaigns, promo codes, bundle deduplication,
- * order-backed purchase verification, and clinic map URL safety.
+ * and order-backed purchase verification.
  *
  * Kept dependency-free in .mjs so Node unit tests (`npm test`) and the React
  * storefront execute the exact same logic.
@@ -82,18 +82,4 @@ export function isConfirmedOrderMatch(orderRef, orders) {
       order.reference.toUpperCase() === needle &&
       CONFIRMED_STATUSES.has(order.status),
   );
-}
-
-export function sanitizeMapsUrl(rawUrl) {
-  const value = String(rawUrl ?? '').trim();
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' || url.protocol === 'http:') {
-      return url.toString();
-    }
-    return undefined;
-  } catch {
-    return undefined;
-  }
 }

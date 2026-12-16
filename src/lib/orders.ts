@@ -7,11 +7,31 @@
  * rename (`BL-YY-0001`) stay readable and quotable forever.
  */
 import { useSyncExternalStore } from 'react';
-import type { Bilingual, CartBundleLine, CartLine, OrderStatus, StoredOrder } from '../types';
+import type {
+  Bilingual,
+  CartBundleLine,
+  CartLine,
+  FulfilmentMethod,
+  OrderDeliveryDetails,
+  OrderPickupDetails,
+  OrderStatus,
+  PaymentStatus,
+  StoredOrder,
+} from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
-import { submitOrderDraft } from './submissions';
+import { mergeOrderRecords } from './orderReadback.mjs';
+import {
+  orderStatusPatch,
+  paymentPatch,
+  nextOrderReference as nextReference,
+  nextReferenceAttempt,
+} from './orderWorkflow.mjs';
+import { submitOrderDraft, type SubmissionResult } from './submissions';
+import { orderSyncFailed, orderSyncPending, orderSyncSynced } from './orderSync';
 import { track } from './analytics';
-import { requestStockSync } from './commerce';
+import { ensureDatabaseId } from './orderIdentity.mjs';
+import { uuid } from './ids';
+import { repointPromoReservation } from './promoCodes';
 
 const EVENT = 'pawnest:orders';
 
@@ -28,7 +48,16 @@ function isBrowser(): boolean {
 function snapshot(): StoredOrder[] {
   if (!cache) {
     const stored = driver.read<StoredOrder[]>(STORAGE_KEYS.orders, []);
-    cache = Array.isArray(stored) ? stored.slice() : [];
+    // Orders saved before fulfilment/payment existed keep working: they read as
+    // a delivery order that is unpaid, and are only rewritten when staff edit
+    // them.
+    cache = Array.isArray(stored)
+      ? stored.map((order) => ({
+          ...order,
+          fulfilment: order.fulfilment ?? 'delivery',
+          paymentStatus: order.paymentStatus ?? 'unpaid',
+        }))
+      : [];
   }
   return cache;
 }
@@ -51,15 +80,11 @@ export function readOrders(): StoredOrder[] {
 /**
  * The next reference in the current year. The sequence continues from the
  * highest number already saved, whatever its prefix, so a shop that started on
- * `BL-26-0007` issues `PN-26-0008` rather than reusing a number.
+ * `BL-26-0007` issues `PN-26-0008` rather than reusing a number. The rule itself
+ * lives in `orderWorkflow.mjs`; this wrapper only supplies the saved drafts.
  */
 export function nextOrderReference(existing: StoredOrder[] = snapshot()): string {
-  const year = String(new Date().getFullYear()).slice(2);
-  const used = existing
-    .map((order) => Number(order.reference.split('-')[2]))
-    .filter((value) => Number.isFinite(value));
-  const next = (used.length > 0 ? Math.max(...used) : 0) + 1;
-  return `${ORDER_PREFIX}-${year}-${String(next).padStart(4, '0')}`;
+  return nextReference(existing.map((order) => order.reference));
 }
 
 export interface DraftCustomer {
@@ -74,11 +99,18 @@ interface DraftInput {
   bundleLines?: CartBundleLine[];
   promoCode?: string;
   discountAmount?: number;
+  promoPercent?: number;
+  eligibleSubtotal?: number;
+  priceSnapshot?: StoredOrder['priceSnapshot'];
   subtotal: number;
   deliveryFee: number;
   total: number;
   zoneId: string;
   zoneName: Bilingual;
+  /** Delivery to an address, or pickup at the showroom. */
+  fulfilment?: FulfilmentMethod;
+  delivery?: OrderDeliveryDetails;
+  pickup?: OrderPickupDetails;
   /** The reference already shown in the WhatsApp text; a fresh one if taken. */
   reference?: string;
   customer: DraftCustomer;
@@ -87,10 +119,90 @@ interface DraftInput {
   status?: 'draft' | 'sent_whatsapp';
 }
 
+/**
+ * Mirrors one draft to the configured backend and records what really happened,
+ * so the cart can show Synced only when Supabase accepted the row.
+ *
+ * If the database already holds this reference, the draft keeps the same row id
+ * — so no second order is made — takes the next free number, and tries again.
+ * Which number to take and when to stop are decided by `nextReferenceAttempt`
+ * in `orderWorkflow.mjs`, not here. The handoff memo is moved with the draft,
+ * so a later visit finds this draft instead of opening a new one under the
+ * refused number.
+ */
+function mirrorDraft(
+  order: StoredOrder,
+  reference: string = order.reference,
+  renumberedFrom?: string,
+  attemptsMade = 0,
+): Promise<SubmissionResult> {
+  // Every database write uses one persisted UUID. A legacy local draft (saved
+  // before `databaseId` existed) gets its UUID once here, before the first
+  // attempt, so a retry or a renumber can never create a second logical row.
+  const ensured = ensureDatabaseId(order, uuid);
+  let base = order;
+  if (ensured.created || order.databaseId !== ensured.id) {
+    base = updateOrder(order.id, { databaseId: ensured.id }) ?? ensured.record;
+  }
+  const candidate = reference === base.reference ? base : { ...base, reference };
+  orderSyncPending(reference, renumberedFrom);
+  return submitOrderDraft(candidate).then((result) => {
+    track('order_draft_transport', {
+      reference,
+      transport: result.transport,
+    });
+    if (result.ok) {
+      orderSyncSynced(reference, renumberedFrom);
+      if (result.remoteId) updateOrder(base.id, { remoteId: result.remoteId });
+      return result;
+    }
+    if (result.code === 'reference_taken') {
+      const attempt = nextReferenceAttempt(
+        { id: base.id, reference },
+        snapshot().map((draft) => draft.reference),
+        { attemptsMade: attemptsMade + 1, renumberedFrom },
+      );
+      if (attempt) {
+        const updated =
+          updateOrder(base.id, { reference: attempt.reference }) ??
+          { ...base, reference: attempt.reference };
+        replaceHandoffReference(reference, attempt.reference);
+        // A promo reservation belongs to the order reference: move it with the
+        // new number, so the discount is not stripped as unearned.
+        void repointPromoReservation(reference, attempt.reference);
+        return mirrorDraft(updated, attempt.reference, attempt.renumberedFrom, attempt.attemptsMade);
+      }
+    }
+    orderSyncFailed(reference, result.code ?? result.error ?? 'unknown', renumberedFrom);
+    return result;
+  });
+}
+
+/**
+ * Tries the cloud save again for a draft that failed. The draft id never
+ * changes, so a retry can never make a second order; if the reference is taken
+ * the attempt takes the next free number in the same draft.
+ */
+export function retryOrderSync(order: StoredOrder): Promise<SubmissionResult> {
+  return mirrorDraft(order);
+}
+
+/** Keeps the remembered handoff pointing at the draft after a renumber. */
+function replaceHandoffReference(previous: string, next: string): void {
+  const memo = driver.read<HandoffMemo | null>(STORAGE_KEYS.handoff, null);
+  if (!memo || memo.reference !== previous) return;
+  driver.write<HandoffMemo>(STORAGE_KEYS.handoff, {
+    ...memo,
+    reference: next,
+    at: new Date().toISOString(),
+  });
+}
+
 export function saveOrderDraft(input: DraftInput): StoredOrder {
   const existing = snapshot();
   const order: StoredOrder = {
     id: `order-${Date.now()}`,
+    databaseId: uuid(),
     reference:
       input.reference && !existing.some((order) => order.reference === input.reference)
         ? input.reference
@@ -102,12 +214,27 @@ export function saveOrderDraft(input: DraftInput): StoredOrder {
     ...(typeof input.discountAmount === 'number' && input.discountAmount > 0
       ? { discountAmount: input.discountAmount }
       : {}),
+    ...(typeof input.promoPercent === 'number' && input.promoPercent > 0
+      ? { promoPercent: input.promoPercent }
+      : {}),
+    ...(typeof input.eligibleSubtotal === 'number' && input.eligibleSubtotal > 0
+      ? { eligibleSubtotal: input.eligibleSubtotal }
+      : {}),
+    ...(input.priceSnapshot && input.priceSnapshot.length > 0
+      ? { priceSnapshot: input.priceSnapshot }
+      : {}),
     subtotal: input.subtotal,
     deliveryFee: input.deliveryFee,
     total: input.total,
     zoneId: input.zoneId,
     zoneName: input.zoneName,
+    fulfilment: input.fulfilment ?? 'delivery',
+    ...(input.delivery ? { delivery: input.delivery } : {}),
+    ...(input.pickup ? { pickup: input.pickup } : {}),
+    // A new order is always unpaid. Only staff can change this.
+    paymentStatus: 'unpaid',
     status: input.status ?? 'draft',
+    events: [{ status: input.status ?? 'draft', at: new Date().toISOString() }],
     customer: {
       fullName: input.customer.fullName.trim(),
       phone: input.customer.phone.trim(),
@@ -126,13 +253,7 @@ export function saveOrderDraft(input: DraftInput): StoredOrder {
 
   // Mirror the draft to the shared database or endpoint when configured. The
   // WhatsApp handoff in the cart remains the customer-facing path either way.
-  void submitOrderDraft(order).then((result) => {
-    track('order_draft_transport', {
-      reference: order.reference,
-      transport: result.transport,
-    });
-    if (result.remoteId) updateOrder(order.id, { remoteId: result.remoteId });
-  });
+  void mirrorDraft(order);
 
   return order;
 }
@@ -142,40 +263,61 @@ export function updateOrder(id: string, patch: Partial<StoredOrder>): StoredOrde
   let updated: StoredOrder | null = null;
   const next = existing.map((order) => {
     if (order.id !== id) return order;
-    updated = { ...order, ...patch };
+    updated = { ...order, ...patch, updatedAt: new Date().toISOString() };
     return updated;
   });
   if (updated) persist(next);
   return updated;
 }
 
-export function updateOrderStatus(id: string, status: OrderStatus): StoredOrder | null {
-  return updateOrder(id, { status });
+/**
+ * A staff status move. Illegal moves (for example delivered → packed) are
+ * refused instead of silently stored.
+ */
+export function updateOrderStatus(
+  id: string,
+  status: OrderStatus,
+  by?: string,
+): StoredOrder | null {
+  const current = snapshot().find((order) => order.id === id);
+  if (!current) return null;
+  const patch = orderStatusPatch(current, status, by ? { by } : {});
+  if (!patch) return null;
+  return updateOrder(id, patch as Partial<StoredOrder>);
 }
 
 /**
- * Staff confirmation. The local record flips first, then the stock hook and
- * the owner notification run — both are best-effort and never block the desk.
+ * Staff payment record. This is the only place a payment status changes, and it
+ * never touches the order status.
  */
-export function confirmOrder(id: string): StoredOrder | null {
-  const order = updateOrderStatus(id, 'confirmed');
+export function updateOrderPayment(
+  id: string,
+  status: PaymentStatus,
+  by?: string,
+): StoredOrder | null {
+  const current = snapshot().find((order) => order.id === id);
+  if (!current) return null;
+  const patch = paymentPatch(current, status, by ? { by } : {});
+  if (!patch) return null;
+  return updateOrder(id, patch as Partial<StoredOrder>);
+}
+
+/**
+ * Staff confirmation. The local record flips first; the desk then pushes the
+ * status update to the shared row. After Migration 2 the database trigger
+ * `order_drafts_stock_lifecycle` owns stock deduction. The client sends no
+ * separate stock request.
+ */
+export function confirmOrder(id: string, by?: string): StoredOrder | null {
+  const order = updateOrderStatus(id, 'confirmed', by);
   if (!order) return null;
   track('order_confirmed', { reference: order.reference, total: order.total });
-  // Stock hook: the backend owns the count; the shop never decrements silently.
-  void requestStockSync(order);
   return order;
 }
 
 /** Replaces the cache after a cloud pull, keeping unsynced local rows. */
 export function mergeCloudOrders(remote: StoredOrder[]): void {
-  const byKey = new Map<string, StoredOrder>();
-  for (const order of snapshot()) byKey.set(order.remoteId ?? order.reference, order);
-  for (const order of remote) {
-    const key = order.remoteId ?? order.reference;
-    const existing = byKey.get(key);
-    byKey.set(key, existing ? { ...existing, ...order } : order);
-  }
-  persist([...byKey.values()]);
+  persist(mergeOrderRecords(snapshot(), remote));
 }
 
 export function subscribeOrders(listener: () => void): () => void {
@@ -194,6 +336,40 @@ export function subscribeOrders(listener: () => void): () => void {
 
 export function useOrders(): StoredOrder[] {
   return useSyncExternalStore(subscribeOrders, readOrders, readOrders);
+}
+
+/* ------------------------------------------------------------------ *
+ * Repeat handoff
+ *
+ * The same bag must not create a second order. The signature of the bag is
+ * remembered with its reference, so a reload or a double click reopens the
+ * same draft instead of issuing a new number.
+ * ------------------------------------------------------------------ */
+
+export const HANDOFF_TTL_MS = 6 * 60 * 60 * 1000;
+
+interface HandoffMemo {
+  signature: string;
+  reference: string;
+  at: string;
+}
+
+export function readHandoffReference(signature: string): string | null {
+  if (!signature) return null;
+  const memo = driver.read<HandoffMemo | null>(STORAGE_KEYS.handoff, null);
+  if (!memo || memo.signature !== signature) return null;
+  const age = Date.now() - new Date(memo.at).getTime();
+  if (!Number.isFinite(age) || age > HANDOFF_TTL_MS || age < 0) return null;
+  return memo.reference;
+}
+
+export function rememberHandoffReference(signature: string, reference: string): void {
+  if (!signature || !reference) return;
+  driver.write<HandoffMemo>(STORAGE_KEYS.handoff, {
+    signature,
+    reference,
+    at: new Date().toISOString(),
+  });
 }
 
 /**

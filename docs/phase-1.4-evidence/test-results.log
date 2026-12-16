@@ -1,0 +1,280 @@
+# Phase 1.4 test results
+
+# Section A: LOCAL UNIT tests (no network, no Supabase)
+
+
+> pawnest-storefront@1.0.0 test
+> node --test src/lib/*.test.mjs
+
+✔ admin login has no passcode and no localStorage session bypass (8.489654ms)
+✔ the storage layer no longer holds an admin session flag (0.575237ms)
+✔ exactly two staff roles remain (0.465332ms)
+✔ the admin shell is mounted behind one protected route (0.42884ms)
+✔ unpaid, cancelled and inconsistent orders never count as revenue (1.420667ms)
+✔ the sales trend keeps zero days and only counts verified money (2.012096ms)
+✔ popular products count pieces on paid orders only (2.557601ms)
+✔ operational summary separates pending work from revenue (0.446702ms)
+✔ low stock includes sold-out products first (0.41392ms)
+✔ a built backup is valid and carries every collection (2.175294ms)
+✔ validation rejects foreign files, bad versions and broken collections (0.43635ms)
+✔ identity per collection is stable and never empty for a blank row (0.229241ms)
+✔ preview counts adds, duplicates and conflicts without changing data (1.402037ms)
+✔ default restore is additive and never deletes local rows (0.460422ms)
+✔ prefer-backup keeps the local record and fills its missing fields (0.318455ms)
+✔ customers and inventory are derived, not invented (0.504034ms)
+✔ companion settings clamp numbers, enums and unknown keys (4.253932ms)
+✔ home follows the reading direction and the safe-area insets (0.364227ms)
+✔ the policy reflects every admin switch that changes live behaviour (0.43483ms)
+✔ blocking states are reported in priority order (0.318215ms)
+✔ double taps need two quick, deliberate interactions (0.21639ms)
+✔ a moving pointer is a drag, a still one is a tap (0.2044ms)
+✔ autonomous delays stay calm, jittered and above the floor (0.282153ms)
+✔ holds expire exactly when their seconds are up (0.182949ms)
+✔ keeps the full bird visible at the right edge (2.31515ms)
+✔ keeps the full bird visible at the bottom edge (0.20867ms)
+✔ clamps negative coordinates to the safe top-left inset (0.927934ms)
+✔ idle gestures favor natural blinks over frequent look-arounds (0.322316ms)
+✔ the bird turns toward both directions of travel (2.809613ms)
+✔ gaze offsets stay inside the documented head-turn clamp (0.261693ms)
+✔ idle delays stay inside the calm five-to-twelve second band (0.359607ms)
+✔ an unusable random value still yields a bounded idle delay (0.240561ms)
+✔ travel wins over greetings, and greetings over speech (0.356847ms)
+✔ priority decides the winner, not the order of the candidates (0.4068ms)
+✔ idle flourishes never outrank an active conversation state (0.245182ms)
+✔ clip names the GLB does not contain are ignored (0.194609ms)
+✔ every prioritised clip is one the model actually ships (0.188189ms)
+✔ the facing direction follows horizontal travel (0.140547ms)
+✔ a tiny or missing delta keeps the previous facing instead of jittering (0.107705ms)
+✔ a vertical hop never flips the bird (0.117596ms)
+✔ route keys collapse trailing slashes, case and query noise (0.246222ms)
+✔ a first route change is greeted once per session (0.253782ms)
+✔ rapid navigation is debounced by the greeting cooldown (0.178569ms)
+✔ no greeting lands while the panel is open, a flight is running, or for admin (0.132767ms)
+✔ edge-to-edge hop cadence stays calm and bounded (0.21688ms)
+✔ takeoff anticipation and landing settle stay short (0.20997ms)
+✔ flight duration scales with distance and never runs away (0.264322ms)
+✔ pointer reactions are sampled on a cadence, not on every event (0.188189ms)
+✔ a bubble never asks for a talking clip while the bird is in the air (0.141377ms)
+✔ all four corner targets stay inside safe header and action-bar margins (0.353367ms)
+✔ vertical glide targets support up/down arcs while preserving safe margins (0.21545ms)
+✔ safe arc controls remain within viewport margins for diagonal and vertical travel (0.19735ms)
+✔ corner landing points avoid visible action buttons with clearance (0.167358ms)
+✔ new Bézier routes are rejected when they cross an action button (0.236792ms)
+✔ the allowlist is exactly the clip set embedded in the realistic GLB (2.694778ms)
+✔ every embedded clip has a playback rule, a priority and an intentional trigger (0.314655ms)
+✔ gestures finish once while rest, speech and travel cycle (0.242981ms)
+✔ travel outranks every gesture and every chat state (0.755616ms)
+✔ the takeoff crouch is never cut short (0.245372ms)
+✔ chat states outlive low-priority idle and fun gestures (0.358237ms)
+✔ rest requests resolve to the current rest pose, never mid-gesture (0.169878ms)
+✔ touchdown settles into folded rest, and quiet stretches fold too (0.21922ms)
+✔ directional glides come from the final safe landing point (0.467372ms)
+✔ the takeoff flap burst is short and glide playback tracks the screen path (0.324485ms)
+✔ short nearby moves become a ground shuffle, longer ones stay flights (0.191319ms)
+✔ cooldowns keep gestures from repeating back to back (0.216971ms)
+✔ reduced motion and hidden tabs park the mixer (0.154308ms)
+✔ idle variety stays rare, bounded and non-repeating (0.262262ms)
+✔ a landing keeps a wider berth around controls than around content (2.349472ms)
+✔ the bird may not come to rest on a product card (0.474583ms)
+✔ clear-point search leaves a blocked product area for an empty gutter (0.996627ms)
+✔ clear-point search stays inside one grid step of the request when the page is open (0.444501ms)
+✔ vertical drift is weighted so a clear spot beside the request wins over a distant lane (1.847978ms)
+✔ a fully packed page still keeps the bird off controls, not just off cards (3.14114ms)
+✔ home sits in the bottom-right corner when nothing is there (0.448541ms)
+✔ home climbs the right edge before it slides along the bottom (0.455181ms)
+✔ home slides along the bottom edge when the whole right column is taken (0.490234ms)
+✔ a page with no free pixel falls back to the documented home corner (0.753605ms)
+✔ 768x1024 shop wall: the old home fallback parks the full shell on a card (10.771292ms)
+✔ a packed page hides the bird instead of resting on a card (4.247552ms)
+✔ 432px: the bird never perches on a product card (0.64156ms)
+✔ 432px packed catalogue: hidden, never overlapping (2.806053ms)
+✔ 768x1024 catalogue keeps a legal, card-free perch (0.477972ms)
+✔ 768x1024 packed catalogue hides rather than covering a card (1.652138ms)
+✔ a smaller pose perches legally in a lane the full shell cannot use (0.798508ms)
+✔ an open page keeps the full-size home corner (0.325145ms)
+✔ the home corner mirrors for RTL and respects safe-area insets (0.300904ms)
+✔ a page-declared perch is preferred over the home corner (0.6227ms)
+✔ a perch tolerates the shell's transparent padding but never a control (0.21788ms)
+✔ bubble ranks let rewards outrank greetings without flicker (0.248202ms)
+✔ 432px: the hidden bird leaves the chat chip a legal gutter (1.566335ms)
+✔ 432px packed catalogue: the chip is withheld rather than covering a card (0.385338ms)
+✔ the chat chip shrinks through its poses instead of overlapping (0.224081ms)
+✔ 1. remote mascot settings override stale local overrides while preserving newer offline edits (7.296816ms)
+✔ 2. human handoff updates existing conversation via ownership-verified RPC even after 23505 (2.295599ms)
+✔ 3. resolved BotMiss rows are excluded and cloud merges do not double-count (0.941665ms)
+✔ 4. BotMiss resolution synchronizes soft-state resolved=true without deleting history (0.482782ms)
+✔ 5. public visitors retrieve only active published KB entries and keep offline fallback (0.406449ms)
+✔ 6. knowledge edit updates the original row by ID without creating duplicates (0.507944ms)
+✔ 7. knowledge deletion removes target row and surfaces backend failures honestly (0.702963ms)
+✔ 8. anonymous users cannot insert bot/system messages via public table access (0.715224ms)
+✔ canonical WhatsApp payload keeps product, variant, options, key, quantity and bundle lines (3.638603ms)
+✔ customer and staff inserts both send canonical lines and bundleLines (0.479273ms)
+✔ database guard accepts canonical snake_case and legacy camelCase line fields (0.297374ms)
+✔ Cart uses server subtotal and total without adding the bundle subtotal twice (0.537435ms)
+✔ promo discount is recalculated from server-resolved snapshot lines (0.270153ms)
+✔ bundle parent line is kept and components create allocations without parent stock lines (0.347766ms)
+✔ historical price snapshot and fulfilment method are protected (0.252882ms)
+✔ staff updates send mutable fields only while insert keeps full fulfilment fields (0.263563ms)
+✔ legitimate order status transitions stay available in the database (0.313535ms)
+✔ pickup and delivery totals are server-calculated and fulfilment cannot switch after insert (0.367988ms)
+✔ stock confirmation and release lock the order and remain idempotent (0.272843ms)
+✔ combined stock validation aggregates normal and bundle lines by target (0.21292ms)
+✔ variant ownership and active option values are validated (0.163278ms)
+✔ staff cannot create opening stock movements and stock history is immutable (0.319185ms)
+✔ variant pricing has one unambiguous adjustment path (0.331386ms)
+✔ import plan covers all products, categories, display separation, bundle inputs and rollback (0.479143ms)
+✔ prepared migrations do not add an online payment provider (0.591548ms)
+✔ order readback keeps canonical/legacy lines, variant, options, key and price_snapshot (0.301884ms)
+✔ both bundle validation locations reject missing, non-array, empty and malformed productIds (0.659931ms)
+✔ active direct submission path preserves fulfilment, fees, promo, totals and refuses overwrite (0.588678ms)
+✔ only draft and published are accepted article states (1.177336ms)
+✔ a draft is never live, and a published article needs a date (0.287324ms)
+✔ article validation names every problem (2.744341ms)
+✔ bilingual FAQ validation needs English question and answer (0.461362ms)
+✔ FAQ reordering is dense, stable and refuses to run off the list (0.722874ms)
+✔ a published remote edit replaces the seed article, never duplicates it (8.595538ms)
+✔ emails are normalized before they are stored or compared (1.430628ms)
+✔ only a plain, complete email address is accepted (0.402809ms)
+✔ the popup respects disabled, subscribed and frequency rules (0.330456ms)
+✔ CSV export quotes cells and blocks spreadsheet formulas (0.61898ms)
+✔ UUID check accepts PostgreSQL UUIDs and rejects legacy/local ids and malformed values (2.497879ms)
+✔ recordDatabaseId prefers databaseId, then remoteId, then a UUID id (0.374988ms)
+✔ a legacy local order gets one UUID, keeps its local id, reference, lines and customer (0.819148ms)
+✔ ensureDatabaseId normalises a remote-row id into databaseId without generating again (0.226751ms)
+✔ negative: a generator that does not return a valid UUID is refused (0.689823ms)
+✔ reference stays separate from database identity for WhatsApp, invoice and legacy BL lookup (0.762256ms)
+✔ desk readback and merge keep a legacy local order readable and adopt remote UUID by reference (1.459769ms)
+✔ follow-up identity dedupes repeated requests by reference and phone (0.406649ms)
+✔ guest order and follow-up source use stable UUID database ids and no stock sync hook (4.167128ms)
+✔ invoice, CSV export, legacy lookup and desk keys keep local id/reference compatibility (1.196547ms)
+✔ existing stock architecture still lets the database trigger own deduction (1.26936ms)
+✔ readback accepts canonical product_id lines and keeps variant, options and key (2.632205ms)
+✔ readback still accepts legacy camelCase arrays and objects (0.398559ms)
+✔ orderFromRow preserves frozen price_snapshot, promo columns and status history (1.635288ms)
+✔ a bad items_json parse falls back to price_snapshot for lines and bundles (0.706173ms)
+✔ invalid items_json never throws (0.42836ms)
+✔ mergeCloudOrders keeps valid local lines when a remote row parses empty (0.64221ms)
+✔ mergeCloudOrders matches a local draft by reference and adopts the remote id (0.325476ms)
+✔ remote rows with no local match are appended unchanged (0.338566ms)
+✔ a chosen size is its own cart line, a plain product keeps its id (1.664109ms)
+✔ two sizes of the same product stay separate; the same size merges (0.429021ms)
+✔ stock and the 20 unit cap still apply per line (0.260353ms)
+✔ an option the product does not offer is refused (0.980747ms)
+✔ a product without sizes never gets an option (0.22934ms)
+✔ line quantity and removal work by key, not by product (0.340936ms)
+✔ delivery needs zone, city, area and a full address (0.472902ms)
+✔ pickup never needs a zone or an address, but needs a valid date (0.547126ms)
+✔ the mobile number rule matches the existing submission rule (0.331465ms)
+✔ pickup has no delivery fee and free-over thresholds still apply (4.032881ms)
+✔ the total is subtotal minus discount plus delivery, never negative (0.335016ms)
+✔ status moves follow the workflow (0.306105ms)
+✔ confirming an order records who and when, and never pays it (3.088687ms)
+✔ payment is its own field and keeps the payer (0.465932ms)
+✔ totals are checked against the recorded lines (0.329915ms)
+✔ a pickup order message carries the showroom, the date and no delivery fee (0.948715ms)
+✔ the Arabic message keeps Arabic characters and Arabic labels (0.267023ms)
+✔ an empty optional field never leaves a blank line in the message (21.771905ms)
+✔ a date helper reads today as not past (0.162568ms)
+✔ a taken reference moves the draft to the next free number (0.560236ms)
+✔ the next number follows the highest number in use, never a gap (0.182129ms)
+✔ an old BL draft continues the PN sequence without reusing a number (0.206049ms)
+✔ the draft may try three references and then stops (0.259593ms)
+✔ a renumber never changes the draft id, however often it happens (0.243152ms)
+✔ text that is not a reference is never renumbered (0.147267ms)
+✔ a plain bag gets the stated percentage of its eligible subtotal (2.898688ms)
+✔ the maximum discount cap wins over the percentage (0.250852ms)
+✔ live animals and bundles never earn the discount unless allowed (0.287674ms)
+✔ an excluded product overrides an inclusive list (0.22483ms)
+✔ an already discounted product is skipped by default (0.305694ms)
+✔ the minimum subtotal and the minimum quantity are checked (0.305575ms)
+✔ inactive, archived, future and expired codes are refused (0.223001ms)
+✔ the usage limit stops the code, and the count is what remains (0.279664ms)
+✔ a bag with nothing eligible earns nothing (0.334486ms)
+✔ percent input above ninety is clamped, never trusted (0.308764ms)
+✔ a product sale price is derived from the regular price and its window (0.742455ms)
+✔ a sale price equal to the regular price is not an offer (0.314075ms)
+✔ admin input is rejected instead of repaired (0.833899ms)
+✔ only the two known roles resolve; anything else is no access (1.26659ms)
+✔ the owner keeps every power the shop staff does not have (0.375348ms)
+✔ staff keep the daily order desk: statuses and in-store payment (0.192859ms)
+✔ staff see the order desk only; the owner sees every tab (0.988667ms)
+✔ the database enforces the same split, not only the buttons (1.003578ms)
+✔ normalizePromoCode trims and uppercases consistently (1.407417ms)
+✔ validatePromoCode enforces AHSA25 calculation, minimum subtotal, inactive, and expiry (0.466782ms)
+✔ isCampaignExpired and addBundleLineSafely block duplicates, disabled, and expired campaigns (0.310045ms)
+✔ isConfirmedOrderMatch grants verified status strictly to confirmed orders, never drafts (0.325815ms)
+✔ DEFAULT_ROYAL_BUNDLE ships with no invented countdown date (0.864781ms)
+✔ Hero removes LightingControl and manual chevron/dot navigation while VisitConcierge avoids duplicate Maps buttons (1.071411ms)
+✔ FaqAccordion covers all 10 bilingual Q&A topics, About omits LightingControl, and EN/AR keys remain synchronized (3.551279ms)
+✔ ProductCard places compact Wishlist and Quick Bag icons at top-end without bottom image overlay pill (0.454801ms)
+✔ ProductDetail offers only the product's own sizes as a real choice, keeps mobile Check gated behind justAdded, and BirdDetail protects live birds (2.709758ms)
+✔ shopFilters reconciles contradictory filters on species tab switch and removes active chips individually (1.394756ms)
+✔ Shop and FaqAccordion preserve search sync, active filter chips, and cautious unverified policy wording (0.890883ms)
+✔ sortCuratedProducts keeps featured products first while avoiding adjacent duplicate primary images (1.348944ms)
+✔ storeCart enforces out-of-stock guards, stock clamping, immediate cart/wishlist counts, and rapid feedback accessibility (1.592676ms)
+✔ visitForm validates required fields, optional email, Saudi mobile, expired slots, and manual dates (19.463865ms)
+✔ Contact page, InquiryForm, and EN/AR contact translations preserve single source of truth and fix regressions (2.591543ms)
+✔ App wraps lazy routes with retry/reload recovery and pre-optimizes runtime dependencies in Vite (1.26758ms)
+✔ VisitBar avoids text truncation and hardcoded 74px spacer while syncing measured height and route exclusions (0.809429ms)
+✔ StoryTrust omits the duplicated Our Story block on Home while keeping trust pillars and FAQ (0.537435ms)
+✔ Birds page omits the extra filter panel below BirdMatcher while keeping inquiry cards and VisitBar clearance on mobile compare tray (0.340366ms)
+✔ the new tables are additive and keep RLS enabled (6.753731ms)
+✔ public content is readable only when published; the owner sees drafts (0.436991ms)
+✔ the audit log lets staff append but only the owner read, and never edit (0.359867ms)
+✔ the migration verifies its own tables before it commits (0.246032ms)
+✔ staff accounts can be disabled without deleting them or inventing a role (0.252082ms)
+ℹ tests 217
+ℹ suites 0
+ℹ pass 217
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2493.658901
+
+# Section B: LOCAL Edge Function static/handler checks (mock Auth only, NOT real Edge Runtime)
+--- deno check ---
+[0m[32mCheck[0m supabase/functions/staff-admin/index.ts
+[0m[32mCheck[0m supabase/functions/newsletter-send/index.ts
+[0m[32mCheck[0m supabase/functions/paw-nest-intake/index.ts
+deno_check_exit=0
+--- local handler tests ---
+--- staff-admin handler tests (mock auth server) ---
+PASS staff-admin GET returns 405: status=405
+PASS staff-admin missing token returns 401: status=401 body={"error":"Missing access token"}
+PASS staff-admin staff token returns 403: status=403 body={"error":"Only the owner can manage staff accounts"}
+PASS staff-admin admin invalid JSON returns 400: status=400
+PASS staff-admin admin unknown action returns 400: status=400 body={"error":"Unknown action"}
+PASS staff-admin create invalid email returns 400: status=400
+PASS staff-admin create short password returns 400: status=400
+PASS staff-admin create role outside admin/staff returns 400: status=400
+PASS staff-admin setRole invalid role returns 400: status=400
+PASS staff-admin setActive missing userId returns 400: status=400
+--- newsletter-send handler tests (mock auth server) ---
+PASS newsletter-send GET returns 405: status=405
+PASS newsletter-send missing token returns 401: status=401
+PASS newsletter-send staff token returns 403: status=403
+PASS newsletter-send admin invalid JSON returns 400: status=400
+PASS newsletter-send admin missing campaignId returns 400: status=400 body={"error":"campaignId is required"}
+--- paw-nest-intake handler tests (validation before database; function is dormant) ---
+PASS paw-nest-intake GET returns 405: status=405
+PASS paw-nest-intake malformed JSON returns 400: status=400
+PASS paw-nest-intake unknown type returns 400: status=400
+PASS paw-nest-intake inquiry short name returns 400: status=400
+PASS paw-nest-intake order bad reference returns 400: status=400
+PASS paw-nest-intake follow-up without consent returns 400: status=400
+PASS paw-nest-intake stock_sync bad reference returns 400: status=400
+PASS paw-nest-intake newsletter bad email returns 400: status=400
+PASS paw-nest-intake bot_handoff missing session returns 400: status=400
+PASS paw-nest-intake validation failures make no database/network call: fetch_calls=[]
+TOTAL_FAILURES=0
+edge_local_exit=0
+
+# Section C: SUPABASE INTEGRATION tests
+NOT EXECUTED — BLOCKED: no dedicated Supabase Staging project or staging credentials are available.
+No production project was contacted for database, Auth, Storage, PostgREST or Edge Runtime tests.
+
+# Section D: TYPECHECK / BUILD / DIFF
+typecheck: PASS (exit 0; see typecheck.log)
+build: PASS (exit 0; see build.log; existing chunk-size warning only)
+Note: staging integration and frontend E2E not run (BLOCKED — no dedicated staging project); no staging data was created.

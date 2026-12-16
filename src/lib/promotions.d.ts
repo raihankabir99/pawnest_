@@ -26,4 +26,3 @@ export function addBundleLineSafely(
   nowMs?: number,
 ): BundleAddResult;
 export function isConfirmedOrderMatch(orderRef: string, orders: StoredOrder[]): boolean;
-export function sanitizeMapsUrl(rawUrl?: string | null): string | undefined;

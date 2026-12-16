@@ -1,0 +1,29 @@
+--- staff-admin handler tests (mock auth server) ---
+PASS staff-admin GET returns 405: status=405
+PASS staff-admin missing token returns 401: status=401 body={"error":"Missing access token"}
+PASS staff-admin staff token returns 403: status=403 body={"error":"Only the owner can manage staff accounts"}
+PASS staff-admin admin invalid JSON returns 400: status=400
+PASS staff-admin admin unknown action returns 400: status=400 body={"error":"Unknown action"}
+PASS staff-admin create invalid email returns 400: status=400
+PASS staff-admin create short password returns 400: status=400
+PASS staff-admin create role outside admin/staff returns 400: status=400
+PASS staff-admin setRole invalid role returns 400: status=400
+PASS staff-admin setActive missing userId returns 400: status=400
+--- newsletter-send handler tests (mock auth server) ---
+PASS newsletter-send GET returns 405: status=405
+PASS newsletter-send missing token returns 401: status=401
+PASS newsletter-send staff token returns 403: status=403
+PASS newsletter-send admin invalid JSON returns 400: status=400
+PASS newsletter-send admin missing campaignId returns 400: status=400 body={"error":"campaignId is required"}
+--- paw-nest-intake handler tests (validation before database; function is dormant) ---
+PASS paw-nest-intake GET returns 405: status=405
+PASS paw-nest-intake malformed JSON returns 400: status=400
+PASS paw-nest-intake unknown type returns 400: status=400
+PASS paw-nest-intake inquiry short name returns 400: status=400
+PASS paw-nest-intake order bad reference returns 400: status=400
+PASS paw-nest-intake follow-up without consent returns 400: status=400
+PASS paw-nest-intake stock_sync bad reference returns 400: status=400
+PASS paw-nest-intake newsletter bad email returns 400: status=400
+PASS paw-nest-intake bot_handoff missing session returns 400: status=400
+PASS paw-nest-intake validation failures make no database/network call: fetch_calls=[]
+TOTAL_FAILURES=0

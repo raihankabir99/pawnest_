@@ -1,0 +1,60 @@
+
+> pawnest-storefront@1.0.0 build
+> tsc --noEmit && vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 1786 modules transformed.
+rendering chunks...
+dist/index.html                                4.18 kB
+dist/assets/index-LYHHfOvb.css                87.96 kB
+dist/assets/chevron-down-4hYGU_Bp.js           0.12 kB
+dist/assets/navigation-D063mziM.js             0.15 kB
+dist/assets/clock-Dhka2Y68.js                  0.18 kB
+dist/assets/copy-B7VuJW-I.js                   0.23 kB
+dist/assets/compass-CwC3E26r.js                0.25 kB
+dist/assets/message-square-text-CXzQSl6c.js    0.25 kB
+dist/assets/leaf-UlODujRN.js                   0.26 kB
+dist/assets/shield-check-BcAkPCtf.js           0.32 kB
+dist/assets/tag-kupSedOe.js                    0.32 kB
+dist/assets/stethoscope-wL7IK0zs.js            0.34 kB
+dist/assets/shield-alert-qBGqFRlX.js           0.35 kB
+dist/assets/calendar-clock-CDvpT8gA.js         0.38 kB
+dist/assets/Arrow-C4NePPOu.js                  0.41 kB
+dist/assets/circle-help-Pjr8HSt4.js            0.50 kB
+dist/assets/package-C04gxa6o.js                0.59 kB
+dist/assets/NotFound-Dv8xgopB.js               0.91 kB
+dist/assets/PageHero-DFDhxroi.js               1.09 kB
+dist/assets/commerce-Co4-N3fg.js               1.27 kB
+dist/assets/ResponsiveImage-Cs0zCMPX.js        1.92 kB
+dist/assets/Unsubscribe-V0PWCVwz.js            2.14 kB
+dist/assets/RecentlyViewedStrip-Cc1B7_jJ.js    2.29 kB
+dist/assets/CareJournal-CGnEq434.js            2.64 kB
+dist/assets/meta-BIE63EmY.js                   3.00 kB
+dist/assets/BirdCard-Ds143K9U.js               4.95 kB
+dist/assets/Wishlist-Ct-WuIhr.js               5.35 kB
+dist/assets/ProductCard-DntRB2M1.js            6.13 kB
+dist/assets/CareArticle-CT9DexDY.js            7.21 kB
+dist/assets/About-DN4djwWj.js                  8.70 kB
+dist/assets/Contact-C-IEXHch.js                9.10 kB
+dist/assets/Birds-BOYP4kPK.js                  9.94 kB
+dist/assets/contentCms-gLiVAB9v.js            11.00 kB
+dist/assets/ReviewsSection-UD0W3HmK.js        11.52 kB
+dist/assets/FaqAccordion-dWXH0qbR.js          11.89 kB
+dist/assets/BirdDetail-Cydl51bk.js            13.21 kB
+dist/assets/ProductDetail-CIGJjnpZ.js         14.84 kB
+dist/assets/InquiryForm-CNKns05U.js           14.95 kB
+dist/assets/Shop-UtBIqSr3.js                  24.86 kB
+dist/assets/Cart-Cvv-bShV.js                  31.88 kB
+dist/assets/GLTFLoader-BgRDwh1o.js            46.49 kB
+dist/assets/Home-DvXHr7Lj.js                  47.98 kB
+dist/assets/react-vendor-CFQRj_3S.js         162.79 kB
+dist/assets/Admin-Cwr39zRa.js                226.63 kB
+dist/assets/index-DFC7Xvn0.js                665.23 kB
+dist/assets/three.module-DaYhCDIT.js         753.45 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 9.37s

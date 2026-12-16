@@ -1,4 +1,3 @@
-import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Mail, MapPin, Phone } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
@@ -11,9 +10,8 @@ import {
   waMessages,
 } from '../../lib/whatsapp';
 import { SHOWROOM_FOOTER_PILLS } from '../../lib/showroom';
-import { isValidEmail, submitNewsletter, type SubmissionTransport } from '../../lib/submissions';
 import { pickText } from '../../i18n/localize';
-import { track } from '../../lib/analytics';
+import NewsletterForm from '../newsletter/NewsletterForm';
 import BrandMark from '../brand/BrandMark';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
@@ -21,26 +19,6 @@ const PAYMENTS = ['mada', 'Apple Pay', 'VISA', 'Mastercard'];
 
 export default function Footer() {
   const { t, lang } = useLocale();
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState<SubmissionTransport | null>(null);
-  const [error, setError] = useState('');
-
-  // The form captures a real opt-in: it inserts into the shared database when
-  // configured, otherwise it says plainly that the address is saved here only.
-  const handleSubscribe = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!isValidEmail(email)) {
-      setError('footer.emailInvalid');
-      return;
-    }
-    setError('');
-    const source = typeof window === 'undefined' ? '/footer' : window.location.pathname;
-    void submitNewsletter(email, source).then((result) => {
-      setSubscribed(result.transport);
-      setEmail('');
-      track('newsletter_subscribe', { transport: result.transport });
-    });
-  };
 
   return (
     <footer className="bg-emerald text-ivory">
@@ -88,7 +66,6 @@ export default function Footer() {
             <ul className="mt-4 space-y-2.5 text-[12px] text-ivory/70">
               <li><Link to="/birds" className="transition hover:text-gold-soft">{t('nav.birds')}</Link></li>
               <li><Link to="/journal" className="transition hover:text-gold-soft">{t('nav.journal')}</Link></li>
-              <li><Link to="/clinics" className="transition hover:text-gold-soft">{t('nav.clinics')}</Link></li>
               <li><Link to="/about" className="transition hover:text-gold-soft">{t('nav.about')}</Link></li>
               <li><Link to="/about#faq" className="transition hover:text-gold-soft">{t('footer.faq')}</Link></li>
               <li><Link to="/contact" className="transition hover:text-gold-soft">{t('nav.contact')}</Link></li>
@@ -130,34 +107,7 @@ export default function Footer() {
           <div>
             <h3 className="text-[13px] font-bold text-ivory">{t('footer.newsletterTitle')}</h3>
             <p className="mt-1.5 max-w-md text-[11.5px] leading-relaxed text-ivory/60">{t('footer.newsletterDesc')}</p>
-            <form onSubmit={handleSubscribe} className="mt-3 flex max-w-md gap-2">
-              <label htmlFor="newsletter-email" className="sr-only">
-                {t('footer.emailPlaceholder')}
-              </label>
-              <input
-                id="newsletter-email"
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder={t('footer.emailPlaceholder')}
-                className="min-w-0 flex-1 rounded-full border border-ivory/20 bg-ivory/5 px-4 py-2.5 text-[12px] text-ivory placeholder:text-ivory/40 focus:border-gold focus:outline-none"
-              />
-              <button type="submit" className="btn-gold shrink-0 px-5 py-2.5 text-[11.5px]">
-                {t('footer.subscribe')}
-              </button>
-            </form>
-            {error && (
-              <p role="alert" className="mt-2 text-[11px] text-gold-soft">
-                {t(error)}
-              </p>
-            )}
-            {subscribed && (
-              <p role="status" className="mt-2 max-w-md text-[11px] leading-relaxed text-gold-soft">
-                {t('footer.subscribed')}
-                {subscribed === 'fallback' ? ` — ${t('footer.savedLocally')}` : '.'}
-              </p>
-            )}
+            <NewsletterForm source="footer" variant="footer" />
           </div>
 
           <div>

@@ -1,0 +1,187 @@
+# Phase 1.2 RLS and database security tests — simulated Supabase JWT claims via SET LOCAL ROLE
+[2026-12-16T12:29:50.462Z] --- Table privileges matrix ---
+[2026-12-16T12:29:50.463Z] GRANTS categories: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=true,U=true,D=true)
+[2026-12-16T12:29:50.464Z] PASS categories grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":true,"u":true,"d":true}
+[2026-12-16T12:29:50.464Z] GRANTS products: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=true,U=true,D=true)
+[2026-12-16T12:29:50.464Z] PASS products grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":true,"u":true,"d":true}
+[2026-12-16T12:29:50.465Z] GRANTS product_categories: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=true,U=true,D=true)
+[2026-12-16T12:29:50.465Z] PASS product_categories grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":true,"u":true,"d":true}
+[2026-12-16T12:29:50.466Z] GRANTS product_images: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=true,U=true,D=true)
+[2026-12-16T12:29:50.466Z] PASS product_images grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":true,"u":true,"d":true}
+[2026-12-16T12:29:50.467Z] GRANTS product_options: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=true,U=true,D=true)
+[2026-12-16T12:29:50.467Z] PASS product_options grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":true,"u":true,"d":true}
+[2026-12-16T12:29:50.468Z] GRANTS product_option_values: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=true,U=true,D=true)
+[2026-12-16T12:29:50.468Z] PASS product_option_values grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":true,"u":true,"d":true}
+[2026-12-16T12:29:50.469Z] GRANTS product_variants: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=true,U=true,D=true)
+[2026-12-16T12:29:50.469Z] PASS product_variants grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":true,"u":true,"d":true}
+[2026-12-16T12:29:50.470Z] GRANTS inventory: anon(S=true,I=false,U=false,D=false) authenticated(S=true,I=false,U=false,D=false)
+[2026-12-16T12:29:50.470Z] PASS inventory grants match least-privilege design: anon={"s":true,"i":false,"u":false,"d":false} auth={"s":true,"i":false,"u":false,"d":false}
+[2026-12-16T12:29:50.470Z] GRANTS stock_movements: anon(S=false,I=false,U=false,D=false) authenticated(S=true,I=false,U=false,D=false)
+[2026-12-16T12:29:50.471Z] PASS stock_movements grants match least-privilege design: anon={"s":false,"i":false,"u":false,"d":false} auth={"s":true,"i":false,"u":false,"d":false}
+[2026-12-16T12:29:50.471Z] GRANTS order_draft_lines: anon(S=false,I=false,U=false,D=false) authenticated(S=true,I=false,U=false,D=false)
+[2026-12-16T12:29:50.471Z] PASS order_draft_lines grants match least-privilege design: anon={"s":false,"i":false,"u":false,"d":false} auth={"s":true,"i":false,"u":false,"d":false}
+[2026-12-16T12:29:50.472Z] GRANTS order_stock_allocations: anon(S=false,I=false,U=false,D=false) authenticated(S=true,I=false,U=false,D=false)
+[2026-12-16T12:29:50.472Z] PASS order_stock_allocations grants match least-privilege design: anon={"s":false,"i":false,"u":false,"d":false} auth={"s":true,"i":false,"u":false,"d":false}
+[2026-12-16T12:29:50.472Z] --- Anonymous public reads ---
+[2026-12-16T12:29:50.475Z] PASS anon categories sees only visible non-archived: cat-active
+[2026-12-16T12:29:50.475Z] PASS anon categories hides hidden/archived: got=cat-active
+[2026-12-16T12:29:50.477Z] PASS anon products sees active only: bundle-cage,bundle-food,mode-switch-alloc,product-a,product-b,product-readback,product-variant
+[2026-12-16T12:29:50.478Z] PASS anon products includes active excludes draft/archived: bundle-cage,bundle-food,mode-switch-alloc,product-a,product-b,product-readback,product-variant
+[2026-12-16T12:29:50.480Z] PASS anon product_categories hides hidden category link: 1
+[2026-12-16T12:29:50.480Z] PASS anon sees one public link for product-b: count=1
+[2026-12-16T12:29:50.483Z] PASS anon product_images sees active product only: product-a
+[2026-12-16T12:29:50.483Z] PASS anon images only product-a: got=product-a
+[2026-12-16T12:29:50.485Z] PASS anon product_options sees active option only: size
+[2026-12-16T12:29:50.486Z] PASS anon options only active size: got=size
+[2026-12-16T12:29:50.488Z] PASS anon product_option_values hides inactive value and inactive option values: extra,large,medium,small
+[2026-12-16T12:29:50.489Z] PASS anon values exclude xlarge and wood: got=extra,large,medium,small
+[2026-12-16T12:29:50.491Z] PASS anon product_variants sees active variants of active products: 40000000-0000-4000-8000-000000000001,40000000-0000-4000-8000-000000000002
+[2026-12-16T12:29:50.491Z] PASS anon variants exclude inactive and draft-product variants: 40000000-0000-4000-8000-000000000001,40000000-0000-4000-8000-000000000002
+[2026-12-16T12:29:50.493Z] PASS anon inventory sees active-product stock only: bundle-cage:-,bundle-food:-,mode-switch-alloc:-,product-a:-,product-b:-,product-readback:-,product-variant:40000000-0000-4000-8000-000000000001,product-variant:40000000-0000-4000-8000-000000000002,product-variant:40000000-0000-4000-8000-000000000003
+[2026-12-16T12:29:50.493Z] PASS anon inventory excludes draft and archived stock: bundle-cage:-,bundle-food:-,mode-switch-alloc:-,product-a:-,product-b:-,product-readback:-,product-variant:40000000-0000-4000-8000-000000000001,product-variant:40000000-0000-4000-8000-000000000002,product-variant:40000000-0000-4000-8000-000000000003
+[2026-12-16T12:29:50.494Z] --- Anonymous privileged write denial on all 11 new tables ---
+[2026-12-16T12:29:50.496Z] PASS negative anon INSERT denied on categories: permission denied for table categories
+[2026-12-16T12:29:50.498Z] PASS negative anon DELETE denied on categories: permission denied for table categories
+[2026-12-16T12:29:50.503Z] PASS negative anon INSERT denied on products: permission denied for table products
+[2026-12-16T12:29:50.506Z] PASS negative anon DELETE denied on products: permission denied for table products
+[2026-12-16T12:29:50.507Z] PASS negative anon INSERT denied on product_categories: permission denied for table product_categories
+[2026-12-16T12:29:50.509Z] PASS negative anon DELETE denied on product_categories: permission denied for table product_categories
+[2026-12-16T12:29:50.511Z] PASS negative anon INSERT denied on product_images: permission denied for table product_images
+[2026-12-16T12:29:50.514Z] PASS negative anon DELETE denied on product_images: permission denied for table product_images
+[2026-12-16T12:29:50.517Z] PASS negative anon INSERT denied on product_options: permission denied for table product_options
+[2026-12-16T12:29:50.521Z] PASS negative anon DELETE denied on product_options: permission denied for table product_options
+[2026-12-16T12:29:50.524Z] PASS negative anon INSERT denied on product_option_values: permission denied for table product_option_values
+[2026-12-16T12:29:50.527Z] PASS negative anon DELETE denied on product_option_values: permission denied for table product_option_values
+[2026-12-16T12:29:50.530Z] PASS negative anon INSERT denied on product_variants: permission denied for table product_variants
+[2026-12-16T12:29:50.533Z] PASS negative anon DELETE denied on product_variants: permission denied for table product_variants
+[2026-12-16T12:29:50.535Z] PASS negative anon INSERT denied on inventory: permission denied for table inventory
+[2026-12-16T12:29:50.538Z] PASS negative anon DELETE denied on inventory: permission denied for table inventory
+[2026-12-16T12:29:50.542Z] PASS negative anon INSERT denied on stock_movements: permission denied for table stock_movements
+[2026-12-16T12:29:50.545Z] PASS negative anon DELETE denied on stock_movements: permission denied for table stock_movements
+[2026-12-16T12:29:50.550Z] PASS negative anon INSERT denied on order_draft_lines: permission denied for table order_draft_lines
+[2026-12-16T12:29:50.553Z] PASS negative anon DELETE denied on order_draft_lines: permission denied for table order_draft_lines
+[2026-12-16T12:29:50.556Z] PASS negative anon INSERT denied on order_stock_allocations: permission denied for table order_stock_allocations
+[2026-12-16T12:29:50.558Z] PASS negative anon DELETE denied on order_stock_allocations: permission denied for table order_stock_allocations
+[2026-12-16T12:29:50.561Z] PASS negative anon UPDATE denied on products: permission denied for table products
+[2026-12-16T12:29:50.564Z] PASS negative anon UPDATE denied on inventory: permission denied for table inventory
+[2026-12-16T12:29:50.566Z] PASS negative anon UPDATE denied on stock_movements: permission denied for table stock_movements
+[2026-12-16T12:29:50.569Z] PASS negative anon SELECT denied on stock_movements: permission denied for table stock_movements
+[2026-12-16T12:29:50.572Z] PASS negative anon SELECT denied on order_draft_lines: permission denied for table order_draft_lines
+[2026-12-16T12:29:50.575Z] PASS negative anon SELECT denied on order_stock_allocations: permission denied for table order_stock_allocations
+[2026-12-16T12:29:50.576Z] --- Staff versus admin catalog write boundaries ---
+[2026-12-16T12:29:50.581Z] PASS negative staff INSERT denied by RLS on categories: new row violates row-level security policy for table "categories"
+[2026-12-16T12:29:50.585Z] PASS negative staff INSERT denied by RLS on products: new row violates row-level security policy for table "products"
+[2026-12-16T12:29:50.589Z] PASS negative staff INSERT denied by RLS on product_categories: new row violates row-level security policy for table "product_categories"
+[2026-12-16T12:29:50.592Z] PASS negative staff INSERT denied by RLS on product_images: new row violates row-level security policy for table "product_images"
+[2026-12-16T12:29:50.600Z] PASS negative staff INSERT denied by RLS on product_options: new row violates row-level security policy for table "product_options"
+[2026-12-16T12:29:50.603Z] PASS negative staff INSERT denied by RLS on product_option_values: new row violates row-level security policy for table "product_option_values"
+[2026-12-16T12:29:50.609Z] PASS negative staff INSERT denied by RLS on product_variants: new row violates row-level security policy for table "product_variants"
+[2026-12-16T12:29:50.611Z] PASS staff UPDATE products affects 0 rows: affected=0
+[2026-12-16T12:29:50.611Z] PASS staff cannot update catalog rows
+[2026-12-16T12:29:50.613Z] PASS staff DELETE categories affects 0 rows: affected=0
+[2026-12-16T12:29:50.613Z] PASS staff cannot delete catalog rows
+[2026-12-16T12:29:50.617Z] PASS negative staff direct INSERT inventory denied: permission denied for table inventory
+[2026-12-16T12:29:50.620Z] PASS negative staff direct INSERT stock_movements denied: permission denied for table stock_movements
+[2026-12-16T12:29:50.625Z] PASS negative staff direct INSERT order_draft_lines denied: permission denied for table order_draft_lines
+[2026-12-16T12:29:50.629Z] PASS negative staff direct INSERT order_stock_allocations denied: permission denied for table order_stock_allocations
+[2026-12-16T12:29:50.630Z] --- Admin catalog CRUD and stock-table write restrictions ---
+[2026-12-16T12:29:50.644Z] PASS admin can INSERT/UPDATE catalog tables (categories/products/product_categories/product_images/product_options/product_option_values)
+[2026-12-16T12:29:50.650Z] PASS admin can INSERT/UPDATE product_variants
+[2026-12-16T12:29:50.653Z] PASS negative admin direct INSERT inventory denied by grants: permission denied for table inventory
+[2026-12-16T12:29:50.656Z] PASS negative admin direct UPDATE inventory denied by grants: permission denied for table inventory
+[2026-12-16T12:29:50.659Z] PASS negative admin direct INSERT stock_movements denied by grants: permission denied for table stock_movements
+[2026-12-16T12:29:50.661Z] PASS negative admin direct DELETE stock_movements denied by grants: permission denied for table stock_movements
+[2026-12-16T12:29:50.664Z] PASS negative admin direct INSERT order_draft_lines denied by grants: permission denied for table order_draft_lines
+[2026-12-16T12:29:50.665Z] --- Stock ledger immutability beyond API grants (service role / owner path) ---
+[2026-12-16T12:29:50.667Z] PASS negative service_role UPDATE stock_movements blocked by immutable trigger: Stock movements are immutable
+[2026-12-16T12:29:50.669Z] PASS negative service_role DELETE stock_movements blocked by immutable trigger: Stock movements are immutable
+[2026-12-16T12:29:50.671Z] PASS negative service_role UPDATE order_draft_lines blocked by immutable trigger: Order line snapshots are immutable
+[2026-12-16T12:29:50.672Z] --- Customer/private record isolation (order_drafts, inquiries, follow_up_requests) ---
+[2026-12-16T12:29:50.676Z] PASS seed inquiry valid UUID insert as anon: affected=1
+[2026-12-16T12:29:50.680Z] PASS anon SELECT order_drafts sees 0 rows: 0
+[2026-12-16T12:29:50.680Z] PASS anon cannot read any order draft: count=0
+[2026-12-16T12:29:50.683Z] PASS anon SELECT inquiries sees 0 rows: 0
+[2026-12-16T12:29:50.684Z] PASS anon cannot read inquiries: count=0
+[2026-12-16T12:29:50.686Z] PASS anon UPDATE order_drafts blocked by RLS: affected=0
+[2026-12-16T12:29:50.686Z] PASS anon DELETE order_drafts blocked by RLS: affected=0
+[2026-12-16T12:29:50.686Z] PASS anon cannot update or delete order drafts
+[2026-12-16T12:29:50.689Z] PASS authenticated without role SELECT order_drafts sees 0 rows: 0
+[2026-12-16T12:29:50.689Z] PASS no-role authenticated user cannot read orders
+[2026-12-16T12:29:50.691Z] PASS staff SELECT order_drafts sees orders: 1
+[2026-12-16T12:29:50.691Z] PASS staff can retrieve order desk rows: count=1
+[2026-12-16T12:29:50.694Z] PASS staff SELECT inquiries=0, follow_up_requests=0 (owner-only RLS)
+[2026-12-16T12:29:50.694Z] PASS staff cannot read inquiries/follow-ups
+[2026-12-16T12:29:50.697Z] PASS admin SELECT inquiries=1, order_drafts=1
+[2026-12-16T12:29:50.698Z] PASS admin can read inquiries and orders
+[2026-12-16T12:29:50.700Z] PASS staff DELETE order affects 0 rows: affected=0
+[2026-12-16T12:29:50.701Z] PASS staff DELETE order affects 0 rows: affected=0
+[2026-12-16T12:29:50.707Z] PASS negative customer INSERT order with payment_status paid denied by RLS: new row violates row-level security policy for table "order_drafts"
+[2026-12-16T12:29:50.714Z] PASS negative customer INSERT order with status confirmed denied by RLS: new row violates row-level security policy for table "order_drafts"
+[2026-12-16T12:29:50.715Z] --- SECURITY DEFINER search_path and function grants ---
+[2026-12-16T12:29:50.723Z] SECURITY_DEFINER append_bot_message(uuid,text,text,jsonb) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.723Z] SECURITY_DEFINER capture_order_lines() search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.723Z] SECURITY_DEFINER catalog_resolve_line(text,uuid,jsonb) search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.724Z] SECURITY_DEFINER enforce_vet_clinic_verification() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.724Z] SECURITY_DEFINER flag_bot_handoff(uuid,text,text) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.724Z] SECURITY_DEFINER fulfill_order_stock(uuid) search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.724Z] SECURITY_DEFINER guard_catalog_sku_unique() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.724Z] SECURITY_DEFINER guard_category_parent_cycle() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_inventory_target() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_option_deactivation() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_option_value_deactivation() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_order_payment() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_order_promo() search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_order_status_transition() search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_product_inventory_mode() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER guard_variant_combination() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER handle_order_stock_lifecycle() search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER inventory_adjust_stock(text,uuid,integer,text) search_path=search_path=public anon_exec=false authenticated_exec=true
+[2026-12-16T12:29:50.725Z] SECURITY_DEFINER inventory_apply_change(text,uuid,integer,text,text,uuid,text,uuid,text) search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER inventory_bulk_adjust(jsonb,text) search_path=search_path=public anon_exec=false authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER inventory_set_low_stock_threshold(text,uuid,integer) search_path=search_path=public anon_exec=false authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER inventory_set_stock(text,uuid,integer,text,text) search_path=search_path=public anon_exec=false authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER is_admin() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER is_staff() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER newsletter_subscribe(text,text,text) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER newsletter_unsubscribe(uuid) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER order_quote(jsonb,text,text,text) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER prevent_order_line_mutation() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER prevent_stock_movement_mutation() search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER product_unit_price(text) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER promo_preview(text,jsonb) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER promo_preview_core(text,jsonb,boolean) search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER promo_release(text,uuid) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER promo_repoint(text,text,uuid) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER promo_reserve(text,text,jsonb,text) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER protect_order_snapshot() search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER record_bot_miss(text,text,text) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER release_order_stock(uuid) search_path=search_path=public anon_exec=false authenticated_exec=false
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER restock_returned_item(uuid,text,integer,text) search_path=search_path=public anon_exec=false authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER set_product_inventory_mode(text,text) search_path=search_path=public anon_exec=false authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER submit_product_review(text,text,text,text,smallint,text,text,text) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] SECURITY_DEFINER update_order_details(text,text,jsonb) search_path=search_path=public anon_exec=true authenticated_exec=true
+[2026-12-16T12:29:50.726Z] PASS all public SECURITY DEFINER functions pin search_path: missing=none
+[2026-12-16T12:29:50.727Z] PASS function grant public.inventory_apply_change(text,uuid,integer,text,text,uuid,text,uuid,text): anon=false authenticated=false expected=false/false
+[2026-12-16T12:29:50.728Z] PASS function grant public.catalog_resolve_line(text,uuid,jsonb): anon=false authenticated=false expected=false/false
+[2026-12-16T12:29:50.728Z] PASS function grant public.capture_order_lines(): anon=false authenticated=false expected=false/false
+[2026-12-16T12:29:50.730Z] PASS function grant public.fulfill_order_stock(uuid): anon=false authenticated=false expected=false/false
+[2026-12-16T12:29:50.730Z] PASS function grant public.release_order_stock(uuid): anon=false authenticated=false expected=false/false
+[2026-12-16T12:29:50.731Z] PASS function grant public.inventory_adjust_stock(text,uuid,integer,text): anon=false authenticated=true expected=false/true
+[2026-12-16T12:29:50.732Z] PASS function grant public.inventory_set_stock(text,uuid,integer,text,text): anon=false authenticated=true expected=false/true
+[2026-12-16T12:29:50.732Z] PASS function grant public.inventory_set_low_stock_threshold(text,uuid,integer): anon=false authenticated=true expected=false/true
+[2026-12-16T12:29:50.733Z] PASS function grant public.inventory_bulk_adjust(jsonb,text): anon=false authenticated=true expected=false/true
+[2026-12-16T12:29:50.734Z] PASS function grant public.set_product_inventory_mode(text,text): anon=false authenticated=true expected=false/true
+[2026-12-16T12:29:50.734Z] PASS function grant public.restock_returned_item(uuid,text,integer,text): anon=false authenticated=true expected=false/true
+[2026-12-16T12:29:50.735Z] PASS function grant public.order_quote(jsonb,text,text,text): anon=true authenticated=true expected=true/true
+[2026-12-16T12:29:50.736Z] PASS function grant public.promo_preview(text,jsonb): anon=true authenticated=true expected=true/true
+[2026-12-16T12:29:50.736Z] PASS function grant public.promo_reserve(text,text,jsonb,text): anon=true authenticated=true expected=true/true
+[2026-12-16T12:29:50.737Z] PASS function grant public.promo_preview_core(text,jsonb,boolean): anon=false authenticated=false expected=false/false
+[2026-12-16T12:29:50.737Z] PASS function grant public.update_order_details(text,text,jsonb): anon=true authenticated=true expected=true/true
+[2026-12-16T12:29:50.738Z] PASS function grant public.product_unit_price(text): anon=true authenticated=true expected=true/true
+[2026-12-16T12:29:50.742Z] PASS negative anon cannot execute internal inventory_apply_change: permission denied for function inventory_apply_change
+[2026-12-16T12:29:50.748Z] PASS negative staff cannot execute internal catalog_resolve_line: permission denied for function catalog_resolve_line
+[2026-12-16T12:29:50.752Z] PASS negative staff cannot execute internal fulfill_order_stock: permission denied for function fulfill_order_stock
+[2026-12-16T12:29:50.754Z] PASS negative anon cannot execute set_product_inventory_mode: permission denied for function set_product_inventory_mode
+[2026-12-16T12:29:50.757Z] PASS negative no-role authenticated execute inventory_adjust_stock denied inside function: Not authorized
+[2026-12-16T12:29:50.760Z] PASS negative staff inventory_set_stock opening denied (owner only): Owner role required for opening stock movements
+[2026-12-16T12:29:50.764Z] PASS negative staff set_product_inventory_mode denied (owner only): Owner role required

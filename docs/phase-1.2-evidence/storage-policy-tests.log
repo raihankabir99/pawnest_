@@ -1,0 +1,18 @@
+# Phase 1.2 storage policy tests — storage.objects/buckets stub with RLS; no Storage API
+[2026-12-16T12:29:50.764Z] --- catalog-images bucket and storage.objects RLS ---
+[2026-12-16T12:29:50.764Z] PASS catalog-images bucket exists with expected limits
+[2026-12-16T12:29:50.765Z] PASS anon SELECT storage.objects sees only catalog-images: catalog-images:products/a.webp
+[2026-12-16T12:29:50.767Z] PASS anon SELECT storage.objects bucket list detail: products/a.webp
+[2026-12-16T12:29:50.767Z] PASS anon sees catalog object but not other bucket object: products/a.webp
+[2026-12-16T12:29:50.769Z] PASS negative anon INSERT storage.objects denied by RLS: new row violates row-level security policy for table "objects"
+[2026-12-16T12:29:50.771Z] PASS negative no-role authenticated INSERT storage denied: new row violates row-level security policy for table "objects"
+[2026-12-16T12:29:50.773Z] PASS negative staff INSERT storage denied: new row violates row-level security policy for table "objects"
+[2026-12-16T12:29:50.776Z] PASS staff SELECT catalog-images objects: count=1
+[2026-12-16T12:29:50.776Z] PASS staff DELETE storage objects affects 0 rows: affected=0
+[2026-12-16T12:29:50.779Z] PASS admin storage catalog-images INSERT=1 UPDATE=1 DELETE=1
+[2026-12-16T12:29:50.779Z] PASS admin CRUD storage catalog-images works
+[2026-12-16T12:29:50.781Z] PASS negative admin INSERT other-bucket denied: new row violates row-level security policy for table "objects"
+[2026-12-16T12:29:50.782Z] PASS admin other-bucket SELECT=0 DELETE=0
+[2026-12-16T12:29:50.782Z] PASS admin cannot read/delete outside catalog-images
+[2026-12-16T12:29:50.783Z] PASS negative admin UPDATE moving object to other-bucket blocked: new row violates row-level security policy for table "objects"
+[2026-12-16T12:29:50.784Z] NOT EXECUTED: real Supabase Storage API upload/download/signed URL policy checks (no stack).

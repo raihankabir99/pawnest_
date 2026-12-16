@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, PackageCheck, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, PackageCheck, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { useStore } from '../../context/StoreContext';
 import { formatSAR } from '../../lib/format';
 import { useDismiss } from '../../lib/useDismiss';
-import { productById } from '../../data/products';
+import { productById, sizeLabels } from '../../data/products';
+import { lineKey } from '../../lib/orderWorkflow.mjs';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
 import QuantityStepper from '../ui/QuantityStepper';
 
@@ -17,11 +18,8 @@ export default function CartDrawer() {
     cart,
     bundleCart,
     cartSubtotal,
-    promoResult,
-    discountAmount,
-    cartFinalSubtotal,
-    setQuantity,
-    removeFromCart,
+    setLineQuantity,
+    removeCartLine,
     removeBundleFromCart,
     notify,
   } = useStore();
@@ -33,8 +31,8 @@ export default function CartDrawer() {
 
   const isEmpty = cart.length === 0 && bundleCart.length === 0;
   const lineCount = cart.length + bundleCart.length;
-  const remaining = Math.max(0, FREE_DELIVERY_AL_AHSA - cartFinalSubtotal);
-  const progress = Math.min(100, Math.round((cartFinalSubtotal / FREE_DELIVERY_AL_AHSA) * 100));
+  const remaining = Math.max(0, FREE_DELIVERY_AL_AHSA - cartSubtotal);
+  const progress = Math.min(100, Math.round((cartSubtotal / FREE_DELIVERY_AL_AHSA) * 100));
 
   return (
     <div className="fixed inset-0 z-50">
@@ -144,8 +142,9 @@ export default function CartDrawer() {
               {cart.map((line) => {
                 const product = productById(line.productId);
                 if (!product) return null;
+                const key = lineKey(line);
                 return (
-                  <li key={line.productId} className="flex gap-3.5 py-4">
+                  <li key={key} className="flex gap-3.5 py-4">
                     <Link to={`/product/${product.id}`} onClick={closeCart} className="shrink-0">
                       <img
                         src={product.images[0]}
@@ -166,7 +165,7 @@ export default function CartDrawer() {
                         <button
                           type="button"
                           onClick={() => {
-                            removeFromCart(product.id);
+                            removeCartLine(key);
                             notify(t('toast.removedFromCart'));
                           }}
                           className="shrink-0 text-stone transition hover:text-terracotta"
@@ -175,12 +174,19 @@ export default function CartDrawer() {
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </div>
-                      <p className="mt-0.5 text-[10.5px] uppercase tracking-wider text-stone">{product.brand}</p>
+                      {line.options?.size && (
+                        <p className="mt-0.5 text-[10.5px] text-stone">
+                          {t('product.sizesTitle')}:{' '}
+                          <strong className="font-semibold text-ink">
+                            {L(sizeLabels[line.options.size])}
+                          </strong>
+                        </p>
+                      )}
                       <div className="mt-auto flex items-center justify-between pt-2">
                         <QuantityStepper
                           size="sm"
                           value={line.quantity}
-                          onChange={(next) => setQuantity(product.id, next)}
+                          onChange={(next) => setLineQuantity(key, next)}
                         />
                         <span className="text-[12.5px] font-bold tabular-nums text-emerald">
                           {formatSAR(product.price * line.quantity)}
@@ -193,34 +199,10 @@ export default function CartDrawer() {
             </ul>
 
             <div className="border-t border-hairline bg-white px-5 py-4">
-              {promoResult.valid && discountAmount > 0 ? (
-                <div className="mb-1.5 flex items-center justify-between text-[11.5px] text-emerald">
-                  <span className="inline-flex items-center gap-1 font-semibold">
-                    <Tag className="h-3 w-3" aria-hidden="true" />
-                    {promoResult.promo?.code}
-                  </span>
-                  <span className="font-semibold tabular-nums">-{formatSAR(discountAmount)}</span>
-                </div>
-              ) : (
-                <p className="mb-2 flex items-center gap-1.5 text-[10.5px] text-stone">
-                  <Tag className="h-3 w-3 shrink-0 text-gold-ink" aria-hidden="true" />
-                  <span>
-                    {cartSubtotal < 150
-                      ? L({
-                          en: `Add ${formatSAR(150 - cartSubtotal)} more to apply code AHSA25 (25% off).`,
-                          ar: `أضف ${formatSAR(150 - cartSubtotal)} لتطبيق رمز AHSA25 (خصم 25%).`,
-                        })
-                      : L({
-                          en: 'Code AHSA25 (25% off) can be applied at checkout.',
-                          ar: 'يمكنك تطبيق رمز الخصم AHSA25 (25%) في صفحة السلة.',
-                        })}
-                  </span>
-                </p>
-              )}
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-stone">{t('common.subtotal')}</span>
                 <span className="text-[15px] font-bold tabular-nums text-ink">
-                  {formatSAR(discountAmount > 0 ? cartFinalSubtotal : cartSubtotal)}
+                  {formatSAR(cartSubtotal)}
                 </span>
               </div>
               <p className="mt-1 text-[10.5px] text-stone">{t('cartPage.deliveryNote')}</p>

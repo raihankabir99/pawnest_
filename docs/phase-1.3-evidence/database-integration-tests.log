@@ -1,0 +1,36 @@
+# Phase 1.3 database integration tests — disposable PostgreSQL 17.12 + Supabase-compatible stub
+# NOT the full Supabase stack (Docker/Podman absent; Auth/PostgREST/Storage API/Edge Runtime not running).
+# Integration tests cover real migration SQL, RLS roles/JWT claims, UUID columns and stock triggers.
+[2026-12-16T13:04:15.765Z] PostgreSQL version=PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[2026-12-16T13:04:16.150Z] Applied 14 migrations on disposable PostgreSQL stub.
+[2026-12-16T13:04:16.150Z] NOT EXECUTED: full Supabase Auth/PostgREST/Storage API/Edge Runtime/schema cache reload.
+[2026-12-16T13:04:16.159Z] Seeded synthetic catalogue product, inventory and minimal storefront bundle config.
+[2026-12-16T13:04:16.159Z] --- Guest order UUID and retry ---
+[2026-12-16T13:04:16.160Z] PASS legacy local order receives a valid UUID databaseId once: databaseId=90000000-0000-4000-8000-000000000001 localId=order-1799999999000
+[2026-12-16T13:04:16.160Z] PASS customer reference stays separate and stable
+[2026-12-16T13:04:16.160Z] PASS retry keeps the same database UUID and does not generate another
+[2026-12-16T13:04:16.160Z] PASS guest order payload uses valid UUID and reference_code
+[2026-12-16T13:04:16.180Z] PASS anon insert stored the row under databaseId as UUID with stable reference: {"id":"90000000-0000-4000-8000-000000000001","reference_code":"PN-26-7001","status":"sent_whatsapp","subtotal":"200.00","total":"225.00"}
+[2026-12-16T13:04:16.185Z] PASS retry with same UUID/reference fails as duplicate without inserting a second row: duplicate key value violates unique constraint "order_drafts_pkey"
+[2026-12-16T13:04:16.185Z] PASS duplicate-key error is on the UUID primary key, not reference_code: duplicate key value violates unique constraint "order_drafts_pkey"
+[2026-12-16T13:04:16.187Z] PASS negative: anon insert with legacy order-* ID rejected by uuid column: invalid input syntax for type uuid: "order-1799999999000"
+[2026-12-16T13:04:16.192Z] PASS different UUID with duplicate reference is refused with reference_code 23505: duplicate key value violates unique constraint "order_drafts_reference_code_key"
+[2026-12-16T13:04:16.193Z] PASS reference collision did not create a second row
+[2026-12-16T13:04:16.199Z] PASS legacy BL order reference is accepted and lookup returns its UUID row id
+[2026-12-16T13:04:16.201Z] PASS Order Desk staff readback retrieves guest order by UUID/reference
+[2026-12-16T13:04:16.201Z] --- Follow-up request UUID and retry ---
+[2026-12-16T13:04:16.201Z] PASS legacy follow-up receives a valid UUID databaseId once and keeps fields
+[2026-12-16T13:04:16.201Z] PASS follow-up retry keeps the same UUID
+[2026-12-16T13:04:16.204Z] PASS anon follow-up insert stored all fields under valid UUID: {"id":"91000000-0000-4000-8000-000000000001","name":"Synthetic Guest","phone":"0551234567","channel":"whatsapp","consent":true,"reference_code":"PN-26-7001"}
+[2026-12-16T13:04:16.207Z] PASS follow-up retry with same UUID does not create a duplicate row: duplicate key value violates unique constraint "follow_up_requests_pkey"
+[2026-12-16T13:04:16.207Z] PASS negative: anon follow-up insert with legacy follow-* ID rejected by uuid column: invalid input syntax for type uuid: "follow-1799999999000"
+[2026-12-16T13:04:16.207Z] --- Stock deduction owned by database trigger ---
+[2026-12-16T13:04:16.208Z] PASS stock starts at 20 before confirmation: stock=20
+[2026-12-16T13:04:16.209Z] PASS no allocation exists before confirmation
+[2026-12-16T13:04:16.221Z] PASS staff confirmation deducts stock once (20 -> 18): stock=18 allocation={"allocation_state":"deducted","quantity":2,"restocked_quantity":0}
+[2026-12-16T13:04:16.222Z] PASS one order_confirmed movement and one allocation exist
+[2026-12-16T13:04:16.226Z] PASS repeated confirmation/fulfill does not deduct stock twice: stock=18 movements=1
+[2026-12-16T13:04:16.233Z] PASS cancellation restores stock once (18 -> 20) and releases allocation: stock=20 allocation=released movements=1
+[2026-12-16T13:04:16.237Z] PASS repeated cancellation does not restore or add movement again
+[2026-12-16T13:04:16.237Z] PASS order_drafts_stock_lifecycle trigger remains installed
+[2026-12-16T13:04:16.237Z] TOTAL_FAILURES=0

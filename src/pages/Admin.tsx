@@ -1,24 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import {
   Download,
-  Inbox,
   Loader2,
-  Lock,
-  LogOut,
   Mail,
-  MessageSquare,
+  Menu,
   RefreshCw,
   ShieldAlert,
-  ShoppingBag,
   Star,
   Trash2,
-  Unplug,
 } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
 import { useReviews } from '../context/ReviewsContext';
 import { STORAGE_KEYS, driver } from '../lib/persistence';
-import { confirmOrder, updateOrderStatus, useOrders } from '../lib/orders';
+import { confirmOrder, updateOrderPayment, updateOrderStatus, useOrders } from '../lib/orders';
 import { setInquiryNotes, setInquiryStatus, useInquiries } from '../lib/inquiries';
 import { readFollowUps } from '../lib/commerce';
 import { downloadFile, toCsv } from '../lib/export';
@@ -32,6 +28,8 @@ import {
   useBotState,
 } from '../lib/botStore';
 import {
+  currentStaffLabel,
+  getStaffRole,
   hasStaffAccess,
   installCloudSync,
   isCloudEnabled,
@@ -42,20 +40,44 @@ import {
   syncOrderRecord,
 } from '../lib/cloud';
 import { pullQuestions } from '../lib/qaStore';
-import { pullVetClinics } from '../lib/clinicsStore';
 import { loadRemoteStorefrontConfig } from '../lib/storefrontConfig';
+import {
+  canDeleteRecords,
+  canManageStoreSettings,
+  canReadCustomerEnquiries,
+  visibleAdminTabs,
+  type DeskRole,
+} from '../lib/roles.mjs';
 import BotView from '../components/admin/Bot';
+import StaffAccounts from '../components/admin/StaffAccounts';
 import MascotView from '../components/admin/Mascot';
 import ModerationPanel from '../components/admin/ModerationPanel';
 import StorefrontControls from '../components/admin/StorefrontControls';
-import ClinicsManager from '../components/admin/ClinicsManager';
-import { Segmented } from '../components/admin/ui';
+import PromoManager from '../components/admin/PromoManager';
+import ProductPricing from '../components/admin/ProductPricing';
+import { pullPromoRedemptions, pullPromoRules } from '../lib/promoCodes';
+import { pullProductDiscounts } from '../lib/productDiscounts';
 import { InquiryCard, OrderCard } from '../components/admin/Desk';
-import type { Inquiry, OrderStatus, StoredOrder } from '../types';
-
-type AdminTab = 'desk' | 'moderation' | 'storefront' | 'clinics' | 'bot' | 'mascot';
-
-const DEV_DEMO_CODE = 'boutique-2026';
+import {
+  ADMIN_SECTIONS,
+  AdminDrawer,
+  AdminSidebar,
+  adminSectionTitle,
+  type AdminSection,
+} from '../components/admin/AdminNav';
+import Overview from '../components/admin/Overview';
+import NewsletterPanel from '../components/admin/NewsletterPanel';
+import InvoiceDialog from '../components/admin/InvoiceDialog';
+import ContentStudio from '../components/admin/ContentStudio';
+import StoreSettingsPanel from '../components/admin/StoreSettingsPanel';
+import AnalyticsPanel from '../components/admin/AnalyticsPanel';
+import ActivityLogPanel from '../components/admin/ActivityLogPanel';
+import BackupPanel from '../components/admin/BackupPanel';
+import { pullCmsArticles, pullFaqs, pullSiteContent } from '../lib/contentCms';
+import { pullStoreSettings } from '../lib/storeSettings';
+import { pullActivity, recordActivity } from '../lib/activityLog';
+import { supabase } from '../lib/supabase';
+import type { Inquiry, OrderStatus, PaymentStatus, StoredOrder } from '../types';
 
 const INQUIRY_FILTERS: Array<Inquiry['status']> = ['new', 'contacted', 'closed'];
 const ORDER_FILTERS: OrderStatus[] = [
@@ -63,35 +85,13 @@ const ORDER_FILTERS: OrderStatus[] = [
   'sent_whatsapp',
   'confirmed',
   'packed',
+  'ready_for_pickup',
   'shipped',
   'delivered',
   'cancelled',
 ];
 
 const csvDate = (): string => new Date().toISOString().slice(0, 10);
-
-function configuredPasscode(): string {
-  const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
-  return (env?.VITE_ADMIN_PASSCODE ?? '').trim();
-}
-
-function isProdBuild(): boolean {
-  const env = (import.meta as ImportMeta & { env?: { PROD?: boolean } }).env;
-  return Boolean(env?.PROD);
-}
-
-function accessCode(): string | null {
-  const configured = configuredPasscode();
-  if (configured) return configured;
-  // Never rely on the default demo code in production builds or when Supabase cloud auth is active.
-  if (!isProdBuild() && !isCloudEnabled) return DEV_DEMO_CODE;
-  return null;
-}
-
-function readSession(): boolean {
-  if (!accessCode()) return false;
-  return driver.read<boolean>(STORAGE_KEYS.adminSession, false) === true;
-}
 
 /**
  * The desk reads the same local cache as the storefront, so a kiosk with no
@@ -100,7 +100,8 @@ function readSession(): boolean {
  * inbox through RLS and merges it into that cache.
  */
 export default function Admin() {
-  const { t } = useLocale();
+  const { t, L } = useLocale();
+  const location = useLocation();
   const { reviews, pullReviews } = useReviews();
   const { notify } = useStore();
   const inquiries = useInquiries();
@@ -114,13 +115,10 @@ export default function Admin() {
     noindex: true,
   });
 
-  const [tab, setTab] = useState<AdminTab>('desk');
-  const [localUnlocked, setLocalUnlocked] = useState(readSession);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [cloudUnlocked, setCloudUnlocked] = useState(false);
   const [checkingSession, setCheckingSession] = useState(isCloudEnabled);
-  const [useLocal, setUseLocal] = useState(!isCloudEnabled);
-  const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signInError, setSignInError] = useState('');
@@ -133,20 +131,81 @@ export default function Admin() {
   const [inquiryFilter, setInquiryFilter] = useState<Inquiry['status'] | 'all'>('all');
   const [orderQuery, setOrderQuery] = useState('');
   const [orderStatus, setOrderStatus] = useState<OrderStatus | 'all'>('all');
+  const [orderPage, setOrderPage] = useState(1);
+  const [invoiceOrder, setInvoiceOrder] = useState<StoredOrder | null>(null);
 
-  const unlocked = localUnlocked || cloudUnlocked;
+  useEffect(() => {
+    setOrderPage(1);
+  }, [orderQuery, orderStatus]);
+  /** Who is signed in at the desk — recorded on confirmation and payment. */
+  const [staffLabel, setStaffLabel] = useState<string>('');
+  /** Server-issued role: `admin` is the owner, `staff` is the shop team. */
+  const [role, setRole] = useState<DeskRole | null>(null);
+  /** A signed-in session that ended (expiry or sign-out elsewhere). */
+  const wasSignedIn = useRef(false);
+  const manualSignOut = useRef(false);
+
+  const unlocked = cloudUnlocked;
+
+  /** The role comes only from the signed-in Supabase token. */
+  const effectiveRole: DeskRole | null = cloudUnlocked ? role : null;
+  const allowedTabs = visibleAdminTabs(effectiveRole);
+  const isOwner = canManageStoreSettings(effectiveRole);
+  const canSeeEnquiries = canReadCustomerEnquiries(effectiveRole);
+  const mayDelete = canDeleteRecords(effectiveRole);
 
   useEffect(() => {
     installCloudSync();
-    if (!isCloudEnabled) return;
+    if (!isCloudEnabled || !supabase) {
+      setCheckingSession(false);
+      return;
+    }
     let cancelled = false;
-    void hasStaffAccess().then((signedIn) => {
+
+    const readSession = async () => {
+      const [signedIn, staffRole] = await Promise.all([hasStaffAccess(), getStaffRole()]);
       if (cancelled) return;
       setCloudUnlocked(signedIn);
+      setRole(staffRole);
       setCheckingSession(false);
+      if (signedIn) {
+        wasSignedIn.current = true;
+        const label = await currentStaffLabel();
+        if (!cancelled) setStaffLabel(label);
+      } else {
+        setRole(null);
+        setStaffLabel('');
+        if (wasSignedIn.current && !manualSignOut.current) setSessionEnded(true);
+      }
+    };
+
+    void readSession();
+
+    /* Expiry, a sign-out in another tab, or a refused refresh must lock the
+       desk. The callback is the only place that can see those events. */
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        const expired = wasSignedIn.current && !manualSignOut.current;
+        setCloudUnlocked(false);
+        setRole(null);
+        setStaffLabel('');
+        setSessionEnded(expired);
+        wasSignedIn.current = false;
+      }
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') void readSession();
     });
+
+    /* Coming back to the tab re-checks the session, so a laptop left open
+       does not keep a dead session on screen. */
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void readSession();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       cancelled = true;
+      data.subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
@@ -163,8 +222,15 @@ export default function Admin() {
         pullDesk(),
         pullReviews(true),
         pullQuestions(true),
-        pullVetClinics(true),
         loadRemoteStorefrontConfig(),
+        pullPromoRules(),
+        pullPromoRedemptions(),
+        pullProductDiscounts(),
+        pullSiteContent(),
+        pullFaqs(),
+        pullCmsArticles(),
+        pullStoreSettings(),
+        pullActivity(),
       ]);
       if (!snapshot) {
         setSyncError(t('admin.syncError'));
@@ -194,19 +260,6 @@ export default function Admin() {
     return () => window.clearInterval(id);
   }, [cloudUnlocked, autoRefresh, refresh]);
 
-  const submitCode = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const expected = accessCode();
-    if (!expected || code.trim() !== expected) {
-      setCodeError(true);
-      return;
-    }
-    driver.write(STORAGE_KEYS.adminSession, true);
-    setCodeError(false);
-    setLocalUnlocked(true);
-    setCode('');
-  };
-
   const submitSignIn = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSigningIn(true);
@@ -217,24 +270,28 @@ export default function Admin() {
       setSignInError(t('admin.signInFailed'));
       return;
     }
-    const staff = await hasStaffAccess();
+    const [staff, staffRole] = await Promise.all([hasStaffAccess(), getStaffRole()]);
     setSigningIn(false);
-    if (!staff) {
+    if (!staff || !staffRole) {
       await signOutStaff();
       setSignInError(t('admin.notStaff'));
       return;
     }
+    setRole(staffRole);
     setCloudUnlocked(true);
     setPassword('');
+    void currentStaffLabel().then(setStaffLabel);
   };
 
   const lock = async () => {
-    if (cloudUnlocked) {
-      await signOutStaff();
-      setCloudUnlocked(false);
-    }
-    driver.write(STORAGE_KEYS.adminSession, false);
-    setLocalUnlocked(false);
+    manualSignOut.current = true;
+    await signOutStaff();
+    setCloudUnlocked(false);
+    setRole(null);
+    setStaffLabel('');
+    setSessionEnded(false);
+    wasSignedIn.current = false;
+    manualSignOut.current = false;
   };
 
   const exportAll = () => {
@@ -264,7 +321,16 @@ export default function Admin() {
 
   const saveInquiryStatus = (inquiry: Inquiry, status: Inquiry['status']) => {
     const updated = setInquiryStatus(inquiry.id, status);
-    if (updated) void syncInquiryRecord(updated);
+    if (updated) {
+      void syncInquiryRecord(updated);
+      void recordActivity({
+        action: 'inquiry.status',
+        targetType: 'inquiry',
+        targetId: inquiry.reference ?? inquiry.id,
+        detail: `${inquiry.status} → ${status}`,
+        actorLabel: staffLabel || 'desk',
+      });
+    }
   };
 
   const saveInquiryNotes = (inquiry: Inquiry, notes: string) => {
@@ -272,32 +338,94 @@ export default function Admin() {
     if (updated) void syncInquiryRecord(updated);
   };
 
+  /** The signed-in staff member, or a generic desk label when running locally. */
+  const actor = staffLabel || (cloudUnlocked ? 'staff' : 'desk');
+
   const saveOrderStatus = (order: StoredOrder, status: OrderStatus) => {
-    const updated = updateOrderStatus(order.id, status);
-    if (updated) void syncOrderRecord(updated);
+    const updated = updateOrderStatus(order.id, status, actor);
+    if (updated) {
+      void syncOrderRecord(updated);
+      void recordActivity({
+        action: 'order.status',
+        targetType: 'order',
+        targetId: order.reference,
+        detail: `${order.status} → ${status}`,
+        actorLabel: actor,
+      });
+      notify(t('admin.statusSaved'));
+    } else {
+      notify(t('admin.actionNotAllowed'));
+    }
+  };
+
+  const saveOrderPayment = (order: StoredOrder, status: PaymentStatus) => {
+    const updated = updateOrderPayment(order.id, status, actor);
+    if (updated) {
+      void syncOrderRecord(updated);
+      void recordActivity({
+        action: 'order.payment',
+        targetType: 'order',
+        targetId: order.reference,
+        detail: `${order.paymentStatus ?? 'unpaid'} → ${status}`,
+        actorLabel: actor,
+      });
+      notify(
+        status === 'paid'
+          ? `${t('admin.paymentStatuses.paid')} — ${order.reference}`
+          : `${t('admin.paymentStatuses.unpaid')} — ${order.reference}`,
+      );
+    }
   };
 
   const confirmDraft = (order: StoredOrder) => {
-    const updated = confirmOrder(order.id);
-    if (updated) void syncOrderRecord(updated);
+    const updated = confirmOrder(order.id, actor);
+    if (updated) {
+      void syncOrderRecord(updated);
+      void recordActivity({
+        action: 'order.confirm',
+        targetType: 'order',
+        targetId: order.reference,
+        actorLabel: actor,
+      });
+    }
   };
 
-  if (!unlocked) {
-    if (checkingSession) {
-      return (
-        <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
-          <p role="status" className="flex items-center gap-2 text-[12px] text-stone">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Checking your staff session…
-          </p>
-        </div>
-      );
-    }
-
+  if (!isCloudEnabled) {
     return (
       <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
-        {isCloudEnabled && !useLocal ? (
-          <form onSubmit={submitSignIn} className="w-full max-w-sm rounded-[24px] border border-hairline bg-white p-6">
+        <div className="w-full max-w-md rounded-[24px] border border-hairline bg-white p-6">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
+            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h1 className="mt-3 text-[18px] font-bold text-emerald">
+            {L({ en: 'The desk needs the shared database', ar: 'يحتاج المكتب قاعدة البيانات المشتركة' })}
+          </h1>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-stone">
+            {L({
+              en: 'Staff sign-in is online only. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then reload this page.',
+              ar: 'دخول الفريق يعمل عبر الإنترنت فقط. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد تحميل الصفحة.',
+            })}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
+        <p role="status" className="flex items-center gap-2 text-[12px] text-stone">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          {L({ en: 'Checking your staff session…', ar: 'جارٍ التحقق من جلسة الفريق…' })}
+        </p>
+      </div>
+    );
+  }
+
+  if (!cloudUnlocked) {
+    return (
+      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
+        <form onSubmit={submitSignIn} className="w-full max-w-sm rounded-[24px] border border-hairline bg-white p-6">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
               <Mail className="h-5 w-5" aria-hidden="true" />
             </span>
@@ -336,6 +464,15 @@ export default function Admin() {
               required
             />
 
+            {sessionEnded && (
+              <p role="status" className="mt-3 rounded-xl border border-gold/40 bg-sand/60 p-2.5 text-[10.5px] leading-relaxed text-ink">
+                {L({
+                  en: 'Your session ended. Sign in again to continue.',
+                  ar: 'انتهت جلستك. سجّل الدخول من جديد للمتابعة.',
+                })}
+              </p>
+            )}
+
             {signInError && (
               <p role="alert" className="mt-2 text-[11px] text-terracotta">
                 {signInError}
@@ -347,72 +484,24 @@ export default function Admin() {
               {t('admin.signIn')}
             </button>
 
-            {accessCode() && (
-              <button
-                type="button"
-                onClick={() => setUseLocal(true)}
-                className="mt-3 inline-flex items-center gap-1 text-[10.5px] font-semibold text-stone underline underline-offset-4"
-              >
-                <Unplug className="h-3 w-3" aria-hidden="true" />
-                {t('admin.localFallback')}
-              </button>
-            )}
+            <p className="mt-3 text-[10px] leading-relaxed text-stone">
+              {L({
+                en: 'Admin and staff access needs an internet connection and a staff account. There is no local passcode.',
+                ar: 'يحتاج دخول الإدارة والفريق إلى اتصال بالإنترنت وحساب فريق. لا يوجد رمز محلي.',
+              })}
+            </p>
           </form>
-        ) : (
-          <form onSubmit={submitCode} className="w-full max-w-sm rounded-[24px] border border-hairline bg-white p-6">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
-              <Lock className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h1 className="mt-3 text-[18px] font-bold text-emerald">{t('admin.title')}</h1>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-stone">{t('admin.subtitle')}</p>
-
-            {accessCode() ? (
-              <>
-                <label htmlFor="admin-code" className="field-label mt-4">
-                  {t('admin.passcode')}
-                </label>
-                <input
-                  id="admin-code"
-                  type="password"
-                  value={code}
-                  onChange={(event) => {
-                    setCode(event.target.value);
-                    setCodeError(false);
-                  }}
-                  placeholder={t('admin.passcodePlaceholder')}
-                  className="input-field"
-                  autoComplete="current-password"
-                />
-                {codeError && (
-                  <p role="alert" className="mt-2 text-[11px] text-terracotta">
-                    {t('admin.wrong')}
-                  </p>
-                )}
-                <button type="submit" className="btn-primary mt-4 w-full">
-                  {t('admin.unlock')}
-                </button>
-              </>
-            ) : (
-              <p role="alert" className="mt-4 rounded-xl border border-terracotta/25 bg-terracotta/5 p-3 text-[11px] leading-relaxed text-terracotta">
-                {t('admin.localDisabled')}
-              </p>
-            )}
-
-            {isCloudEnabled ? (
-              <button
-                type="button"
-                onClick={() => setUseLocal(false)}
-                className="mt-3 text-[10.5px] font-semibold text-emerald underline underline-offset-4"
-              >
-                {t('admin.useSignIn')}
-              </button>
-            ) : null}
-            <p className="mt-3 text-[10px] leading-relaxed text-stone">{t('admin.hint')}</p>
-          </form>
-        )}
       </div>
     );
   }
+
+  const rawSection = location.pathname.replace(/^\/admin\/?/, '').split('/')[0];
+  const knownSection = (ADMIN_SECTIONS as string[]).includes(rawSection);
+  if (rawSection !== '' && !knownSection) return <Navigate to="/admin" replace />;
+  const section: AdminSection = (knownSection ? rawSection : 'overview') as AdminSection;
+  const canOpenSection = section === 'overview' || allowedTabs.includes(section);
+  if (!canOpenSection) return <Navigate to="/admin" replace />;
+  const sectionTitle = adminSectionTitle(section);
 
   const topMisses = topUnanswered(bot, 5);
 
@@ -449,6 +538,14 @@ export default function Admin() {
       .includes(orderNeedle);
   });
 
+  const ORDERS_PER_PAGE = 10;
+  const orderPageCount = Math.max(1, Math.ceil(visibleOrders.length / ORDERS_PER_PAGE));
+  const safeOrderPage = Math.min(orderPage, orderPageCount);
+  const pageOrders = visibleOrders.slice(
+    (safeOrderPage - 1) * ORDERS_PER_PAGE,
+    safeOrderPage * ORDERS_PER_PAGE,
+  );
+
   /** Exports exactly what the filter is showing, so the file matches the desk. */
   const exportInquiries = () => {
     if (visibleInquiries.length === 0) return;
@@ -482,12 +579,23 @@ export default function Admin() {
           created: order.createdAt,
           customer: order.customer.fullName,
           phone: order.customer.phone,
-          zone: order.zoneName.en,
+          fulfilment: order.fulfilment ?? 'delivery',
+          address:
+            order.fulfilment === 'pickup'
+              ? [order.pickup?.showroom, order.pickup?.date, order.pickup?.time].filter(Boolean).join(' · ')
+              : [order.delivery?.city, order.delivery?.area, order.delivery?.address]
+                  .filter(Boolean)
+                  .join(' · ') || order.zoneName.en,
+          items: order.lines
+            .map((line) => `${line.quantity}× ${line.productId}${line.options?.size ? ` (${line.options.size})` : ''}`)
+            .join('; '),
           status: order.status,
-          items: order.lines.length,
+          payment: order.paymentStatus ?? 'unpaid',
+          paidBy: order.paidBy ?? '',
           subtotal: order.subtotal,
           delivery: order.deliveryFee,
           total: order.total,
+          notes: order.customer.notes ?? '',
           source: order.sourcePage ?? '',
         })),
       ),
@@ -495,128 +603,176 @@ export default function Admin() {
   };
 
   return (
-    <div className="container-page py-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">{t('admin.title')}</p>
-          <h1 className="mt-1.5 text-[24px] font-bold text-emerald">{t('admin.subtitle')}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-[10.5px] text-stone">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
-                cloudUnlocked ? 'bg-emerald-mist text-emerald' : 'bg-sand text-stone'
-              }`}
-            >
-              {cloudUnlocked ? t('admin.liveData') : t('admin.localData')}
-            </span>
-            {syncedAt ? `${t('admin.lastSynced')} ${formatDate(syncedAt)}` : null}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {cloudUnlocked && (
-            <label className="flex items-center gap-1.5 text-[10px] text-stone">
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(event) => setAutoRefresh(event.target.checked)}
-                className="h-3 w-3 accent-emerald"
-              />
-              {t('admin.autoRefresh')}
-            </label>
-          )}
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={syncing}
-            className="btn-outline px-4 py-2 text-[11px]"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            {syncing ? t('admin.refreshing') : t('admin.refresh')}
-          </button>
-          <button type="button" onClick={exportAll} className="btn-outline px-4 py-2 text-[11px]">
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('admin.export')}
-          </button>
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 px-4 py-2 text-[11px] font-semibold text-terracotta"
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('admin.clear')}
-          </button>
-          <button type="button" onClick={() => void lock()} className="btn-primary px-4 py-2 text-[11px]">
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            {cloudUnlocked ? t('admin.signOut') : t('admin.lock')}
-          </button>
-        </div>
-      </div>
+    <div className="container-page py-6 sm:py-8">
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
+        <AdminSidebar
+          role={effectiveRole}
+          staffLabel={staffLabel}
+          onSignOut={() => void lock()}
+        />
 
-      {syncError && (
-        <p role="status" className="mt-4 rounded-xl border border-gold/30 bg-sand/60 p-3 text-[10.5px] leading-relaxed text-stone">
-          {syncError}
-        </p>
-      )}
-
-      <div className="mt-6 grid gap-3 sm:grid-cols-4">
-        {[
-          { icon: Inbox, label: t('admin.inquiries'), value: inquiries.length },
-          { icon: ShoppingBag, label: t('admin.orders'), value: orders.length },
-          { icon: Star, label: t('admin.reviews'), value: reviews.length },
-          { icon: MessageSquare, label: t('admin.unanswered'), value: bot.misses.length },
-        ].map(({ icon: Icon, label, value }) => (
-          <div key={label} className="flex items-center gap-3 rounded-2xl border border-hairline bg-white p-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sand text-gold-ink">
-              <Icon className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-[10.5px] text-stone">{label}</p>
-              <p className="text-[20px] font-bold tabular-nums text-emerald">{value}</p>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label={L({ en: 'Open admin menu', ar: 'فتح قائمة الإدارة' })}
+                aria-expanded={drawerOpen}
+                aria-controls="admin-mobile-nav"
+                className="btn-icon h-9 w-9 shrink-0 lg:hidden"
+              >
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <div className="min-w-0">
+                <p className="eyebrow">{t('admin.title')}</p>
+                <h1 className="mt-1 truncate text-[20px] font-bold text-emerald sm:text-[22px]">
+                  {L(sectionTitle)}
+                </h1>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {cloudUnlocked && (
+                <label className="flex items-center gap-1.5 text-[10px] text-stone">
+                  <input
+                    type="checkbox"
+                    checked={autoRefresh}
+                    onChange={(event) => setAutoRefresh(event.target.checked)}
+                    className="h-3 w-3 accent-emerald"
+                  />
+                  {t('admin.autoRefresh')}
+                </label>
+              )}
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                disabled={syncing}
+                className="btn-outline px-4 py-2 text-[11px]"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                {syncing ? t('admin.refreshing') : t('admin.refresh')}
+              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={exportAll}
+                  className="btn-outline px-4 py-2 text-[11px]"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('admin.export')}
+                </button>
+              )}
+              {mayDelete && (
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 px-4 py-2 text-[11px] font-semibold text-terracotta"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('admin.clear')}
+                </button>
+              )}
             </div>
           </div>
-        ))}
-      </div>
 
-      <div className="mt-6">
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { id: 'desk', label: 'Desk', count: inquiries.length + orders.length },
-            {
-              id: 'moderation',
-              label: 'Reviews & Q&A',
-              count: reviews.filter((r) => r.status === 'pending').length,
-            },
-            { id: 'storefront', label: 'Hero & Shop' },
-            { id: 'clinics', label: 'Vet Clinics' },
-            { id: 'bot', label: 'Aseel Bot', count: bot.misses.length },
-            { id: 'mascot', label: 'Mascot' },
-          ]}
-        />
-      </div>
+          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-stone">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-mist px-2 py-0.5 font-semibold text-emerald">
+              {t('admin.liveData')}
+            </span>
+            {effectiveRole && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald/25 px-2 py-0.5 font-semibold text-emerald">
+                {effectiveRole === 'admin' ? t('admin.roles.admin') : t('admin.roles.staff')}
+              </span>
+            )}
+            {syncedAt ? `${t('admin.lastSynced')} ${formatDate(syncedAt)}` : null}
+          </p>
 
-      {tab === 'moderation' && (
+          {syncError && (
+            <p role="status" className="mt-4 rounded-xl border border-gold/30 bg-sand/60 p-3 text-[10.5px] leading-relaxed text-stone">
+              {syncError}
+            </p>
+          )}
+
+          <div className="mt-5">
+            {section === 'overview' && <Overview canSeeEnquiries={canSeeEnquiries} />}
+
+      {section === 'marketing' && isOwner && (
+        <div className="mt-6">
+          <PromoManager />
+        </div>
+      )}
+
+      {section === 'newsletter' && isOwner && (
+        <div className="mt-6">
+          <NewsletterPanel />
+        </div>
+      )}
+
+      {section === 'products' && isOwner && (
+        <div className="mt-6">
+          <ProductPricing />
+        </div>
+      )}
+
+      {section === 'moderation' && (
         <div className="mt-6">
           <ModerationPanel />
         </div>
       )}
 
-      {tab === 'storefront' && (
+      {section === 'content' && isOwner && (
+        <div className="mt-6">
+          <ContentStudio />
+        </div>
+      )}
+
+      {section === 'settings' && isOwner && (
+        <div className="mt-6">
+          <StoreSettingsPanel />
+        </div>
+      )}
+
+      {section === 'analytics' && isOwner && (
+        <div className="mt-6">
+          <AnalyticsPanel />
+        </div>
+      )}
+
+      {section === 'activity' && isOwner && (
+        <div className="mt-6">
+          <ActivityLogPanel />
+        </div>
+      )}
+
+      {section === 'backup' && isOwner && (
+        <div className="mt-6">
+          <BackupPanel />
+        </div>
+      )}
+
+      {section === 'storefront' && (
         <div className="mt-6">
           <StorefrontControls />
         </div>
       )}
 
-      {tab === 'clinics' && (
-        <div className="mt-6">
-          <ClinicsManager cloudAuthorized={cloudUnlocked} />
-        </div>
+      {section === 'staff' && isOwner && (
+        <section className="mt-6">
+          <p className="eyebrow">{t('admin.title')}</p>
+          <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.roles.title')}</h2>
+          <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
+            {t('admin.roles.body')}
+          </p>
+          <div className="mt-4">
+            <StaffAccounts />
+          </div>
+        </section>
       )}
 
-      {tab === 'bot' && (
+      {section === 'bot' && (
         <section id="aseel" className="mt-6">
           <p className="eyebrow">{t('admin.aseelEyebrow')}</p>
           <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.aseelTitle')}</h2>
@@ -629,7 +785,7 @@ export default function Admin() {
         </section>
       )}
 
-      {tab === 'mascot' && (
+      {section === 'mascot' && (
         <section className="mt-6">
           <p className="eyebrow">{t('admin.mascotEyebrow')}</p>
           <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.mascotTitle')}</h2>
@@ -642,9 +798,10 @@ export default function Admin() {
         </section>
       )}
 
-      {tab === 'desk' && (
+      {section === 'desk' && (
         <>
-          <section className="mt-8" aria-labelledby="desk-inquiries">
+          {canSeeEnquiries && (
+      <section className="mt-8" aria-labelledby="desk-inquiries">
             <div className="flex items-center justify-between gap-2">
               <h2 id="desk-inquiries" className="text-[15px] font-bold text-ink">
                 {t('admin.inquiries')}
@@ -709,6 +866,7 @@ export default function Admin() {
           </ul>
         )}
       </section>
+      )}
 
       <section className="mt-8" aria-labelledby="desk-orders">
         <h2 id="desk-orders" className="text-[15px] font-bold text-ink">
@@ -759,18 +917,46 @@ export default function Admin() {
           </p>
         ) : (
           <ul className="mt-3 space-y-3">
-            {visibleOrders.map((order) => (
+            {pageOrders.map((order) => (
               <OrderCard
                 key={order.id}
                 order={order}
                 onStatus={saveOrderStatus}
                 onConfirm={confirmDraft}
+                onPayment={saveOrderPayment}
+                canManage={unlocked}
+                staffLabel={staffLabel || undefined}
+                onInvoice={setInvoiceOrder}
               />
             ))}
           </ul>
         )}
+        {orderPageCount > 1 && (
+          <div className="mt-3 flex items-center justify-center gap-2 text-[10.5px] text-stone">
+            <button
+              type="button"
+              disabled={safeOrderPage <= 1}
+              onClick={() => setOrderPage((page) => Math.max(1, page - 1))}
+              className="rounded-full border border-hairline bg-white px-3 py-1 font-semibold disabled:opacity-40"
+            >
+              {L({ en: 'Previous', ar: 'السابق' })}
+            </button>
+            <span className="tabular-nums">
+              {safeOrderPage} / {orderPageCount}
+            </span>
+            <button
+              type="button"
+              disabled={safeOrderPage >= orderPageCount}
+              onClick={() => setOrderPage((page) => Math.min(orderPageCount, page + 1))}
+              className="rounded-full border border-hairline bg-white px-3 py-1 font-semibold disabled:opacity-40"
+            >
+              {L({ en: 'Next', ar: 'التالي' })}
+            </button>
+          </div>
+        )}
       </section>
 
+      {isOwner && (<>
       <section className="mt-8" aria-labelledby="desk-reviews">
         <h2 id="desk-reviews" className="text-[15px] font-bold text-ink">
           {t('admin.reviews')}
@@ -860,13 +1046,29 @@ export default function Admin() {
           </ul>
         )}
       </section>
+      </>)}
         </>
       )}
 
-      <p className="mt-8 flex items-start gap-2 rounded-xl border border-gold/30 bg-sand/60 p-3 text-[10.5px] leading-relaxed text-stone">
-        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
-        {t('admin.hint')}
-      </p>
+            <p className="mt-8 flex items-start gap-2 rounded-xl border border-gold/30 bg-sand/60 p-3 text-[10.5px] leading-relaxed text-stone">
+              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
+              {t('admin.hint')}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {invoiceOrder && (
+        <InvoiceDialog order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
+      )}
+
+      <AdminDrawer
+        open={drawerOpen}
+        role={effectiveRole}
+        staffLabel={staffLabel}
+        onClose={() => setDrawerOpen(false)}
+        onSignOut={() => void lock()}
+      />
     </div>
   );
 }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 import { useLocation } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
-import BirdAvatar from './BirdAvatar';
 import {
   ANIMATION_PRIORITY,
   bubbleClip,
@@ -96,8 +95,10 @@ function disposeGltfScene(root: Group): void {
 }
 
 /**
- * Aseel's fixed storefront launcher. Three.js and the GLB load on demand; the
- * inline SVG remains visible until a real 3D frame is ready or if loading fails.
+ * Aseel's fixed storefront launcher. Three.js and the GLB load on demand and
+ * the launcher stays invisible until a real 3D frame is ready. There is no
+ * fallback graphic: if the model fails, the bird is simply not shown, and the
+ * floating WhatsApp button keeps its normal corner.
  */
 export default function BirdBotAssistant() {
   const { pathname } = useLocation();
@@ -391,6 +392,9 @@ export default function BirdBotAssistant() {
   // original SVG mascot. Only the shell moves; the existing GLB/chat stay intact.
   useEffect(() => {
     if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled || chatOpen) return;
+    // Nothing moves or measures before the model has produced a real frame.
+    // A failed load keeps the launcher hidden for good.
+    if (!threeReady || threeFailed) return;
     const el = launcherRef.current;
     if (!el) return;
 
@@ -1237,15 +1241,8 @@ export default function BirdBotAssistant() {
     x = first.point.x;
     y = first.point.y;
     place();
-    // The entrance flight starts on the far side and lands on the real perch,
-    // so an Arabic (RTL) page arrives at its mirrored left-hand home too. A
-    // hidden perch (no legal gap) skips the show entirely.
-    if (mountPolicy.travel && !first.hidden) {
-      x = mountPolicy.corner === 'bottom-left' ? window.innerWidth - size() - 22 : 22;
-      y = laneY(1);
-      place();
-      flyTo(first.point, 1550);
-    }
+    // The reveal is a short fade in the home perch itself, not an entrance
+    // flight: a fully loaded bird simply appears where it will stay.
     // There is deliberately no "park at home anyway" path: if the page leaves
     // no legal perch at any pose, the bird hides (perchAtHome hides it) rather
     // than resting on a card or a control.
@@ -1360,7 +1357,7 @@ export default function BirdBotAssistant() {
       el.style.transform = '';
       el.style.removeProperty('--bird-facing');
     };
-  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, chatOpen, showBubble, lang]);
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, chatOpen, showBubble, lang, threeReady, threeFailed]);
 
   // Three.js is dynamically imported and the model is fetched only on the
   // storefront. Rendering is capped at 24 fps and halted when hidden or chatting.
@@ -2007,14 +2004,18 @@ export default function BirdBotAssistant() {
   };
 
   if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled) return null;
+  // No static icon, placeholder or spinner: the launcher exists but stays
+  // invisible until the GLB has rendered its first real frame.
+  const revealed = threeReady && !threeFailed;
 
   return (
     <>
       {/* The bird is the launcher, so a page with no legal perch must not take
           the chat away with it. This chip is placed by the same rules and only
           appears in a genuine gap; when the page offers no legal pixel at all
-          it is not rendered rather than laid over a card or a control. */}
-      {!chatOpen && birdHidden && miniLauncher && (
+          it is not rendered rather than laid over a card or a control. It is
+          also withheld until the 3D model is on screen. */}
+      {revealed && !chatOpen && birdHidden && miniLauncher && (
         <button
           type="button"
           className="birdbot-mini"
@@ -2033,9 +2034,8 @@ export default function BirdBotAssistant() {
       )}
       <div
         ref={launcherRef}
-        className={`birdbot-launcher${chatOpen ? ' is-chat-open' : ''}`}
-        aria-hidden={chatOpen ? true : undefined}
-        data-three-fallback={threeFailed ? 'true' : 'false'}
+        className={`birdbot-launcher${revealed ? ' is-revealed' : ''}${chatOpen ? ' is-chat-open' : ''}`}
+        aria-hidden={chatOpen || !revealed ? true : undefined}
       >
         <button
           type="button"
@@ -2068,19 +2068,16 @@ export default function BirdBotAssistant() {
           aria-label={t('mascot.aria')}
           aria-expanded={chatOpen}
           aria-controls="aseel-panel"
-          tabIndex={chatOpen ? -1 : 0}
+          tabIndex={chatOpen || !revealed ? -1 : 0}
         >
-          <span className={`birdbot-svg${threeReady && !threeFailed ? ' is-hidden' : ''}`}>
-            <BirdAvatar className="h-full w-full" idPrefix="birdbot-fallback" decorative />
-          </span>
           <canvas
             ref={canvasRef}
-            className={`birdbot-canvas${threeReady && !threeFailed ? ' is-ready' : ''}`}
+            className={`birdbot-canvas${revealed ? ' is-ready' : ''}`}
             aria-hidden="true"
           />
           <span className="birdbot-shadow" aria-hidden="true" />
         </button>
-        {bubble && !chatOpen && (
+        {bubble && !chatOpen && revealed && (
           <button
             type="button"
             className={`birdbot-bubble birdbot-bubble-${bubbleSide}`}

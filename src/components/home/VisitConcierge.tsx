@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Clock, MapPin, Navigation, Phone, Stethoscope, Truck } from 'lucide-react';
+import { Clock, MapPin, Navigation, Phone, Truck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { deliveryZones } from '../../data/content';
 import { formatSAR } from '../../lib/format';
@@ -105,19 +105,11 @@ export default function VisitConcierge() {
                     href={SHOWROOM_MAPS}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-gold/35 bg-emerald-deep/55 px-4 py-2.5 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-emerald-deep"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-gold/35 bg-emerald-deep/55 px-4 py-2.5 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-emerald-deep sm:col-span-2"
                   >
                     <Navigation className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                     <span>{t('visit.mapCta')}</span>
                   </a>
-
-                  <Link
-                    to="/clinics"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-emerald-deep/75 px-4 py-2.5 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-emerald-deep"
-                  >
-                    <Stethoscope className="h-4 w-4 shrink-0 text-gold-soft" aria-hidden="true" />
-                    <span>{t('nav.clinics')}</span>
-                  </Link>
                 </div>
               </div>
 

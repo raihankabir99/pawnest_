@@ -1,0 +1,26 @@
+# Phase 1.2 migration results — disposable PostgreSQL 17.12 + Supabase-compatible stub
+# Full Supabase CLI stack was NOT started (Docker/Podman unavailable). See environment.md.
+[2026-12-16T12:29:49.877Z] PostgreSQL server_version=17.12
+[2026-12-16T12:29:49.878Z] PostgreSQL version=PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[2026-12-16T12:29:49.951Z] OK bootstrap_supabase_stub.sql (73 ms)
+[2026-12-16T12:29:49.951Z] Migration count discovered=14
+[2026-12-16T12:29:50.016Z] OK 20261201090000_pawnest_schema.sql (65 ms)
+[2026-12-16T12:29:50.023Z] OK 20261201091000_bot_miss_upsert.sql (7 ms)
+[2026-12-16T12:29:50.038Z] OK 20261207120000_mascot_config.sql (14 ms)
+[2026-12-16T12:29:50.047Z] OK 20261207130000_bot_security_and_sync.sql (9 ms)
+[2026-12-16T12:29:50.082Z] OK 20261207140000_storefront_features.sql (34 ms)
+[2026-12-16T12:29:50.092Z] OK 20261208050000_vet_clinics_verification_hardening.sql (9 ms)
+[2026-12-16T12:29:50.106Z] OK 20261212150000_order_fulfilment_and_payment.sql (13 ms)
+[2026-12-16T12:29:50.133Z] OK 20261212180000_two_role_access.sql (26 ms)
+[2026-12-16T12:29:50.173Z] OK 20261212200000_promotions_and_discounts.sql (39 ms)
+[2026-12-16T12:29:50.191Z] OK 20261213090000_server_pricing_and_promo_security.sql (17 ms)
+[2026-12-16T12:29:50.218Z] OK 20261214120000_newsletter_subscriptions.sql (26 ms)
+[2026-12-16T12:29:50.250Z] OK 20261214130000_content_and_system.sql (31 ms)
+[2026-12-16T12:29:50.370Z] OK 20261215090000_catalog_and_hybrid_inventory.sql (119 ms)
+[2026-12-16T12:29:50.373Z] Captured 5 pre-Migration-2 replaced function definitions.
+[2026-12-16T12:29:50.389Z] OK 20261215091000_catalog_server_pricing_and_orders.sql (15 ms)
+[2026-12-16T12:29:50.389Z] Applied 14/14 migrations in sorted order on PostgreSQL stub.
+[2026-12-16T12:29:50.389Z] NOT EXECUTED: Supabase schema cache reload (no PostgREST/API layer).
+[2026-12-16T12:29:50.389Z] NOT EXECUTED: real Supabase Auth user provisioning/GoTrue, PostgREST, Storage API, Edge Runtime.
+[2026-12-16T12:29:50.389Z] WARNING: storage/API behavior is simulated by SQL roles and stub auth/storage objects only.
+[2026-12-16T12:29:50.393Z] PASS all 11 new catalog/inventory tables have RLS enabled: enabled=11/11

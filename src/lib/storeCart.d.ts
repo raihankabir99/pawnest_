@@ -17,6 +17,7 @@ export function calculateCartSummary(
   bundleCart: CartBundleLine[],
   catalogProducts: Product[],
   royalBundle?: { id: string; price: number } | null,
+  priceOf?: (product: Product) => number,
 ): {
   cartCount: number;
   cartItemsSubtotal: number;

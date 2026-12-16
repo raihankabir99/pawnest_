@@ -45,7 +45,6 @@ export function reconcileFiltersForSpecies(nextSpecies, state, catalogProducts, 
       group: 'all',
       categories: [],
       sizes: [...state.sizes],
-      brands: [],
       maxPrice: maxBound,
       inStockOnly: false,
     };
@@ -55,7 +54,6 @@ export function reconcileFiltersForSpecies(nextSpecies, state, catalogProducts, 
     productMatchesSpecies(product, nextSpecies, nextGroup),
   );
   const validCategories = new Set(scopedProducts.map((product) => product.category));
-  const validBrands = new Set(scopedProducts.map((product) => product.brand));
   const allowsSizes = speciesSupportsSizes(nextSpecies, catalogProducts);
 
   return {
@@ -63,7 +61,6 @@ export function reconcileFiltersForSpecies(nextSpecies, state, catalogProducts, 
     group: nextGroup,
     categories: state.categories.filter((category) => validCategories.has(category)),
     sizes: allowsSizes ? [...state.sizes] : [],
-    brands: state.brands.filter((brand) => validBrands.has(brand)),
     maxPrice: typeof state.maxPrice === 'number' ? Math.min(state.maxPrice, maxBound) : maxBound,
     inStockOnly: Boolean(state.inStockOnly),
   };
@@ -74,7 +71,6 @@ export function buildActiveFilterChips({
   group,
   categories,
   sizes,
-  brands,
   maxPrice,
   maxBound,
   inStockOnly,
@@ -95,9 +91,6 @@ export function buildActiveFilterChips({
     chips.push({ id: `size:${size}`, kind: 'size', value: size });
   }
   if (species !== 'birds') {
-    for (const brand of brands) {
-      chips.push({ id: `brand:${brand}`, kind: 'brand', value: brand });
-    }
     if (typeof maxPrice === 'number' && maxPrice < maxBound) {
       chips.push({ id: `price:${maxPrice}`, kind: 'price', value: String(maxPrice) });
     }
@@ -123,11 +116,6 @@ export function removeActiveFilterChip(state, chip, maxBound) {
       return {
         ...state,
         sizes: state.sizes.filter((item) => item !== chip.value),
-      };
-    case 'brand':
-      return {
-        ...state,
-        brands: state.brands.filter((item) => item !== chip.value),
       };
     case 'price':
       return { ...state, maxPrice: maxBound };

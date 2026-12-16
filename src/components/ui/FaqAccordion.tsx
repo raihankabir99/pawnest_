@@ -8,12 +8,15 @@ import {
   Eye,
   FileText,
   Fish,
+  HelpCircle,
   MessageCircle,
   PackageCheck,
   Sun,
   type LucideIcon,
 } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
+import { useFaqs } from '../../lib/contentCms';
+import { visibleFaqs } from '../../lib/contentRules.mjs';
 import {
   SHOWROOM,
   SHOWROOM_HOURS_FRIDAY_VALUE,
@@ -145,7 +148,7 @@ export const STOREFRONT_FAQS: FaqEntry[] = [
       ar: 'كيف يمكنني التواصل مع PawNest للمساعدة؟',
     },
     answer: {
-      en: `You can reach our Al Hofuf care desk on WhatsApp (${SHOWROOM.whatsapp.display}), by phone (${SHOWROOM.phone.local}), via email (${SHOWROOM.email}), or through the Visit Us booking page. For in-person veterinary checkups, you can also browse our verified Vet Clinics directory.`,
+      en: `You can reach our Al Hofuf care desk on WhatsApp (${SHOWROOM.whatsapp.display}), by phone (${SHOWROOM.phone.local}), via email (${SHOWROOM.email}), or through the Visit Us booking page.`,
       ar: `يمكنك التواصل مع فريق العناية في الهفوف عبر واتساب (${SHOWROOM.whatsapp.display})، أو الاتصال على (${SHOWROOM.phone.local})، أو البريد الإلكتروني (${SHOWROOM.email})، أو عبر نموذج المواعيد في صفحة زورونا، كما يمكنك تصفّح دليل العيادات البيطرية الموثّقة للفحوصات الحضورية.`,
     },
   },
@@ -157,10 +160,24 @@ interface Props {
   headingAs?: 'h2' | 'h3';
 }
 
+const ICON_BY_ID = new Map<string, LucideIcon>(STOREFRONT_FAQS.map((faq) => [faq.id, faq.Icon]));
+
 export default function FaqAccordion({ id = 'faq', className = '', headingAs = 'h3' }: Props) {
   const { t, L } = useLocale();
   const baseId = useId();
   const [openId, setOpenId] = useState<string | null>(STOREFRONT_FAQS[0].id);
+  const cmsFaqs = useFaqs();
+  // Published CMS entries replace the shipped list; drafts never reach visitors.
+  const published = visibleFaqs(cmsFaqs);
+  const entries: FaqEntry[] =
+    published.length > 0
+      ? published.map((entry) => ({
+          id: entry.id,
+          Icon: ICON_BY_ID.get(entry.id) ?? HelpCircle,
+          question: { en: entry.question.en, ar: entry.question.ar ?? entry.question.en },
+          answer: { en: entry.answer.en, ar: entry.answer.ar ?? entry.answer.en },
+        }))
+      : STOREFRONT_FAQS;
 
   const SectionHeadingTag = headingAs;
   const QuestionHeadingTag = headingAs === 'h2' ? 'h3' : 'h4';
@@ -181,7 +198,7 @@ export default function FaqAccordion({ id = 'faq', className = '', headingAs = '
       </div>
 
       <div className="mt-7 divide-y divide-hairline overflow-hidden rounded-[22px] border border-hairline bg-white">
-        {STOREFRONT_FAQS.map((item) => {
+        {entries.map((item) => {
           const isOpen = openId === item.id;
           const buttonId = `${baseId}-btn-${item.id}`;
           const panelId = `${baseId}-panel-${item.id}`;

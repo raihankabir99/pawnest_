@@ -1,0 +1,17 @@
+-- OK bootstrap_supabase_stub.sql
+-- OK 20261201090000_pawnest_schema.sql
+-- OK 20261201091000_bot_miss_upsert.sql
+-- OK 20261207120000_mascot_config.sql
+-- OK 20261207130000_bot_security_and_sync.sql
+-- OK 20261207140000_storefront_features.sql
+-- OK 20261208050000_vet_clinics_verification_hardening.sql
+-- OK 20261212150000_order_fulfilment_and_payment.sql
+-- OK 20261212180000_two_role_access.sql
+-- OK 20261212200000_promotions_and_discounts.sql
+-- OK 20261213090000_server_pricing_and_promo_security.sql
+-- OK 20261214120000_newsletter_subscriptions.sql
+-- OK 20261214130000_content_and_system.sql
+-- OK 20261215090000_catalog_and_hybrid_inventory.sql
+-- OK 20261215091000_catalog_server_pricing_and_orders.sql
+-- OK reapply 20261215091000_catalog_server_pricing_and_orders.sql after rollback
+-- valid quote after reapply: ok=true

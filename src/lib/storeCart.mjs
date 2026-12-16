@@ -34,14 +34,20 @@ export function applyToggleWishlist(wishlist, type, id) {
   };
 }
 
-export function calculateCartSummary(cart, bundleCart, catalogProducts, royalBundle) {
+/**
+ * Totals for the bag. `priceOf` supplies today's selling price, which may be
+ * below the catalogue price while a product discount is live.
+ */
+export function calculateCartSummary(cart, bundleCart, catalogProducts, royalBundle, priceOf) {
+  const unitPrice = (product) =>
+    typeof priceOf === 'function' ? Math.max(0, Number(priceOf(product)) || 0) : product.price;
   let count = 0;
   let itemsSubtotal = 0;
   for (const line of cart) {
     const product = catalogProducts.find((item) => item.id === line.productId);
     if (!product) continue;
     count += line.quantity;
-    itemsSubtotal += product.price * line.quantity;
+    itemsSubtotal += unitPrice(product) * line.quantity;
   }
 
   let bundlesTotal = 0;

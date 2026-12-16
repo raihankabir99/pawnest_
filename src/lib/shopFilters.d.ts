@@ -5,7 +5,6 @@ export interface ShopFilterState {
   group: AccessoryGroup | 'all';
   categories: CategoryId[];
   sizes: BirdSize[];
-  brands: string[];
   maxPrice: number;
   inStockOnly: boolean;
   query?: string;
@@ -16,7 +15,6 @@ export type ActiveFilterChip =
   | { id: string; kind: 'group'; value: AccessoryGroup }
   | { id: string; kind: 'category'; value: CategoryId }
   | { id: string; kind: 'size'; value: BirdSize }
-  | { id: string; kind: 'brand'; value: string }
   | { id: string; kind: 'price'; value: string }
   | { id: string; kind: 'inStock'; value: 'true' };
 

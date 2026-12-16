@@ -40,7 +40,7 @@ where email = 'owner@pawnest.sa';
 Create the user in Authentication → Users first, then run the statement. Sign in
 at `/admin` with that email and password; the desk shows **Live — shared
 database** once the session is active. Without Supabase (or without signing in)
-the desk falls back to the local passcode and the on-device cache.
+the desk stays on the on-device cache only.
 
 ## 3. Configure the storefront
 
@@ -51,8 +51,6 @@ VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<anon public key>
 # Optional: route submissions through the Edge Function instead of direct inserts
 VITE_PAWNEST_SUBMIT_ENDPOINT=https://<project-ref>.supabase.co/functions/v1/paw-nest-intake
-# Optional: local-only desk passcode (defaults to the demo code)
-VITE_ADMIN_PASSCODE=<choose-one>
 ```
 
 Only the anon key is shipped to the browser. The service-role key lives in the

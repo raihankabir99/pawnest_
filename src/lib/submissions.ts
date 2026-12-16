@@ -12,9 +12,10 @@
  * the browser comes back online or the next submission succeeds.
  */
 import type { FollowUpRequest, Inquiry, StoredOrder } from '../types';
+import { databaseBundleLines, databaseOrderLines } from './orderWorkflow.mjs';
 import { STORAGE_KEYS, driver } from './persistence';
-import { uuid } from './ids';
-import { SUPABASE_URL, isSupabaseConfigured, supabase } from './supabase';
+import { recordDatabaseId } from './orderIdentity.mjs';
+import { isSupabaseConfigured, supabase } from './supabase';
 
 export type SubmissionTransport = 'endpoint' | 'supabase' | 'fallback';
 export interface SubmissionResult {
@@ -27,14 +28,14 @@ export interface SubmissionResult {
   reference?: string;
   /** Whether the failure is worth retrying on the next flush, e.g. a network drop or a 5xx/429. */
   retryable?: boolean;
+  /** `reference_taken`: the database already holds this order reference. */
+  code?: 'reference_taken';
 }
 
 export type SubmissionKind =
   | 'inquiry'
   | 'order_draft'
-  | 'newsletter'
-  | 'follow_up'
-  | 'stock_sync';
+  | 'follow_up';
 
 interface SubmissionConfig {
   endpoint: string | null;
@@ -165,13 +166,16 @@ function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unkn
   if (kind === 'order_draft') {
     const order = payload as StoredOrder;
     return {
-      id: order.id ?? uuid(),
+      // `databaseId` is the persisted UUID primary key; local `id` stays for
+      // device-local lookups and is never sent to the uuid column.
+      id: recordDatabaseId(order),
       reference_code: order.reference,
       customer_name: clean(order.customer.fullName, 120),
       customer_phone: normalisePhone(order.customer.phone),
       delivery_zone: order.zoneName.en,
       items_json: {
-        lines: order.lines,
+        lines: databaseOrderLines(order.lines),
+        bundleLines: databaseBundleLines(order.bundleLines ?? []),
         deliveryFee: order.deliveryFee,
         total: order.total,
         zoneId: order.zoneId,
@@ -179,24 +183,36 @@ function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unkn
       },
       subtotal: order.subtotal,
       notes: order.customer.notes ? clean(order.customer.notes) : null,
+      // Fulfilment and money are stored as real columns, not only inside the
+      // JSON blob, so the desk can filter and export them.
+      fulfilment_method: order.fulfilment ?? 'delivery',
+      delivery_city: order.delivery?.city ? clean(order.delivery.city, 120) : null,
+      delivery_area: order.delivery?.area ? clean(order.delivery.area, 120) : null,
+      delivery_address: order.delivery?.address ? clean(order.delivery.address, 500) : null,
+      pickup_showroom: order.pickup?.showroom ? clean(order.pickup.showroom, 200) : null,
+      pickup_date: order.pickup?.date || null,
+      pickup_time: order.pickup?.time ? clean(order.pickup.time, 40) : null,
+      delivery_fee: order.deliveryFee,
+      discount_amount: order.discountAmount ?? 0,
+      // The code, its percentage and the part of the bag it touched are frozen
+      // with the order, so a later edit to the rule never changes history.
+      promo_code: order.promoCode ?? null,
+      promo_percent: order.promoPercent ?? 0,
+      eligible_subtotal: order.eligibleSubtotal ?? 0,
+      price_snapshot: order.priceSnapshot ?? [],
+      total: order.total,
       // Customer paths only ever create a draft or record the handoff; staff
       // confirmation is a separate, authenticated update.
       status: order.status === 'sent_whatsapp' ? 'sent_whatsapp' : 'draft',
+      // A customer can never write the payment fields.
+      payment_status: 'unpaid',
       source_page: order.sourcePage ? clean(order.sourcePage, 200) : null,
-    };
-  }
-  if (kind === 'newsletter') {
-    const input = payload as { email: string; source_page?: string };
-    return {
-      id: input.email ?? '' ? uuid() : uuid(),
-      email: clean(input.email, 200).toLowerCase(),
-      source_page: input.source_page ? clean(input.source_page, 200) : null,
     };
   }
   if (kind === 'follow_up') {
     const followUp = payload as FollowUpRequest;
     return {
-      id: followUp.id ?? uuid(),
+      id: recordDatabaseId(followUp),
       name: clean(followUp.name, 120),
       phone: normalisePhone(followUp.phone),
       channel: followUp.channel,
@@ -204,12 +220,7 @@ function payloadFor(kind: SubmissionKind, payload: unknown): Record<string, unkn
       reference_code: followUp.reference ? clean(followUp.reference, 40) : null,
     };
   }
-  const order = payload as StoredOrder;
-  return {
-    id: order.id ?? uuid(),
-    reference_code: order.reference,
-    lines: order.lines,
-  };
+  return {};
 }
 
 function tableFor(kind: SubmissionKind): string | null {
@@ -218,8 +229,6 @@ function tableFor(kind: SubmissionKind): string | null {
       return 'inquiries';
     case 'order_draft':
       return 'order_drafts';
-    case 'newsletter':
-      return 'newsletter_signups';
     case 'follow_up':
       return 'follow_up_requests';
     default:
@@ -227,17 +236,9 @@ function tableFor(kind: SubmissionKind): string | null {
   }
 }
 
-/**
- * The intake URL: the configured endpoint, or — for the events that only the
- * Edge Function handles (a confirmed order's stock hook) — the function that
- * ships with the Supabase project.
- */
-function endpointFor(kind: SubmissionKind): string | null {
-  if (config.endpoint) return config.endpoint;
-  if (kind === 'stock_sync' && SUPABASE_URL) {
-    return `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/paw-nest-intake`;
-  }
-  return null;
+/** The intake URL, only when explicitly configured. There is no dormant function fallback. */
+function endpointFor(_kind: SubmissionKind): string | null {
+  return config.endpoint;
 }
 
 async function postEndpoint(
@@ -286,6 +287,31 @@ async function postEndpoint(
   }
 }
 
+/** Columns added by the fulfilment/payment migration. */
+const NEW_ORDER_COLUMNS = [
+  'fulfilment_method',
+  'delivery_city',
+  'delivery_area',
+  'delivery_address',
+  'pickup_showroom',
+  'pickup_date',
+  'pickup_time',
+  'delivery_fee',
+  'discount_amount',
+  'promo_code',
+  'promo_percent',
+  'eligible_subtotal',
+  'price_snapshot',
+  'total',
+  'payment_status',
+];
+
+function withoutNewOrderColumns(row: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...row };
+  for (const key of NEW_ORDER_COLUMNS) delete next[key];
+  return next;
+}
+
 async function insertSupabase(
   kind: SubmissionKind,
   payload: unknown,
@@ -297,10 +323,40 @@ async function insertSupabase(
     // No `.select()`: the anon role may INSERT but not read these tables, and a
     // RETURNING clause would be denied by RLS. The key is generated here.
     const { error } = await supabase.from(table).insert(row);
-          if (error) {
-      // A retried draft already stored under the same reference/id is a success.
+    if (error) {
       if (error.code === '23505') {
+        // The same draft retried under its own id is already stored: a success.
+        // A clash on `reference_code` is a different order holding this number,
+        // so this draft was NOT saved and must not be reported as saved.
+        if (kind === 'order_draft' && isReferenceConflict(error)) {
+          return {
+            transport: 'supabase',
+            ok: false,
+            error: 'reference_taken',
+            code: 'reference_taken',
+            retryable: false,
+          };
+        }
         return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
+      }
+      // The database may not have the newer columns yet. The order is still
+      // recorded in full inside `items_json`, so retry without them instead of
+      // losing the handoff.
+      if (kind === 'order_draft' && (error.code === 'PGRST204' || /column/i.test(error.message))) {
+        const legacy = await supabase.from(table).insert(withoutNewOrderColumns(row));
+        if (!legacy.error) return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
+        if (legacy.error.code === '23505') {
+          if (isReferenceConflict(legacy.error)) {
+            return {
+              transport: 'supabase',
+              ok: false,
+              error: 'reference_taken',
+              code: 'reference_taken',
+              retryable: false,
+            };
+          }
+          return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
+        }
       }
       return { transport: 'supabase', ok: false, error: error.message, retryable: false };
     }
@@ -309,6 +365,10 @@ async function insertSupabase(
     const message = error instanceof Error ? error.message : 'Insert failed';
     return { transport: 'supabase', ok: false, error: message, retryable: true };
   }
+}
+
+function isReferenceConflict(error: { message?: string; details?: string; hint?: string }): boolean {
+  return /reference_code/i.test(`${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`);
 }
 
 function isRetryableStatusCode(status: number): boolean {
@@ -369,42 +429,57 @@ export async function submitInquiry(inquiry: Inquiry): Promise<SubmissionResult>
 }
 
 export function submitOrderDraft(order: StoredOrder): Promise<SubmissionResult> {
+  if (!recordDatabaseId(order)) {
+    return Promise.resolve({
+      transport: 'fallback',
+      ok: false,
+      error: 'Order databaseId must be a valid UUID',
+      retryable: false,
+    });
+  }
   return deliver('order_draft', order);
 }
 
-interface NewsletterRecord {
-  email: string;
-  createdAt: string;
-  sourcePage: string | null;
-}
-
-/** The footer promise says “saved on this device” — so it really is. */
-function cacheNewsletter(email: string, sourcePage?: string): void {
-  const normalised = email.trim().toLowerCase();
-  const existing = driver.read<NewsletterRecord[]>(STORAGE_KEYS.newsletters, []);
-  if (Array.isArray(existing) && existing.some((entry) => entry.email === normalised)) return;
-  const record: NewsletterRecord = {
-    email: normalised,
-    createdAt: new Date().toISOString(),
-    sourcePage: sourcePage ? sourcePage.slice(0, 200) : null,
-  };
-  driver.write(STORAGE_KEYS.newsletters, [record, ...(Array.isArray(existing) ? existing : [])].slice(0, 200));
-}
-
-export function submitNewsletter(email: string, sourcePage?: string): Promise<SubmissionResult> {
-  if (!isValidEmail(email)) {
-    return Promise.resolve({ transport: 'fallback', ok: false, error: 'Invalid email address' });
+/**
+ * Pushes corrected details for an order the customer already handed off.
+ *
+ * The database function only touches the customer-editable fields of an unpaid
+ * order whose phone matches; it never accepts a price or a total. `false` means
+ * the change stayed on this device.
+ */
+export async function syncOrderDetails(order: StoredOrder): Promise<boolean> {
+  if (!supabase || !isSupabaseConfigured) return false;
+  try {
+    const { data, error } = await supabase.rpc('update_order_details', {
+      p_reference: order.reference,
+      p_phone: order.customer.phone,
+      p_payload: {
+        customer_name: clean(order.customer.fullName, 120),
+        notes: order.customer.notes ? clean(order.customer.notes) : null,
+        fulfilment: order.fulfilment ?? 'delivery',
+        delivery: order.delivery ?? null,
+        pickup: order.pickup ?? null,
+        zone_id: order.zoneId,
+        zone_name: order.zoneName.en,
+      },
+    });
+    if (error) return false;
+    return data !== false;
+  } catch {
+    return false;
   }
-  cacheNewsletter(email, sourcePage);
-  return deliver('newsletter', { email, source_page: sourcePage });
 }
 
 export function submitFollowUp(followUp: FollowUpRequest): Promise<SubmissionResult> {
+  if (!recordDatabaseId(followUp)) {
+    return Promise.resolve({
+      transport: 'fallback',
+      ok: false,
+      error: 'Follow-up databaseId must be a valid UUID',
+      retryable: false,
+    });
+  }
   return deliver('follow_up', followUp);
-}
-
-export function submitStockSync(order: StoredOrder): Promise<SubmissionResult> {
-  return deliver('stock_sync', order);
 }
 
 /** Flushes queued submissions; called once on boot from `App.tsx`. */

@@ -1,0 +1,27 @@
+# Phase 1.3 changed and new files (unrelated pre-existing working-tree changes preserved)
+
+Modified source/test files:
+src/types/index.ts
+src/lib/orders.ts
+src/lib/commerce.ts
+src/lib/submissions.ts
+src/lib/cloud.ts
+src/lib/orderReadback.mjs
+src/lib/catalogInventoryFixes.test.mjs
+
+New source/test files:
+src/lib/orderIdentity.mjs
+src/lib/orderIdentity.d.mts
+src/lib/orderIdentity.test.mjs
+
+New evidence files:
+docs/phase-1.3-evidence/REPORT.md
+docs/phase-1.3-evidence/uuid-fix.md
+docs/phase-1.3-evidence/stock-sync-audit.md
+docs/phase-1.3-evidence/test-results.log
+docs/phase-1.3-evidence/typecheck.log
+docs/phase-1.3-evidence/build.log
+docs/phase-1.3-evidence/git-diff-check.log
+docs/phase-1.3-evidence/changed-files.txt
+docs/phase-1.3-evidence/database-integration-tests.log
+docs/phase-1.3-evidence/staging-uuid-stock-tests.mjs

@@ -1,7 +1,9 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Clock } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
-import { articleById, articles } from '../data/articles';
+import { articles } from '../data/articles';
+import { useCmsArticles } from '../lib/contentCms';
+import { isArticleLive } from '../lib/contentRules.mjs';
 import { birdById } from '../data/birds';
 import { productById } from '../data/products';
 import { formatSAR } from '../lib/format';
@@ -12,8 +14,14 @@ import Arrow from '../components/ui/Arrow';
 
 export default function CareArticle() {
   const { slug = '' } = useParams();
-  const article = articleById(slug);
   const { t, L, lang } = useLocale();
+  const cms = useCmsArticles();
+  const cmsSlugs = new Set(cms.map((item) => item.slug));
+  const liveArticles = [
+    ...cms.filter((item) => isArticleLive(item)),
+    ...articles.filter((item) => !cmsSlugs.has(item.slug)),
+  ];
+  const article = liveArticles.find((item) => item.slug === slug || item.id === slug);
 
   const relatedBirds = (article?.relatedBirdIds ?? [])
     .map((id) => birdById(id))
@@ -21,7 +29,7 @@ export default function CareArticle() {
   const relatedProducts = (article?.relatedProductIds ?? [])
     .map((id) => productById(id))
     .filter((product): product is NonNullable<typeof product> => Boolean(product));
-  const sortedArticles = [...articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const sortedArticles = [...liveArticles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const more = article ? sortedArticles.filter((item) => item.id !== article.id).slice(0, 3) : [];
 
   const sectionArticles = article ? sortedArticles.filter((item) => item.category.en === article.category.en && item.id !== article.id) : [];
