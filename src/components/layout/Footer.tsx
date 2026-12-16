@@ -66,6 +66,7 @@ export default function Footer() {
             <ul className="mt-4 space-y-2.5 text-[12px] text-ivory/70">
               <li><Link to="/birds" className="transition hover:text-gold-soft">{t('nav.birds')}</Link></li>
               <li><Link to="/journal" className="transition hover:text-gold-soft">{t('nav.journal')}</Link></li>
+              <li><Link to="/gallery" className="transition hover:text-gold-soft">{t('nav.gallery')}</Link></li>
               <li><Link to="/about" className="transition hover:text-gold-soft">{t('nav.about')}</Link></li>
               <li><Link to="/about#faq" className="transition hover:text-gold-soft">{t('footer.faq')}</Link></li>
               <li><Link to="/contact" className="transition hover:text-gold-soft">{t('nav.contact')}</Link></li>

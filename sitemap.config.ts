@@ -12,6 +12,7 @@ const MAIN_ROUTES = [
   '/about',
   '/contact',
   '/journal',
+  '/gallery',
 ];
 
 const DETAIL_ROUTES = [

@@ -43,6 +43,12 @@
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>
+    <loc>https://pawnest.example/gallery</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
     <loc>https://pawnest.example/journal</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>

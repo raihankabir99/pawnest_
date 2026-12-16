@@ -12,6 +12,8 @@ interface Props {
   height?: number;
   style?: CSSProperties;
   ariaHidden?: boolean;
+  /** Lets a card swap to its own graceful fallback when an image fails to load. */
+  onError?: () => void;
 }
 
 function variant(src: string, width: number): string {
@@ -32,6 +34,7 @@ export default function ResponsiveImage({
   height,
   style,
   ariaHidden,
+  onError,
 }: Props) {
   const meta = imageManifest[src];
   const dimensions = {
@@ -55,6 +58,7 @@ export default function ResponsiveImage({
       {...({ fetchpriority: priority ? 'high' : 'auto' } as Record<string, string>)}
       className={className}
       style={style}
+      onError={onError}
     />
   );
 }

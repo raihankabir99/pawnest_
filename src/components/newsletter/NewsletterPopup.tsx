@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
@@ -16,12 +16,18 @@ import NewsletterForm from './NewsletterForm';
 
 const HIDDEN_PREFIXES = ['/admin', '/unsubscribe', '/cart'];
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), input:not([type="hidden"]):not([tabindex="-1"]), a[href], [tabindex]:not([tabindex="-1"])';
+
 export default function NewsletterPopup() {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
   const { pathname } = useLocation();
   const [settings, setSettings] = useState<NewsletterSettings>(DEFAULT_NEWSLETTER_SETTINGS);
   const [open, setOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const bodyId = useId();
   const hidden = HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
   useEffect(() => {
@@ -53,64 +59,121 @@ export default function NewsletterPopup() {
     };
   }, [hidden, pathname]);
 
+  const close = useCallback(() => {
+    dismissNewsletterPopup();
+    setOpen(false);
+  }, []);
+
+  // The modal takes focus on open, keeps Tab inside, closes on Escape, and
+  // restores the visitor's previous focus when it goes away.
   useEffect(() => {
-    if (!open) return;
+    if (!open || hidden) return;
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        dismissNewsletterPopup();
-        setOpen(false);
+        close();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (node) => node.offsetParent !== null,
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
+
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, [open, hidden, close]);
+
+  // A modal backdrop should not scroll the page underneath it.
+  useEffect(() => {
+    if (!open || hidden) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, hidden]);
 
   if (!open || hidden) return null;
 
-  const close = () => {
-    dismissNewsletterPopup();
-    setOpen(false);
-  };
-
   return (
     <div
-      role="dialog"
-      aria-modal="false"
-      aria-label={t('newsletter.popupTitle')}
-      className="fixed bottom-4 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-emerald/15 bg-white p-4 shadow-drawer sm:bottom-6"
-      style={{ insetInlineEnd: '1rem' }}
+      className="newsletter-backdrop fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-emerald-deep/45 px-4 py-6 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow">{t('newsletter.popupEyebrow')}</p>
-          <h2 className="mt-1 text-[15px] font-bold text-emerald">{t('newsletter.popupTitle')}</h2>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        className="newsletter-panel relative my-auto w-full max-w-[400px] overflow-hidden rounded-[28px] border border-emerald/10 bg-ivory p-6 shadow-[0_36px_90px_-42px_rgba(8,42,32,0.6)] sm:p-8"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <p
+            className={`pt-1.5 text-[9.5px] font-semibold text-emerald/65 sm:text-[10px] ${
+              lang === 'ar' ? 'tracking-normal' : 'uppercase tracking-[0.22em]'
+            }`}
+          >
+            {t('newsletter.popupEyebrow')}
+          </p>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={close}
+            aria-label={t('newsletter.close')}
+            className="-me-1 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline bg-white/70 text-emerald transition duration-300 hover:border-emerald/35 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold motion-reduce:transition-none"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
+
+        <h2
+          id={titleId}
+          className="mt-2 font-editorial text-[30px] font-semibold leading-[1.08] tracking-tight text-emerald sm:text-[34px]"
+        >
+          {t('newsletter.popupTitle')}
+        </h2>
+        <p id={bodyId} className="mt-3 text-[13px] leading-[1.7] text-emerald/75">
+          {t('newsletter.popupBody')}
+        </p>
+
+        <NewsletterForm
+          source="popup"
+          variant="popup"
+          onSubscribed={() => {
+            markNewsletterSubscribed();
+            window.setTimeout(() => setOpen(false), 1800);
+          }}
+        />
+
         <button
-          ref={closeRef}
           type="button"
           onClick={close}
-          aria-label={t('newsletter.close')}
-          className="btn-icon h-8 w-8 shrink-0"
+          className="mx-auto mt-4 flex min-h-[36px] items-center justify-center px-3 text-[11px] font-semibold text-stone underline decoration-stone/35 underline-offset-4 transition duration-300 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 motion-reduce:transition-none"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          {t('newsletter.notNow')}
         </button>
       </div>
-      <p className="mt-1.5 text-[11px] leading-relaxed text-stone">{t('newsletter.popupBody')}</p>
-      <NewsletterForm
-        source="popup"
-        variant="popup"
-        onSubscribed={() => {
-          markNewsletterSubscribed();
-          window.setTimeout(() => setOpen(false), 1800);
-        }}
-      />
-      <button
-        type="button"
-        onClick={close}
-        className="mt-3 text-[10px] font-semibold text-stone underline underline-offset-4"
-      >
-        {t('newsletter.notNow')}
-      </button>
     </div>
   );
 }

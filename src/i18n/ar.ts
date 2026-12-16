@@ -72,6 +72,7 @@ export const arDict: Record<string, string> = {
   'nav.tortoises': 'السلاحف',
   'nav.accessories': 'الإكسسوارات',
   'nav.journal': 'مجلة العناية',
+  'nav.gallery': 'معرضنا',
   'nav.about': 'قصتنا',
   'nav.contact': 'زورونا',
   'nav.bookVisit': 'احجز زيارة',
@@ -252,9 +253,12 @@ export const arDict: Record<string, string> = {
   'newsletter.rateLimited': 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
   'newsletter.offline': 'يحتاج الاشتراك إلى اتصال بالإنترنت. يُرجى المحاولة لاحقًا.',
   'newsletter.error': 'لم نتمكن من حفظ الاشتراك. يُرجى المحاولة مرة أخرى.',
-  'newsletter.popupEyebrow': 'رسالة واحدة في الشهر',
-  'newsletter.popupTitle': 'رسائل الواحة',
-  'newsletter.popupBody': 'وصولات جديدة وملاحظات عناية ومواعيد المعرض. بلا إزعاج.',
+  'newsletter.popupEyebrow': 'رسالة صغيرة من PawNest',
+  'newsletter.popupTitle': 'رسائل PawNest',
+  'newsletter.popupBody':
+    'لمسة فرح أكثر لرفاقك. اكتشف الوصولات الجديدة ونصائح العناية بالحيوانات وتحديثات خاصة من PawNest.',
+  'newsletter.popupConsent':
+    'بالاشتراك، توافق على استلام تحديثات PawNest وأخبار المنتجات ونصائح العناية بالحيوانات. يمكنك إلغاء الاشتراك في أي وقت.',
   'newsletter.close': 'إغلاق',
   'newsletter.notNow': 'ليس الآن',
   'newsletter.unsubscribeChecking': 'جارٍ تحديث اشتراكك…',

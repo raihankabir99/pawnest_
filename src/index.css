@@ -252,6 +252,35 @@
   animation: sheet-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Newsletter modal: the backdrop fades while the ivory panel settles up. */
+@keyframes newsletter-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes newsletter-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.newsletter-backdrop {
+  animation: newsletter-backdrop-in 0.3s ease both;
+}
+
+.newsletter-panel {
+  animation: newsletter-panel-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Price + zone range inputs */
 input[type='range'].range-gold {
   -webkit-appearance: none;
@@ -321,7 +350,9 @@ input[type='range'].range-gold::-moz-range-thumb {
   .mood-scrim,
   .mood-label,
   .drawer-panel,
-  .sheet-panel {
+  .sheet-panel,
+  .newsletter-backdrop,
+  .newsletter-panel {
     transition: none !important;
     animation: none !important;
   }

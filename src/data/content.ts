@@ -232,6 +232,7 @@ export const navLinks: Array<{ to: string; labelKey: string }> = [
   { to: '/shop', labelKey: 'nav.shop' },
   { to: '/birds', labelKey: 'nav.birds' },
   { to: '/journal', labelKey: 'nav.journal' },
+  { to: '/gallery', labelKey: 'nav.gallery' },
   { to: '/about', labelKey: 'nav.about' },
   { to: '/contact', labelKey: 'nav.contact' },
 ];

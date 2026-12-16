@@ -37,6 +37,7 @@ const Wishlist = lazyWithRetry(() => import('./pages/Wishlist'), 'wishlist');
 const About = lazyWithRetry(() => import('./pages/About'), 'about');
 const Contact = lazyWithRetry(() => import('./pages/Contact'), 'contact');
 const CareJournal = lazyWithRetry(() => import('./pages/CareJournal'), 'care-journal');
+const Gallery = lazyWithRetry(() => import('./pages/Gallery'), 'gallery');
 const CareArticle = lazyWithRetry(() => import('./pages/CareArticle'), 'care-article');
 const Admin = lazyWithRetry(() => import('./pages/Admin'), 'admin');
 const Unsubscribe = lazyWithRetry(() => import('./pages/Unsubscribe'), 'unsubscribe');
@@ -100,6 +101,7 @@ export default function App() {
               <Route path="/birds/:id" element={<BirdDetail />} />
               <Route path="/journal" element={<CareJournal />} />
               <Route path="/journal/:slug" element={<CareArticle />} />
+              <Route path="/gallery" element={<Gallery />} />
               <Route path="/cart" element={<Cart />} />
               <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/about" element={<About />} />
