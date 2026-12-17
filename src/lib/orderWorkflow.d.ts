@@ -40,6 +40,18 @@ export function nextReferenceAttempt(
 ): { id: string; reference: string; attemptsMade: number; renumberedFrom: string } | null;
 
 export function lineKey(line: Pick<CartLine, 'productId' | 'options'>): string;
+
+export interface QuotePriceLine {
+  productId: string;
+  variantId?: string | null;
+  options?: Record<string, unknown>;
+  unitPrice: number;
+}
+
+export function quoteLineUnitPrice(
+  lines: QuotePriceLine[] | null | undefined,
+  line: { productId?: string; variantId?: string; options?: Record<string, unknown> | { size?: BirdSize } },
+): number | undefined;
 export function databaseOrderLines(lines: CartLine[]): Array<Record<string, unknown>>;
 export function databaseBundleLines(
   bundleLines: Array<{ bundleId: string; quantity: number }>,

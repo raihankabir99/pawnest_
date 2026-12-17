@@ -256,7 +256,7 @@ export function recordRedemption(entry: PromoRedemption): void {
  */
 export async function revalidatePromo(
   rawCode: string,
-  lines: Array<{ productId: string; quantity: number; isBundle?: boolean }>,
+  lines: PromoSendLine[],
 ): Promise<{ ok: boolean; reason?: string; discount?: number; eligibleSubtotal?: number; percent?: number } | null> {
   if (!supabase || !isSupabaseConfigured) return null;
   try {
@@ -264,6 +264,8 @@ export async function revalidatePromo(
       p_code: normalizeCode(rawCode),
       p_lines: lines.map((line) => ({
         product_id: line.productId,
+        ...(line.variantId ? { variant_id: line.variantId } : {}),
+        ...(line.options && Object.keys(line.options).length > 0 ? { options: line.options } : {}),
         quantity: line.quantity,
         is_bundle: Boolean(line.isBundle),
       })),
@@ -288,7 +290,7 @@ export async function revalidatePromo(
   }
 }
 
-type PromoSendLine = { productId: string; quantity: number; isBundle?: boolean };
+type PromoSendLine = { productId: string; quantity: number; isBundle?: boolean; variantId?: string; options?: Record<string, unknown> };
 
 /**
  * The reservation this browser holds, kept across a reload so a failed order can
@@ -344,6 +346,8 @@ export async function reservePromo(
       p_reference: reference,
       p_lines: lines.map((line) => ({
         product_id: line.productId,
+        ...(line.variantId ? { variant_id: line.variantId } : {}),
+        ...(line.options && Object.keys(line.options).length > 0 ? { options: line.options } : {}),
         quantity: line.quantity,
         is_bundle: Boolean(line.isBundle),
       })),

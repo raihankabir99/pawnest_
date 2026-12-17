@@ -23,6 +23,15 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   email: SHOWROOM.email,
   address: SHOWROOM.address.full,
   openingHours: 'Mon–Thu & Sat–Sun 9:00 AM – 11:30 AM, 4:00 PM – 11:00 PM · Friday 4:00 PM – 11:00 PM',
+  socialLinks: {
+    instagram: '',
+    tiktok: '',
+    x: '',
+    facebook: '',
+    snapchat: '',
+  },
+  seoTitle: 'PawNest · Rare parrot boutique in Al Hofuf, Al Ahsa',
+  seoDescription: 'Health-documented rare parrots, architectural habitats and premium nutrition from the Al Hofuf oasis.',
   deliveryZones: defaultZones.map((zone) => ({ ...zone })),
   updatedAt: null,
 };
@@ -47,6 +56,9 @@ function mergeSettings(raw: Partial<StoreSettings> | null | undefined): StoreSet
           freeOver: Number(zone.freeOver) || 0,
         }))
     : DEFAULT_STORE_SETTINGS.deliveryZones;
+  const social = (raw.socialLinks && typeof raw.socialLinks === 'object'
+    ? raw.socialLinks
+    : {}) as Partial<StoreSettings['socialLinks']>;
   return {
     storeName: text(raw.storeName, DEFAULT_STORE_SETTINGS.storeName),
     logoUrl: typeof raw.logoUrl === 'string' ? raw.logoUrl : '',
@@ -55,6 +67,15 @@ function mergeSettings(raw: Partial<StoreSettings> | null | undefined): StoreSet
     email: text(raw.email, DEFAULT_STORE_SETTINGS.email),
     address: text(raw.address, DEFAULT_STORE_SETTINGS.address),
     openingHours: text(raw.openingHours, DEFAULT_STORE_SETTINGS.openingHours),
+    socialLinks: {
+      instagram: typeof social.instagram === 'string' ? social.instagram.trim() : '',
+      tiktok: typeof social.tiktok === 'string' ? social.tiktok.trim() : '',
+      x: typeof social.x === 'string' ? social.x.trim() : '',
+      facebook: typeof social.facebook === 'string' ? social.facebook.trim() : '',
+      snapchat: typeof social.snapchat === 'string' ? social.snapchat.trim() : '',
+    },
+    seoTitle: text(raw.seoTitle, DEFAULT_STORE_SETTINGS.seoTitle),
+    seoDescription: text(raw.seoDescription, DEFAULT_STORE_SETTINGS.seoDescription),
     deliveryZones: zones.length > 0 ? zones : DEFAULT_STORE_SETTINGS.deliveryZones,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
   };

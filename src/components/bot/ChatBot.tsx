@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useLocale } from '../../context/LocaleContext';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import {
   appendBotMessage,
@@ -56,6 +57,7 @@ function handoffTranscript(messages: BotMessage[], botName: string): string {
 
 export default function ChatBot() {
   const location = useLocation();
+  const { t, L, lang, isRTL } = useLocale();
   const bot = useBotState();
   const { settings } = bot;
   const automation = useAutomation();
@@ -70,7 +72,17 @@ export default function ChatBot() {
       (conversation) => conversation.id === session && !conversation.resolved,
     );
     if (stored) return stored.messages;
-    return [{ id: 'welcome', role: 'bot', text: settings.welcome, at: new Date().toISOString() }];
+    return [
+      {
+        id: 'welcome',
+        role: 'bot',
+        text:
+          lang === 'ar'
+            ? 'أهلاً، أنا أصيل — مساعد PawNest. اسألني عن أنواع الطيور أو البيوت أو التوصيل أو زيارة المعرض.'
+            : settings.welcome,
+        at: new Date().toISOString(),
+      },
+    ];
   });
 
   const [handoffLink, setHandoffLink] = useState<{ href: string; path: string } | null>(null);
@@ -95,6 +107,7 @@ export default function ChatBot() {
    */
   const pageQuickReplies = useMemo(() => {
     const path = location.pathname;
+    const ar = lang === 'ar';
     const bird = path.startsWith('/birds/')
       ? birds.find((item) => item.id === path.split('/')[2])
       : undefined;
@@ -103,36 +116,57 @@ export default function ChatBot() {
       : undefined;
 
     if (bird) {
-      return [
-        `How much is the ${bird.name.en}?`,
-        'Which habitat size does it need?',
-        'Do you deliver?',
-        'Book a private visit',
-      ];
+      return ar
+        ? [
+            `كم سعر ${bird.name.en}؟`,
+            'ما حجم البيت الذي يحتاجه؟',
+            'هل توصّلون؟',
+            'احجز زيارة خاصة',
+          ]
+        : [
+            `How much is the ${bird.name.en}?`,
+            'Which habitat size does it need?',
+            'Do you deliver?',
+            'Book a private visit',
+          ];
     }
     if (product) {
-      return [
-        `Is the ${product.name.en} in stock?`,
-        'Do you deliver?',
-        'What payment methods do you accept?',
-      ];
+      return ar
+        ? [
+            `هل ${product.name.en} متوفر؟`,
+            'هل توصّلون؟',
+            'ما طرق الدفع التي تقبلونها؟',
+          ]
+        : [
+            `Is the ${product.name.en} in stock?`,
+            'Do you deliver?',
+            'What payment methods do you accept?',
+          ];
     }
     if (path.startsWith('/birds'))
-      return [
-        'Which bird suits a first keeper?',
-        'Are the parrots hand-raised?',
-        'Do you deliver outside Al Hofuf?',
-      ];
+      return ar
+        ? ['أي طائر يناسب مربٍّ مبتدئ؟', 'هل الببغاوات مربّاة باليد؟', 'هل توصّلون خارج الهفوف؟']
+        : ['Which bird suits a first keeper?', 'Are the parrots hand-raised?', 'Do you deliver outside Al Hofuf?'];
     if (path.startsWith('/shop'))
-      return ['Which habitat fits my bird?', 'What should I feed my parrot?', 'Do you deliver?'];
+      return ar
+        ? ['أي بيت يناسب طائري؟', 'ماذا أطعم ببغاوتي؟', 'هل توصّلون؟']
+        : ['Which habitat fits my bird?', 'What should I feed my parrot?', 'Do you deliver?'];
     if (path.startsWith('/cart'))
-      return ['How do I place an order?', 'What payment methods do you accept?', 'Do you deliver?'];
+      return ar
+        ? ['كيف أتمّ الطلب؟', 'ما طرق الدفع التي تقبلونها؟', 'هل توصّلون؟']
+        : ['How do I place an order?', 'What payment methods do you accept?', 'Do you deliver?'];
     if (path.startsWith('/journal'))
-      return ['What should I feed my parrot?', 'Do you offer grooming?', 'Book a private visit'];
+      return ar
+        ? ['ماذا أطعم ببغاوتي؟', 'هل تقدمون خدمة العناية؟', 'احجز زيارة خاصة']
+        : ['What should I feed my parrot?', 'Do you offer grooming?', 'Book a private visit'];
     if (path.startsWith('/contact'))
-      return ['Where is the showroom?', 'Book a private visit', 'Do you take in birds that need rehoming?'];
-    return ['Which bird suits me?', 'Showroom hours', 'Do you deliver?'];
-  }, [location.pathname]);
+      return ar
+        ? ['أين المعرض؟', 'احجز زيارة خاصة', 'هل تستقبلون طيورًا بحاجة إلى إعادة توطين؟']
+        : ['Where is the showroom?', 'Book a private visit', 'Do you take in birds that need rehoming?'];
+    return ar
+      ? ['أي طائر يناسبني؟', 'ساعات المعرض', 'هل توصّلون؟']
+      : ['Which bird suits me?', 'Showroom hours', 'Do you deliver?'];
+  }, [location.pathname, lang]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -242,7 +276,15 @@ export default function ChatBot() {
     writeBotSession(null);
     setConversationId(null);
     setMessages([
-      { id: `welcome-${Date.now()}`, role: 'bot', text: settings.welcome, at: new Date().toISOString() },
+      {
+        id: `welcome-${Date.now()}`,
+        role: 'bot',
+        text:
+          lang === 'ar'
+            ? 'أهلاً، أنا أصيل — مساعد PawNest. اسألني عن أنواع الطيور أو البيوت أو التوصيل أو زيارة المعرض.'
+            : settings.welcome,
+        at: new Date().toISOString(),
+      },
     ]);
     inputRef.current?.focus();
   };
@@ -266,7 +308,7 @@ export default function ChatBot() {
 
     let activeId = conversationId;
     if (!activeId || !activeConversation) {
-      const created = createBotConversation();
+      const created = createBotConversation(lang);
       activeId = created.id;
       setConversationId(created.id);
     }
@@ -281,11 +323,16 @@ export default function ChatBot() {
     // journal, each with its citation. Medical questions are refused upstream.
     const grounded = answerWithAseel(text, bot.knowledge, new Date(), {
       visitSlots: automation.actions.visitSlots,
+      lang,
     });
 
     timer.current = window.setTimeout(() => {
       void (async () => {
-        let answer = grounded ? grounded.text : `${settings.fallback}\n\n${settings.handoff}`;
+        let answer = grounded
+          ? grounded.text
+          : lang === 'ar'
+            ? `لست متأكدًا من ذلك، ولن أخمّن. سأوصلك بأخصائي يمكنه الإجابة بشكل صحيح.\n\nيرد الأخصائي خلال يوم عمل في المعرض. يمكنك أيضًا حجز زيارة خاصة في معرض الهفوف.`
+            : `${settings.fallback}\n\n${settings.handoff}`;
         let phrased = false;
 
         // AI-assisted phrasing is optional and strictly additive: it may only
@@ -405,7 +452,7 @@ export default function ChatBot() {
               <button
                 type="button"
                 onClick={startNewChat}
-                aria-label="Start a new chat"
+                aria-label={lang === 'ar' ? 'محادثة جديدة' : 'Start a new chat'}
                 title="Start a new chat"
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/20 text-ivory/80 transition hover:border-gold/60 hover:text-gold-soft"
               >
@@ -415,14 +462,14 @@ export default function ChatBot() {
                 type="button"
                 onClick={toggleSound}
                 disabled={!bot.mascot.sound}
-                aria-label={soundOn ? 'Mute bird sounds' : 'Enable bird sounds'}
+                aria-label={soundOn ? (lang === 'ar' ? 'كتم أصوات الطائر' : 'Mute bird sounds') : (lang === 'ar' ? 'تفعيل أصوات الطائر' : 'Enable bird sounds')}
                 aria-pressed={soundOn}
                 title={
                   bot.mascot.sound
                     ? soundOn
-                      ? 'Mute bird sounds'
-                      : 'Enable bird sounds'
-                    : 'Bird sounds are switched off in the storefront settings'
+                      ? (lang === 'ar' ? 'كتم أصوات الطائر' : 'Mute bird sounds')
+                      : (lang === 'ar' ? 'تفعيل أصوات الطائر' : 'Enable bird sounds')
+                    : (lang === 'ar' ? 'أصوات الطائر مغلقة في إعدادات المتجر' : 'Bird sounds are switched off in the storefront settings')
                 }
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/20 text-ivory/80 transition hover:border-gold/60 hover:text-gold-soft disabled:opacity-35"
               >
@@ -435,7 +482,7 @@ export default function ChatBot() {
               <button
                 type="button"
                 onClick={close}
-                aria-label="Close chat"
+                aria-label={lang === 'ar' ? 'إغلاق المحادثة' : 'Close chat'}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/20 text-ivory/80 transition hover:border-gold/60 hover:text-gold-soft"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -443,7 +490,7 @@ export default function ChatBot() {
             </div>
             <p className="relative mt-2 flex items-center gap-1.5 text-[9.5px] uppercase tracking-[0.14em] text-ivory/45">
               <span className="h-1.5 w-1.5 rounded-full bg-[#7FD1A8]" aria-hidden="true" />
-              Online · answers from the boutique's own notes
+              {lang === 'ar' ? 'متصل · إجابات من ملاحظات المتجر' : 'Online · answers from the boutique\'s own notes'}
             </p>
           </header>
 
@@ -476,7 +523,7 @@ export default function ChatBot() {
                       message.role === 'visitor' ? 'text-ivory/45' : 'text-stone/60'
                     }`}
                   >
-                    {message.role === 'visitor' ? 'You' : settings.name} · {clockLabel(message.at)}
+                    {message.role === 'visitor' ? (lang === 'ar' ? 'أنت' : 'You') : settings.name} · {clockLabel(message.at)}
                   </p>
                 </div>
               </div>
@@ -516,8 +563,8 @@ export default function ChatBot() {
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed text-ink/80">
                   {automation.actions.whatsappHandoff
-                    ? 'Your question and the last few messages are attached, so you will not repeat yourself.'
-                    : 'WhatsApp handoff is switched off at the desk — you can still leave this as an inquiry for the team.'}
+                    ? (lang === 'ar' ? 'سؤالك والرسائل الأخيرة مُرفقة، ولن تكرّر نفسك.' : 'Your question and the last few messages are attached, so you will not repeat yourself.')
+                    : (lang === 'ar' ? 'تسليم واتساب مغلق في المكتب — يمكنك حفظ هذا كاستفسار للفريق.' : 'WhatsApp handoff is switched off at the desk — you can still leave this as an inquiry for the team.')}
                 </p>
                 {automation.actions.whatsappHandoff && (
                   <a
@@ -558,7 +605,7 @@ export default function ChatBot() {
                     }}
                     className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-emerald/30 bg-white px-3 py-1.5 text-[10.5px] font-semibold text-emerald transition hover:bg-emerald hover:text-ivory disabled:opacity-60"
                   >
-                    {draftSaved ? 'Saved — the desk will see it' : 'Save this as an inquiry'}
+                    {draftSaved ? (lang === 'ar' ? 'حُفظ — المكتب سيراه' : 'Saved — the desk will see it') : (lang === 'ar' ? 'احفظ كاستفسار' : 'Save this as an inquiry')}
                   </button>
                 )}
               </div>
@@ -569,7 +616,7 @@ export default function ChatBot() {
                 {pageSuggestions.length > 0 && (
                   <div>
                     <p className="mb-1.5 text-[9px] uppercase tracking-[0.16em] text-stone">
-                      On this page
+                      {lang === 'ar' ? 'في هذه الصفحة' : 'On this page'}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {pageSuggestions.map((reply) => (
@@ -588,7 +635,7 @@ export default function ChatBot() {
                 {quickReplies.length > 0 && (
                   <div>
                     <p className="mb-1.5 text-[9px] uppercase tracking-[0.16em] text-stone">
-                      Popular questions
+                      {lang === 'ar' ? 'أسئلة شائعة' : 'Popular questions'}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {quickReplies.map((reply) => (
@@ -620,14 +667,14 @@ export default function ChatBot() {
                 ref={inputRef}
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                placeholder="Ask about a bird, habitat or visit…"
-                aria-label="Message the concierge"
+                placeholder={lang === 'ar' ? 'اسأل عن طائر أو بيت أو زيارة…' : 'Ask about a bird, habitat or visit…'}
+                aria-label={lang === 'ar' ? 'رسالة إلى خدمة العملاء' : 'Message the concierge'}
                 className="h-10 flex-1 rounded-full border border-hairline bg-ivory px-3.5 text-[12px] text-ink placeholder:text-stone/60 focus:border-emerald focus:outline-none focus:ring-2 focus:ring-emerald/10"
               />
               <button
                 type="submit"
                 disabled={!draft.trim() || thinking}
-                aria-label="Send message"
+                aria-label={lang === 'ar' ? 'إرسال الرسالة' : 'Send message'}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald text-ivory transition hover:bg-emerald-deep disabled:opacity-40"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
@@ -641,13 +688,13 @@ export default function ChatBot() {
                 className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald transition hover:text-emerald-deep"
               >
                 <WhatsAppIcon className="h-3 w-3" aria-hidden="true" />
-                WhatsApp a specialist
+                {lang === 'ar' ? 'واتساب أخصائي' : 'WhatsApp a specialist'}
               </a>
               <a
                 href="/contact"
                 className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone transition hover:text-emerald"
               >
-                Book a private visit
+                {lang === 'ar' ? 'احجز زيارة خاصة' : 'Book a private visit'}
                 <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
               </a>
             </div>

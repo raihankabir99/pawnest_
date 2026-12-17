@@ -6,6 +6,8 @@
  * knowledge base, then the care journal. It never invents stock counts and it
  * refuses medical diagnosis outright — both are hard guardrails, not prompts.
  */
+import type { Lang } from '../types';
+import { pickText } from '../i18n/localize';
 import { articles } from '../data/articles';
 import { products } from '../data/products';
 import { matchKnowledge, type BotEntry } from './botStore';
@@ -72,7 +74,14 @@ const STOCK_PROMISE =
  * Guardrail: a medical question never gets a diagnosis, a dose or a treatment
  * plan from a shop assistant. It gets a referral to the avian vet.
  */
-export function medicalGuardrail(): string {
+export function medicalGuardrail(lang: Lang = 'en'): string {
+  if (lang === 'ar') {
+    return [
+      'لا أستطيع تشخيص طائر أو توصية علاج — هذا يحتاج طبيب طيور بيطري يفحصه.',
+      'إذا كان الطائر لا يأكل، أو منتفخ الريش، أو يتنفس بصعوبة، أو ينزف، فاتصل بطبيبك الآن ولا تنتظر ردًا هنا.',
+      'يمكنني مشاركة معيار التسليم الصحي في المعرض، أو ربطك بأخصائي على واتساب.',
+    ].join('\n\n');
+  }
   return [
     'I cannot diagnose or recommend treatment for a bird — that needs an avian veterinarian who can examine it.',
     'If the bird is off its food, fluffed up, breathing heavily or bleeding, please contact your vet now rather than waiting for a reply here.',
@@ -80,31 +89,46 @@ export function medicalGuardrail(): string {
   ].join('\n\n');
 }
 
-function showroomAnswer(): AseelAnswer {
+function showroomAnswer(lang: Lang = 'en'): AseelAnswer {
+  const ar = lang === 'ar';
   return {
-    text: [
-      `PawNest is at ${SHOWROOM.address.full}.`,
-      `Opening hours — ${showroomHoursSummary()}.`,
-      showroomStatusLine(),
-      `Phone and WhatsApp: ${SHOWROOM.phone.local}. A private visit takes around 45 minutes.`,
-    ].join('\n\n'),
-    citations: [{ id: 'showroom', kind: 'showroom', label: 'Showroom record' }],
+    text: ar
+      ? [
+          `PawNest في ${SHOWROOM.address.full}.`,
+          `ساعات العمل — ${showroomHoursSummary(lang)}.`,
+          showroomStatusLine(new Date(), lang),
+          `الهاتف وواتساب: ${SHOWROOM.phone.local}. الزيارة الخاصة تستغرق около 45 دقيقة.`,
+        ].join('\n\n')
+      : [
+          `PawNest is at ${SHOWROOM.address.full}.`,
+          `Opening hours — ${showroomHoursSummary()}.`,
+          showroomStatusLine(),
+          `Phone and WhatsApp: ${SHOWROOM.phone.local}. A private visit takes around 45 minutes.`,
+        ].join('\n\n'),
+    citations: [{ id: 'showroom', kind: 'showroom', label: ar ? 'سجل المعرض' : 'Showroom record' }],
     source: 'showroom',
-    action: { kind: 'visit', href: '/contact', label: 'Book a private visit' },
+    action: { kind: 'visit', href: '/contact', label: ar ? 'احجز زيارة خاصة' : 'Book a private visit' },
   };
 }
 
 /** One knowledge-base answer, with the route its question implies. */
-function knowledgeAnswer(entry: BotEntry, text: string): AseelAnswer {
+function knowledgeAnswer(entry: BotEntry, text: string, lang: Lang = 'en'): AseelAnswer {
+  const ar = lang === 'ar';
   return {
-    text: entry.answer,
-    citations: [{ id: entry.id, kind: 'knowledge', label: `Knowledge base · ${entry.question}` }],
+    text: pickText(entry.answer, lang),
+    citations: [
+      {
+        id: entry.id,
+        kind: 'knowledge',
+        label: ar ? `قاعدة المعرفة · ${entry.question}` : `Knowledge base · ${entry.question}`,
+      },
+    ],
     entryId: entry.id,
     source: 'knowledge',
     ...(VISIT_INTENT.test(text)
-      ? { action: { kind: 'visit' as const, href: '/contact', label: 'Book a private visit' } }
+      ? { action: { kind: 'visit' as const, href: '/contact', label: ar ? 'احجز زيارة خاصة' : 'Book a private visit' } }
       : ORDER_INTENT.test(text)
-        ? { action: { kind: 'order' as const, href: '/cart', label: 'Review the bag' } }
+        ? { action: { kind: 'order' as const, href: '/cart', label: ar ? 'راجع الحقيبة' : 'Review the bag' } }
         : {}),
   };
 }
@@ -117,21 +141,21 @@ interface JournalHit {
 }
 
 /** Token overlap over the journal's title, excerpt and section headings. */
-export function retrieveJournal(query: string, limit = 2): JournalHit[] {
+export function retrieveJournal(query: string, limit = 2, lang: Lang = 'en'): JournalHit[] {
   const tokens = botTokens(query).filter((token) => token.length > 3);
   if (tokens.length === 0) return [];
   const hits: JournalHit[] = [];
   for (const article of articles) {
-    const titleTokens = new Set(botTokens(article.title.en));
+    const titleText = pickText(article.title, lang);
+    const excerptText = pickText(article.excerpt, lang);
+    const categoryText = pickText(article.category, lang);
+    const sectionTexts = article.sections.map(
+      (section) => `${pickText(section.heading, lang)} ${pickText(section.body, lang)}`,
+    );
+    const takeawayTexts = article.takeaways.map((item) => pickText(item, lang));
+    const titleTokens = new Set(botTokens(titleText));
     const bodyTokens = new Set(
-      botTokens(
-        [
-          article.excerpt.en,
-          article.category.en,
-          ...article.sections.map((section) => `${section.heading.en} ${section.body.en}`),
-          ...article.takeaways.map((item) => item.en),
-        ].join(' '),
-      ),
+      botTokens([excerptText, categoryText, ...sectionTexts, ...takeawayTexts].join(' ')),
     );
     const titleList = [...titleTokens];
     const bodyList = [...bodyTokens];
@@ -144,12 +168,13 @@ export function retrieveJournal(query: string, limit = 2): JournalHit[] {
     }
     if (score < 1) continue;
     const section = article.sections.find((item) =>
-      botTokens(item.body.en).some((token) => tokens.includes(token)),
+      botTokens(pickText(item.body, lang)).some((token) => tokens.includes(token)),
     );
-    const snippet = (section?.body.en ?? article.excerpt.en).replace(/\s+/g, ' ').trim();
+    const snippetSource = section ? pickText(section.body, lang) : excerptText;
+    const snippet = snippetSource.replace(/\s+/g, ' ').trim();
     hits.push({
       id: article.id,
-      title: article.title.en,
+      title: titleText,
       snippet: snippet.length > 320 ? `${snippet.slice(0, 317)}…` : snippet,
       score,
     });
@@ -157,19 +182,25 @@ export function retrieveJournal(query: string, limit = 2): JournalHit[] {
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-function catalogCitation(catalog: CatalogAnswer): Citation[] {
+function catalogCitation(catalog: CatalogAnswer, lang: Lang = 'en'): Citation[] {
+  const ar = lang === 'ar';
   return [
     {
       id: catalog.entryId,
       kind: 'catalog',
-      label: `Catalogue · ${catalog.subjects.slice(0, 3).join(', ') || 'listing'}`,
+      label: ar
+        ? `الكتالوج · ${catalog.subjects.slice(0, 3).join(', ') || 'listing'}`
+        : `Catalogue · ${catalog.subjects.slice(0, 3).join(', ') || 'listing'}`,
     },
   ];
 }
 
 /** Adds the stock guardrail to any answer that touches availability. */
-function guardStockText(text: string): string {
+function guardStockText(text: string, lang: Lang = 'en'): string {
   if (!STOCK_PROMISE.test(text)) return text;
+  if (lang === 'ar') {
+    return `${text}\n\nيُؤكَّد المخزون من أخصائي قبل التسليم — هذه الصفحة ليست وعدًا بمخزون حي.`;
+  }
   return `${text}\n\nStock is confirmed by a specialist before handover — this page is not a live inventory promise.`;
 }
 
@@ -252,6 +283,8 @@ export function parseVisitTime(text: string, now: Date = new Date()): Date | nul
 export interface AseelOptions {
   /** Admin automation switch for the guarded slot check. On unless disabled. */
   visitSlots?: boolean;
+  /** Active storefront language. */
+  lang?: Lang;
 }
 
 /**
@@ -264,26 +297,28 @@ export function answerWithAseel(
   now: Date = new Date(),
   options: AseelOptions = {},
 ): AseelAnswer | null {
+  const lang = options.lang ?? 'en';
+  const ar = lang === 'ar';
   const text = query.trim();
   if (!text) return null;
 
   if (MEDICAL_INTENT.test(text)) {
-    return { text: medicalGuardrail(), citations: [], source: 'guard' };
+    return { text: medicalGuardrail(lang), citations: [], source: 'guard' };
   }
 
-  if (SHOWROOM_INTENT.test(text)) return showroomAnswer();
+  if (SHOWROOM_INTENT.test(text)) return showroomAnswer(lang);
 
   // A clear policy question reads best in the desk's own words, so a
   // knowledge-base hit wins over the catalogue here. Price and stock questions
   // still go to the catalogue first, below.
   const entry = matchKnowledge(text, knowledge);
-  if (entry && POLICY_INTENT.test(text)) return knowledgeAnswer(entry, text);
+  if (entry && POLICY_INTENT.test(text)) return knowledgeAnswer(entry, text, lang);
 
-  const catalog = answerFromCatalog(text);
+  const catalog = answerFromCatalog(text, lang);
   if (catalog) {
     return {
-      text: guardStockText(catalog.text),
-      citations: catalogCitation(catalog),
+      text: guardStockText(catalog.text, lang),
+      citations: catalogCitation(catalog, lang),
       entryId: catalog.entryId,
       source: 'catalog',
     };
@@ -292,13 +327,13 @@ export function answerWithAseel(
   // Guarded stock lookup: only a catalogue match answers, and the text never
   // promises live availability.
   if (/(\bstock\b|\bavailable\b|in stock|how many|مخزون|متوفر)/i.test(text)) {
-    const lookup = lookupStock(text);
-    if (lookup.found) {
+          const lookup = lookupStock(text, lang);
+      if (lookup.found) {
       return {
         text: lookup.text,
         citations: lookup.citation ? [lookup.citation] : [],
         source: 'catalog',
-        action: { kind: 'order', href: '/cart', label: 'Review the bag' },
+        action: { kind: 'order', href: '/cart', label: ar ? 'راجع الحقيبة' : 'Review the bag' },
       };
     }
   }
@@ -308,33 +343,39 @@ export function answerWithAseel(
   if (VISIT_INTENT.test(text) && options.visitSlots !== false) {
     const visitAt = parseVisitTime(text, now);
     if (visitAt) {
-      const check = checkVisitSlot(visitAt.toISOString(), now);
+      const check = checkVisitSlot(visitAt.toISOString(), now, lang);
       return {
         text: check.text,
-        citations: [{ id: 'showroom', kind: 'showroom', label: 'Showroom record' }],
+        citations: [{ id: 'showroom', kind: 'showroom', label: ar ? 'سجل المعرض' : 'Showroom record' }],
         source: 'showroom',
         ...(check.available
-          ? { action: { kind: 'visit' as const, href: '/contact', label: 'Request this slot' } }
+          ? { action: { kind: 'visit' as const, href: '/contact', label: ar ? 'اطلب هذا الموعد' : 'Request this slot' } }
           : {}),
       };
     }
   }
 
-  if (entry) return knowledgeAnswer(entry, text);
+  if (entry) return knowledgeAnswer(entry, text, lang);
 
-  const journal = retrieveJournal(text);
+  const journal = retrieveJournal(text, 2, lang);
   if (journal.length > 0) {
     const [first] = journal;
     return {
-      text: [
-        `From the care journal — “${first.title}”:`,
-        first.snippet,
-        'The full article is open on the Journal page, and a specialist can talk it through with your bird in mind.',
-      ].join('\n\n'),
+      text: ar
+        ? [
+            `من مجلة العناية — «${first.title}»:`,
+            first.snippet,
+            'المقال كاملاً متاح في صفحة المجلة، ويمكن لأخصائي شرحه مع طائرك في الاعتبار.',
+          ].join('\n\n')
+        : [
+            `From the care journal — “${first.title}”:`,
+            first.snippet,
+            'The full article is open on the Journal page, and a specialist can talk it through with your bird in mind.',
+          ].join('\n\n'),
       citations: journal.map((hit) => ({
         id: hit.id,
         kind: 'journal' as const,
-        label: `Care journal · ${hit.title}`,
+        label: ar ? `مجلة العناية · ${hit.title}` : `Care journal · ${hit.title}`,
       })),
       source: 'journal',
     };
@@ -358,7 +399,8 @@ export interface StockLookup {
 }
 
 /** Looks a product up by name, SKU or id; never claims live availability. */
-export function lookupStock(query: string): StockLookup {
+export function lookupStock(query: string, lang: Lang = 'en'): StockLookup {
+  const ar = lang === 'ar';
   const tokens = botTokens(query);
   const match =
     products.find((product) => product.sku.toLowerCase() === query.trim().toLowerCase()) ??
@@ -370,22 +412,31 @@ export function lookupStock(query: string): StockLookup {
   if (!match) {
     return {
       found: false,
-      text: 'I could not find that item in the catalogue. Send the SKU or a photo on WhatsApp and a specialist will check it for you.',
+      text: ar
+        ? 'لم أجد هذه القطعة في الكتالوج. أرسل SKU أو صورة على واتساب وسيراجعها أخصائي لك.'
+        : 'I could not find that item in the catalogue. Send the SKU or a photo on WhatsApp and a specialist will check it for you.',
     };
   }
 
   const price = formatSAR(match.price);
   const count =
     match.stock > 0
-      ? `${match.stock} on hand in the catalogue`
-      : 'currently listed as out of stock';
+      ? ar
+        ? `${match.stock} في المخزون حسب الكتالوج`
+        : `${match.stock} on hand in the catalogue`
+      : ar
+        ? 'مدرجة حاليًا كغير متوفرة'
+        : 'currently listed as out of stock';
+  const label = pickText(match.name, lang);
   return {
     found: true,
-    label: match.name.en,
+    label,
     sku: match.sku,
     onHand: match.stock,
-    text: `${match.name.en} (${match.sku}) is ${price} and ${count}. A specialist confirms stock before handover — the site is not a live inventory promise.`,
-    citation: { id: match.id, kind: 'catalog', label: `Catalogue · ${match.name.en}` },
+    text: ar
+      ? `${label} (${match.sku}) بسعر ${price} و ${count}. يُؤكَّد المخزون من أخصائي قبل التسليم — الموقع ليس وعدًا بمخزون حي.`
+      : `${match.name.en} (${match.sku}) is ${price} and ${count}. A specialist confirms stock before handover — the site is not a live inventory promise.`,
+    citation: { id: match.id, kind: 'catalog', label: ar ? `الكتالوج · ${label}` : `Catalogue · ${match.name.en}` },
   };
 }
 
@@ -395,21 +446,26 @@ export interface VisitSlotCheck {
 }
 
 /** Checks a proposed visit time against the showroom's own hours table. */
-export function checkVisitSlot(iso: string, now: Date = new Date()): VisitSlotCheck {
+export function checkVisitSlot(iso: string, now: Date = new Date(), lang: Lang = 'en'): VisitSlotCheck {
+  const ar = lang === 'ar';
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) {
     return {
       available: false,
-      text: `I could not read that time. The showroom is open ${showroomHoursSummary()}.`,
+      text: ar
+        ? `لم أتمكن من قراءة هذا الوقت. المعرض مفتوح ${showroomHoursSummary(lang)}.`
+        : `I could not read that time. The showroom is open ${showroomHoursSummary()}.`,
     };
   }
   if (!isVisitSlotAvailable(at, now)) {
     return {
       available: false,
-      text: `That time is outside a bookable visit slot. The showroom is open ${showroomHoursSummary()}; a visit needs 45 clear minutes before closing.`,
+      text: ar
+        ? `هذا الوقت خارج مواعيد الزيارة القابلة للحجز. المعرض مفتوح ${showroomHoursSummary(lang)}؛ الزيارة تحتاج 45 دقيقة قبل الإغلاق.`
+        : `That time is outside a bookable visit slot. The showroom is open ${showroomHoursSummary()}; a visit needs 45 clear minutes before closing.`,
     };
   }
-  const label = at.toLocaleString('en-GB', {
+  const label = at.toLocaleString(ar ? 'ar-SA' : 'en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -418,6 +474,8 @@ export function checkVisitSlot(iso: string, now: Date = new Date()): VisitSlotCh
   });
   return {
     available: true,
-    text: `${label} falls inside opening hours. Send the request from the visit form and the desk confirms it — nothing is reserved until they reply.`,
+    text: ar
+      ? `${label} ضمن ساعات العمل. أرسل الطلب من نموذج الزيارة ويؤكده المكتب — لا شيء محجوز حتى يردوا.`
+      : `${label} falls inside opening hours. Send the request from the visit form and the desk confirms it — nothing is reserved until they reply.`,
   };
 }

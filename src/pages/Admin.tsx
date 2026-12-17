@@ -55,6 +55,7 @@ import ModerationPanel from '../components/admin/ModerationPanel';
 import StorefrontControls from '../components/admin/StorefrontControls';
 import PromoManager from '../components/admin/PromoManager';
 import ProductPricing from '../components/admin/ProductPricing';
+import ProductManager from '../components/admin/ProductManager';
 import { pullPromoRedemptions, pullPromoRules } from '../lib/promoCodes';
 import { pullProductDiscounts } from '../lib/productDiscounts';
 import { InquiryCard, OrderCard } from '../components/admin/Desk';
@@ -712,7 +713,8 @@ export default function Admin() {
       )}
 
       {section === 'products' && isOwner && (
-        <div className="mt-6">
+        <div className="mt-6 space-y-6">
+          <ProductManager />
           <ProductPricing />
         </div>
       )}

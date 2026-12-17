@@ -2,13 +2,14 @@ import { Link } from 'react-router-dom';
 import { Leaf, Plus, Stethoscope } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { useStore } from '../../context/StoreContext';
-import { products } from '../../data/products';
+import { useCatalog } from '../../lib/catalog';
 import { formatSAR } from '../../lib/format';
 import Arrow from '../ui/Arrow';
 
 export default function NutritionSpotlight() {
   const { t, L, lang } = useLocale();
   const { addToCart, notify, openCart } = useStore();
+  const { products } = useCatalog();
 
   const lineup = products.filter((product) => product.category === 'food-nutrition').slice(0, 3);
 

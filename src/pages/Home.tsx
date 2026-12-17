@@ -11,15 +11,17 @@ import StoryTrust from '../components/home/StoryTrust';
 import Testimonials from '../components/home/Testimonials';
 import VisitConcierge from '../components/home/VisitConcierge';
 import { localBusinessJsonLd, useDocumentMeta } from '../lib/meta';
+import { useStoreSettings } from '../lib/storeSettings';
 
 export default function Home() {
+  const settings = useStoreSettings();
   useDocumentMeta({
-    title: {
-      en: 'PawNest · Rare parrot boutique in Al Hofuf, Al Ahsa',
-    },
-    description: {
-      en: 'Health-documented rare parrots, architectural habitats and premium nutrition from the Al Hofuf oasis — private inquiry and climate-controlled KSA delivery.',
-    },
+    title: settings.seoTitle.trim()
+      ? settings.seoTitle.trim()
+      : { en: 'PawNest · Rare parrot boutique in Al Hofuf, Al Ahsa' },
+    description: settings.seoDescription.trim()
+      ? settings.seoDescription.trim()
+      : { en: 'Health-documented rare parrots, architectural habitats and premium nutrition from the Al Hofuf oasis — private inquiry and climate-controlled KSA delivery.' },
     path: '/',
     image: '/images/hero-macaw.jpg',
     jsonLd: localBusinessJsonLd,

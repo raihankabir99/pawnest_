@@ -178,7 +178,7 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   peekaboo: true,
   sound: true,
   voice: true,
-  slideOnScroll: true,
+  slideOnScroll: false,
   avoidContent: true,
   dwellSeconds: 2.6,
   slideSeconds: 1.5,
@@ -464,7 +464,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Which bird is right for a first-time keeper?',
     answer:
       'For a first bird, start with a hand-raised cockatiel, Senegal parrot or sun conure. They are social, forgiving of routine mistakes and live comfortably in a home-sized habitat. Tell me how much daily time you have and whether the home is quiet, and I will narrow it down — or open the bird matcher on the Birds page for a three-question recommendation.',
-    keywords: ['first bird', 'beginner', 'start', 'new keeper', 'which bird', 'recommend', 'suits me', 'easy'],
+    keywords: ['first bird', 'beginner', 'start', 'new keeper', 'which bird', 'recommend', 'suits me', 'easy', 'أول طائر', 'مبتدئ', 'بداية', 'أي طائر', 'يناسب', 'توصية'],
     category: 'Birds',
     enabled: true,
     sample: true,
@@ -474,7 +474,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'How much is an African Grey?',
     answer:
       'A Congo African Grey starts at SAR 8,500. The handover includes a full veterinary exam, blood and feather analysis, a written health report and a starter nutrition pack. Every bird is inquiry-only, so the final figure is confirmed in person at the showroom.',
-    keywords: ['african grey', 'grey', 'congo', 'price', 'cost', 'how much', 'budget'],
+    keywords: ['african grey', 'grey', 'congo', 'price', 'cost', 'how much', 'budget', 'رمادي', 'أفريقي', 'سعر', 'كم', 'تكلفة'],
     category: 'Birds',
     enabled: true,
     sample: true,
@@ -484,7 +484,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Are the birds available to buy online?',
     answer:
       'Birds are never sold through a checkout. Each one is listed for private inquiry so we can meet you, confirm the home, and match temperament before handover. Supplies, habitats and food can be ordered normally through the bag and WhatsApp.',
-    keywords: ['available', 'buy online', 'in stock', 'purchase', 'checkout', 'order a bird'],
+    keywords: ['available', 'buy online', 'in stock', 'purchase', 'checkout', 'order a bird', 'متوفر', 'شراء', 'عبر الموقع', 'طلب طائر'],
     category: 'Birds',
     enabled: true,
     sample: true,
@@ -494,7 +494,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Are the parrots hand-raised and tame?',
     answer:
       'Yes. Every parrot in the collection is hand-raised and socialised before it is listed. The care file records how it was raised, what it eats and how it reacts to handling. We always recommend an introduction visit so you can see the temperament yourself.',
-    keywords: ['hand raised', 'tame', 'friendly', 'socialised', 'handle', 'pet'],
+    keywords: ['hand raised', 'tame', 'friendly', 'socialised', 'handle', 'pet', 'مربّى باليد', 'أليف', 'ودود', 'معالجة'],
     category: 'Birds',
     enabled: true,
     sample: true,
@@ -504,7 +504,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Which habitat size does my bird need?',
     answer:
       'As a rule: cockatiel from 60 cm wide, Senegal from 65 cm, sun conure from 70 cm, African Grey and Eclectus from 80–90 cm, and a macaw or cockatoo from 120–150 cm with daily flight time. Width matters more than height. The habitat pages list the species each piece is sized for.',
-    keywords: ['habitat', 'cage', 'size', 'big', 'width', 'aviary', 'macaw cage'],
+    keywords: ['habitat', 'cage', 'size', 'big', 'width', 'aviary', 'macaw cage', 'بيت', 'قفص', 'حجم', 'عرض', 'طيران'],
     category: 'Habitats',
     enabled: true,
     sample: true,
@@ -514,7 +514,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Do you deliver outside Al Hofuf?',
     answer:
       'Yes — we deliver supplies and habitats across Al Ahsa, Dammam, Khobar and Riyadh, with free delivery on larger orders. Live birds are handed over in person or delivered by a member of our team after the visit; they are never shipped as a parcel. Share your city and I will confirm the window.',
-    keywords: ['delivery', 'deliver', 'shipping', 'outside', 'dammam', 'khobar', 'riyadh', 'city', 'area'],
+    keywords: ['delivery', 'deliver', 'shipping', 'outside', 'dammam', 'khobar', 'riyadh', 'city', 'area', 'توصيل', 'شحن', 'خارج', 'الدمام', 'الخبر', 'الرياض', 'مدينة'],
     category: 'Orders',
     enabled: true,
     sample: true,
@@ -524,7 +524,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'How do I place an order?',
     answer:
       'Add what you need to the bag, enter your name and phone, then choose “Complete on WhatsApp”. The site prepares your order summary and gives you a reference such as PN-26-0001; nothing is charged online. A specialist confirms stock, delivery and payment with you in the chat.',
-    keywords: ['place an order', 'how to order', 'checkout', 'whatsapp', 'bag', 'cart', 'buy'],
+    keywords: ['place an order', 'how to order', 'checkout', 'whatsapp', 'bag', 'cart', 'buy', 'طلب', 'كيف أطلب', 'واتساب', 'حقيبة', 'شراء'],
     category: 'Orders',
     enabled: true,
     sample: true,
@@ -534,7 +534,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'What payment methods do you accept?',
     answer:
       'Bank transfer, mada and cash on collection at the Al Hofuf showroom. Card details are never entered on this site — the order is finalised with a specialist. For birds, a reservation deposit is agreed after the introduction visit.',
-    keywords: ['payment', 'pay', 'mada', 'card', 'cash', 'transfer', 'deposit'],
+    keywords: ['payment', 'pay', 'mada', 'card', 'cash', 'transfer', 'deposit', 'دفع', 'مدى', 'بطاقة', 'نقد', 'تحويل', 'عربون'],
     category: 'Orders',
     enabled: true,
     sample: true,
@@ -543,7 +543,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     id: 'kb-showroom',
     question: 'Where is the showroom and when is it open?',
     answer: `PawNest is at ${SHOWROOM.address.full}. Opening hours — ${showroomHoursSummary()}. Reach the showroom on ${SHOWROOM.phone.local}; the visit page has the map pin, phone number and the private visit form — a standard visit takes around 45 minutes.`,
-    keywords: ['showroom', 'location', 'where', 'address', 'hours', 'open', 'timing', 'visit'],
+    keywords: ['showroom', 'location', 'where', 'address', 'hours', 'open', 'timing', 'visit', 'معرض', 'موقع', 'عنوان', 'ساعات', 'مفتوح', 'دوام', 'زيارة'],
     category: 'Visits',
     enabled: true,
     sample: true,
@@ -553,7 +553,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Can I book a private showroom visit?',
     answer:
       'Of course. Private visits run in 45-minute slots so the birds stay calm. Bring the family if you like — we ask that children stay with an adult. Book through the Visit page or send a WhatsApp message and we will confirm the same day.',
-    keywords: ['book', 'private visit', 'appointment', 'come see', 'schedule', 'tour'],
+    keywords: ['book', 'private visit', 'appointment', 'come see', 'schedule', 'tour', 'حجز', 'زيارة خاصة', 'موعد', 'جولة'],
     category: 'Visits',
     enabled: true,
     sample: true,
@@ -563,7 +563,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Do the birds come with health records?',
     answer:
       'Every bird is handed over with a veterinary exam, blood and feather analysis, and a written report. We also include a 14-day post-handover consultation with our avian vet, and the care file explains the diet and sleep routine it is used to.',
-    keywords: ['health', 'vet', 'veterinary', 'record', 'certificate', 'sick', 'guarantee'],
+    keywords: ['health', 'vet', 'veterinary', 'record', 'certificate', 'sick', 'guarantee', 'صحة', 'طبيب', 'بيطري', 'ملف', 'شهادة', 'مريض', 'ضمان'],
     category: 'Care',
     enabled: true,
     sample: true,
@@ -573,7 +573,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'What should I feed my parrot?',
     answer:
       'A balanced base is roughly 65% species pellets, 25% leafy greens and fruit, and 10% raw nuts — adjusted for the species. African Greys need particular attention to calcium and vitamin A. Our cold-pressed pellets and foraging mixes are on the Food & Nutrition shelf.',
-    keywords: ['food', 'feed', 'diet', 'pellets', 'nutrition', 'eat', 'seed', 'nuts'],
+    keywords: ['food', 'feed', 'diet', 'pellets', 'nutrition', 'eat', 'seed', 'nuts', 'غذاء', 'تغذية', 'حمية', 'حبيبات', 'مكسرات', 'أكل'],
     category: 'Care',
     enabled: true,
     sample: true,
@@ -583,7 +583,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Do you offer grooming or wing clipping?',
     answer:
       'We offer nail and beak checks, bathing guidance and feather-condition advice at the showroom. We do not clip wings as a routine service — flight is part of a bird’s wellbeing, and we will talk through the alternatives with you first.',
-    keywords: ['grooming', 'nails', 'beak', 'clip', 'wings', 'bath', 'feathers'],
+    keywords: ['grooming', 'nails', 'beak', 'clip', 'wings', 'bath', 'feathers', 'تشذيب', 'أظافر', 'منقار', 'أجنحة', 'حمام', 'ريش'],
     category: 'Care',
     enabled: true,
     sample: true,
@@ -593,7 +593,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'What is the returns policy?',
     answer:
       'Unopened care products and habitats can be returned within seven days with the receipt. Live birds are not returnable — instead we work with you on placement, diet and behaviour support so the match succeeds. If something is wrong with an order, message us with the reference and we will fix it.',
-    keywords: ['return', 'refund', 'exchange', 'warranty', 'broken', 'damaged'],
+    keywords: ['return', 'refund', 'exchange', 'warranty', 'broken', 'damaged', 'إرجاع', 'استرداد', 'استبدال', 'ضمان', 'مكسور', 'تالف'],
     category: 'General',
     enabled: true,
     sample: true,
@@ -603,7 +603,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     question: 'Do you take in birds that need rehoming?',
     answer:
       'Yes, on assessment. Send a short note with the species, age, health history and the reason for rehoming, and our team will arrange a conversation. Birds are never resold without a full veterinary check and a quarantine period.',
-    keywords: ['rehome', 'rescue', 'adopt', 'give away', 'surrender', 'take my bird'],
+    keywords: ['rehome', 'rescue', 'adopt', 'give away', 'surrender', 'take my bird', 'إعادة توطين', 'إنقاذ', 'تبني', 'استلام طائر'],
     category: 'General',
     enabled: true,
     sample: true,
@@ -862,9 +862,13 @@ function withConversation(
   };
 }
 
-export function createBotConversation(): BotConversation {
+export function createBotConversation(lang: 'en' | 'ar' = 'en'): BotConversation {
   const state = readBotState();
   const at = nowIso();
+  const welcome =
+    lang === 'ar'
+      ? 'أهلاً، أنا أصيل — مساعد PawNest. اسألني عن أنواع الطيور أو البيوت أو التوصيل أو زيارة المعرض.'
+      : state.settings.welcome;
   const conversation: BotConversation = {
     id: uid('bot-conv'),
     startedAt: at,
@@ -873,7 +877,7 @@ export function createBotConversation(): BotConversation {
       {
         id: uid('bot-msg'),
         role: 'bot',
-        text: state.settings.welcome,
+        text: welcome,
         at,
       },
     ],

@@ -6,6 +6,7 @@
  * handoff and structured data at once.
  */
 import { SHOWROOM } from './showroom';
+import { readStoreSettings } from './storeSettings';
 
 export const WHATSAPP_NUMBER = SHOWROOM.whatsapp.number;
 export const WHATSAPP_DISPLAY = SHOWROOM.whatsapp.display;
@@ -15,7 +16,8 @@ export const SHOWROOM_EMAIL = SHOWROOM.email;
 export const SHOWROOM_MAPS = SHOWROOM.mapsUrl;
 
 export function waLink(message: string): string {
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  const number = toWhatsAppNumber(readStoreSettings().whatsapp) || WHATSAPP_NUMBER;
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
 /**

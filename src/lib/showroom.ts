@@ -183,21 +183,31 @@ export function nextShowroomOpening(date: Date = new Date()): { at: Date; label:
 }
 
 /** One sentence Aseel can add to a showroom answer. */
-export function showroomStatusLine(now: Date = new Date()): string {
+export function showroomStatusLine(now: Date = new Date(), lang: 'en' | 'ar' = 'en'): string {
+  const ar = lang === 'ar';
   if (isShowroomOpen(now)) {
     const minutes = now.getHours() * 60 + now.getMinutes();
     const period = hoursOn(now).find(
       (item) => minutes >= toMinutes(item.opens) && minutes < toMinutes(item.closes),
     );
     return period
-      ? `The showroom is open right now and closes at ${toClock12(toMinutes(period.closes))} local time.`
-      : 'The showroom is open right now.';
+      ? ar
+        ? `المعرض مفتوح الآن ويغلق عند ${toClock12(toMinutes(period.closes))} بالوقت المحلي.`
+        : `The showroom is open right now and closes at ${toClock12(toMinutes(period.closes))} local time.`
+      : ar
+        ? 'المعرض مفتوح الآن.'
+        : 'The showroom is open right now.';
   }
-  return `The showroom is closed right now; the next opening is ${nextShowroomOpening(now).label} local time.`;
+  return ar
+    ? `المعرض مغلق الآن؛ افتتاحه القادم ${nextShowroomOpening(now).label} بالوقت المحلي.`
+    : `The showroom is closed right now; the next opening is ${nextShowroomOpening(now).label} local time.`;
 }
 
 /** The hours as one readable sentence, for chat answers and meta copy. */
-export function showroomHoursSummary(): string {
+export function showroomHoursSummary(lang: 'en' | 'ar' = 'en'): string {
+  if (lang === 'ar') {
+    return `الاثنين–الخميس والسبت–الأحد، 9:00 ص – 11:30 ص و 4:00 م – 11:00 م؛ الجمعة، 4:00 م – 11:00 م`;
+  }
   return `${SHOWROOM_HOURS_WEEKDAY_LABEL}, ${SHOWROOM_HOURS_WEEKDAY_VALUE.replace(
     ' · ',
     ' and ',

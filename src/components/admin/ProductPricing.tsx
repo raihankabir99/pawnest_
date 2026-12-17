@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Percent, RefreshCw, Trash2 } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
-import { products } from '../../data/products';
+import { useCatalog } from '../../lib/catalog';
+import { updateProductBrand } from '../../lib/productAdmin';
 import { formatSAR } from '../../lib/format';
 import { productSalePrice } from '../../lib/promoRules.mjs';
 import { saveProductBrand } from '../../lib/cmsStore';
@@ -20,6 +21,7 @@ const field = 'input-field !py-1 text-[11px]';
 
 export default function ProductPricing() {
   const { L } = useLocale();
+  const { products, source, loaded } = useCatalog();
   const discounts = useProductDiscounts();
   const prices = usePriceSync();
   const [query, setQuery] = useState('');
@@ -38,6 +40,13 @@ export default function ProductPricing() {
     if (prices.ready === false) void syncProductPrices(products);
   }, [prices.ready]);
 
+  useEffect(() => {
+    if (!products.some((product) => product.id === brandProductId)) {
+      setBrandProductId(products[0]?.id ?? '');
+      setBrandDraft(products[0]?.brand ?? '');
+    }
+  }, [brandProductId, products]);
+
   const visibleProducts = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return products;
@@ -46,7 +55,7 @@ export default function ProductPricing() {
         product.name.en.toLowerCase().includes(needle) ||
         product.sku.toLowerCase().includes(needle),
     );
-  }, [query]);
+  }, [products, query]);
 
   const stale = useMemo(() => stalePriceIds(products, discounts), [discounts]);
 
@@ -57,21 +66,36 @@ export default function ProductPricing() {
   };
 
   /** Brand is optional: an empty value hides it on the storefront. */
-  const saveBrand = (next: string) => {
+  const saveBrand = async (next: string) => {
     const product = products.find((item) => item.id === brandProductId);
     if (!product) return;
+    if (source === 'supabase' && loaded) {
+      try {
+        await updateProductBrand(product.id, next);
+        product.brand = next.trim();
+        setBrandDraft(next.trim());
+        setMessage(
+          next.trim()
+            ? L({ en: 'Brand saved to the shop database.', ar: 'تم حفظ العلامة في قاعدة بيانات المتجر.' })
+            : L({ en: 'Brand cleared. The product shows no brand.', ar: 'أُزيلت العلامة. لا يعرض المنتج علامة.' }),
+        );
+        return;
+      } catch (cause) {
+        setMessage(cause instanceof Error ? cause.message : L({ en: 'Could not save the brand.', ar: 'تعذّر حفظ العلامة.' }));
+        return;
+      }
+    }
     const result = saveProductBrand(product.id, next);
     if (!result.ok) {
       setMessage(L({ en: 'Could not save the brand on this device.', ar: 'تعذّر حفظ العلامة على هذا الجهاز.' }));
       return;
     }
-    // The live catalogue object is updated too, so the shop reflects it now.
     product.brand = result.brand;
     setBrandDraft(result.brand);
     setMessage(
       result.brand
         ? L({ en: 'Brand saved.', ar: 'تم حفظ العلامة.' })
-        : L({ en: 'Brand cleared. The product shows no brand.', ar: 'أُزيلت العلامة. لا يعرض المنتج علامة.' }),
+        : L({ en: 'Brand cleared. The product shows no brand.', ar: 'أُزيلت العلامة. لا يعرض المنتج علامة.' })
     );
   };
 
@@ -209,14 +233,14 @@ export default function ProductPricing() {
           </label>
           <button
             type="button"
-            onClick={() => saveBrand(brandDraft)}
+            onClick={() => void saveBrand(brandDraft)}
             className="rounded-full bg-emerald px-4 py-1.5 text-[10.5px] font-semibold text-ivory hover:bg-emerald-deep"
           >
             {L({ en: 'Save brand', ar: 'حفظ العلامة' })}
           </button>
           <button
             type="button"
-            onClick={() => saveBrand('')}
+            onClick={() => void saveBrand('')}
             className="rounded-full border border-hairline px-3 py-1.5 text-[10.5px] font-semibold text-terracotta"
           >
             {L({ en: 'Clear', ar: 'إزالة' })}

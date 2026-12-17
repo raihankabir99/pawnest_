@@ -4,7 +4,8 @@ import { Search, SearchX, ShieldCheck, SlidersHorizontal, X } from 'lucide-react
 import type { AccessoryGroup, BirdSize, CategoryId, UnifiedShopSpecies } from '../types';
 import { useLocale } from '../context/LocaleContext';
 import { birds } from '../data/birds';
-import { categoryLabels, priceBounds, products, sizeLabels } from '../data/products';
+import { categoryLabels, sizeLabels } from '../data/products';
+import { useCatalog } from '../lib/catalog';
 import { formatSAR } from '../lib/format';
 import { birdMatchesQuery, productMatchesQuery } from '../lib/searchCatalog';
 import {
@@ -30,7 +31,7 @@ import WhatsAppIcon from '../components/ui/WhatsAppIcon';
 
 type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'rating';
 
-const SUPPLY_CATEGORY_IDS: CategoryId[] = [
+const BASE_SUPPLY_CATEGORY_IDS: CategoryId[] = [
   'cages-habitats',
   'food-nutrition',
   'toys-enrichment',
@@ -38,7 +39,7 @@ const SUPPLY_CATEGORY_IDS: CategoryId[] = [
   'aquarium-fish',
   'tortoises',
   'accessories',
-].filter((id): id is CategoryId => products.some((p) => p.category === id));
+];
 
 const SIZES: BirdSize[] = ['small', 'medium', 'large'];
 
@@ -72,7 +73,20 @@ function parseGroupParam(value: string | null): AccessoryGroup | 'all' {
 export default function Shop() {
   const { t, L } = useLocale();
   const { shopCategories } = useStorefrontConfig();
+  const { products } = useCatalog();
   const [searchParams, setSearchParams] = useSearchParams();
+  const priceBounds = useMemo(() => {
+    const prices = products.map((product) => Number(product.price) || 0);
+    const min = prices.length > 0 ? Math.min(...prices) : 0;
+    const max = prices.length > 0 ? Math.max(...prices) : 5000;
+    return { min: Math.floor(min / 50) * 50, max: Math.ceil(max / 50) * 50 || 5000 };
+  }, [products]);
+  const supplyCategoryIds = useMemo(() => {
+    const ids = new Set<CategoryId>(BASE_SUPPLY_CATEGORY_IDS);
+    for (const product of products) ids.add(product.category);
+    ids.delete('rare-parrots');
+    return [...ids];
+  }, [products]);
 
   const categoryParam = searchParams.get('category') as CategoryId | null;
   const speciesParam = parseSpeciesParam(searchParams.get('species'));
@@ -84,11 +98,14 @@ export default function Shop() {
   const [selectedSpecies, setSelectedSpecies] = useState<UnifiedShopSpecies>(speciesParam);
   const [selectedGroup, setSelectedGroup] = useState<AccessoryGroup | 'all'>(groupParam);
   const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>(
-    categoryParam && SUPPLY_CATEGORY_IDS.includes(categoryParam) ? [categoryParam] : [],
+    categoryParam && supplyCategoryIds.includes(categoryParam) ? [categoryParam] : [],
   );
   const [selectedSizes, setSelectedSizes] = useState<BirdSize[]>([]);
   const [maxPrice, setMaxPrice] = useState(priceBounds.max);
   const [inStockOnly, setInStockOnly] = useState(false);
+  useEffect(() => {
+    setMaxPrice(priceBounds.max);
+  }, [priceBounds.max]);
   const [sort, setSort] = useState<SortKey>('featured');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -130,9 +147,9 @@ export default function Shop() {
 
   useEffect(() => {
     setSelectedCategories(
-      categoryParam && SUPPLY_CATEGORY_IDS.includes(categoryParam) ? [categoryParam] : [],
+      categoryParam && supplyCategoryIds.includes(categoryParam) ? [categoryParam] : [],
     );
-  }, [categoryParam]);
+  }, [categoryParam, supplyCategoryIds]);
 
   const visibleTabs = useMemo(() => {
     const active = shopCategories.filter((cat) => cat.visible).sort((a, b) => a.order - b.order);
@@ -348,16 +365,16 @@ export default function Shop() {
 
   const availableCategories = useMemo(
     () =>
-      SUPPLY_CATEGORY_IDS.map((categoryId) => ({
+      supplyCategoryIds.map((categoryId) => ({
         id: categoryId,
         count: scopedSupplyProducts.filter((product) => product.category === categoryId).length,
       })).filter((entry) => entry.count > 0),
-    [scopedSupplyProducts],
+    [scopedSupplyProducts, supplyCategoryIds],
   );
 
   const showSizesFilter = useMemo(
     () => speciesSupportsSizes(selectedSpecies, products),
-    [selectedSpecies],
+    [selectedSpecies, products],
   );
 
   const filteredProducts = useMemo(() => {
@@ -383,6 +400,7 @@ export default function Shop() {
         return sortCuratedProducts(list);
     }
   }, [
+    products,
     selectedSpecies,
     selectedGroup,
     selectedCategories,
@@ -418,7 +436,7 @@ export default function Shop() {
         return match ? L(match.label) : chip.value;
       }
       case 'category':
-        return L(categoryLabels[chip.value]);
+        return L(categoryLabels[chip.value] ?? { en: chip.value });
       case 'size':
         return `${t('shop.birdSize')}: ${L(sizeLabels[chip.value])}`;
       case 'price':
@@ -482,7 +500,7 @@ export default function Shop() {
                   onChange={() => toggleCategory(categoryId)}
                   className="h-4 w-4 rounded border-hairline accent-[#0E3B2E]"
                 />
-                <span className="flex-1">{L(categoryLabels[categoryId])}</span>
+                <span className="flex-1">{L(categoryLabels[categoryId] ?? { en: categoryId })}</span>
                 <span className="text-[10px] tabular-nums text-stone">{count}</span>
               </label>
             ))}

@@ -4,11 +4,14 @@ import { Heart, Menu, Search, ShoppingBag } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { useStore } from '../../context/StoreContext';
 import { navLinks } from '../../data/content';
+import { useStoreSettings } from '../../lib/storeSettings';
 import BrandMark from '../brand/BrandMark';
 
 export default function Navbar() {
   const { t } = useLocale();
   const { cartCount, wishlistCount, openCart, openSearch, openMenu } = useStore();
+  const { storeName } = useStoreSettings();
+  const brandName = storeName.trim() || 'PawNest';
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
 
@@ -53,11 +56,11 @@ export default function Navbar() {
             <Link
               to="/"
               className="group flex min-w-0 items-center gap-2.5"
-              aria-label={`PawNest — ${t('common.home')}`}
+              aria-label={`${brandName} — ${t('common.home')}`}
             >
               <BrandMark className="h-9 w-9 shrink-0 transition-transform duration-500 group-hover:rotate-[-4deg] sm:h-[42px] sm:w-[42px]" />
-              <span className="font-editorial text-[18px] font-bold leading-none tracking-tight text-emerald sm:text-[21px]">
-                PawNest
+              <span className="font-editorial text-[18px] font-bold leading-tight tracking-tight text-emerald sm:text-[21px]">
+                {brandName}
               </span>
             </Link>
           </div>

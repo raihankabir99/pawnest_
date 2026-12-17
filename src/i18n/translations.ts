@@ -314,9 +314,9 @@ const dict: Record<string, Leaf> = {
       en: 'One monthly letter: new arrivals, care guidance and showroom dates.',
     },
     emailInvalid: { en: 'Enter a valid email address' },
-    paymentsTitle: { en: 'Accepted payment methods' },
+    paymentsTitle: { en: 'Payment' },
     paymentsNote: {
-      en: 'Visual placeholders only — final payment is arranged via WhatsApp or in the showroom in this prototype.',
+      en: 'Payment is arranged via WhatsApp or in the showroom after you confirm your order. No online payment is taken on this site.',
     },
     rights: { en: 'All rights reserved' },
     terms: { en: 'Terms' },
@@ -453,7 +453,7 @@ const dict: Record<string, Leaf> = {
     freeDelivery: { en: 'Free delivery for this zone' },
     checkoutWhatsapp: { en: 'Complete order via WhatsApp' },
     checkoutNote: {
-      en: 'This is a prototype — your order summary is sent to a care advisor on WhatsApp to confirm the order and payment method.',
+      en: 'Your order summary is sent to a care advisor on WhatsApp to confirm the order, delivery and payment method.',
     },
     secureNote: { en: 'No payment details are collected on this site.' },
     removeConfirmTitle: { en: 'Remove this piece?' },

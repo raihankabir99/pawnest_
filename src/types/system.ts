@@ -35,6 +35,15 @@ export interface StoreSettings {
   email: string;
   address: string;
   openingHours: string;
+  socialLinks: {
+    instagram: string;
+    tiktok: string;
+    x: string;
+    facebook: string;
+    snapchat: string;
+  };
+  seoTitle: string;
+  seoDescription: string;
   deliveryZones: Array<{
     id: string;
     name: Bilingual;

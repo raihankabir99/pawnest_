@@ -1,24 +1,28 @@
 import { Link } from 'react-router-dom';
-import { ArrowUp, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowUp, Clock, Mail, MapPin, Phone } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import {
   SHOWROOM_EMAIL,
   SHOWROOM_PHONE,
-  SHOWROOM_PHONE_DISPLAY,
-  WHATSAPP_DISPLAY,
+  toWhatsAppNumber,
   waLink,
   waMessages,
 } from '../../lib/whatsapp';
+import { useStoreSettings } from '../../lib/storeSettings';
 import { SHOWROOM_FOOTER_PILLS } from '../../lib/showroom';
 import { pickText } from '../../i18n/localize';
 import NewsletterForm from '../newsletter/NewsletterForm';
 import BrandMark from '../brand/BrandMark';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
-const PAYMENTS = ['mada', 'Apple Pay', 'VISA', 'Mastercard'];
-
 export default function Footer() {
   const { t, lang } = useLocale();
+  const settings = useStoreSettings();
+  const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '') || SHOWROOM_PHONE}`;
+  const whatsappHref = settings.whatsapp.replace(/\D/g, '')
+    ? `https://wa.me/${toWhatsAppNumber(settings.whatsapp)}?text=${encodeURIComponent(waMessages.general())}`
+    : waLink(waMessages.general());
+  const socialLinks = Object.entries(settings.socialLinks).filter(([, url]) => Boolean(url.trim()));
 
   return (
     <footer className="bg-emerald text-ivory">
@@ -28,13 +32,29 @@ export default function Footer() {
             <Link to="/" className="inline-flex items-center gap-3">
               <BrandMark tone="light" className="h-11 w-11" />
               <span className="flex flex-col leading-none">
-                <span className="font-editorial text-[21px] tracking-tight text-ivory">PawNest</span>
+                <span className="font-editorial text-[21px] tracking-tight text-ivory">{settings.storeName || 'PawNest'}</span>
                 <span className="mt-1.5 text-[9px] font-medium uppercase tracking-[0.2em] text-gold-soft">
                   Al Hofuf · Al Ahsa
                 </span>
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-[12px] leading-relaxed text-ivory/65">{t('footer.tagline')}</p>
+
+            {socialLinks.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-ivory/70">
+                {socialLinks.map(([key, url]) => (
+                  <a
+                    key={key}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="capitalize underline-offset-4 transition hover:text-gold-soft hover:underline"
+                  >
+                    {key === 'x' ? 'X' : key}
+                  </a>
+                ))}
+              </div>
+            )}
 
             <div className="mt-5 flex flex-wrap items-center gap-2">
               {SHOWROOM_FOOTER_PILLS.map((label) => (
@@ -80,24 +100,28 @@ export default function Footer() {
             <ul className="mt-4 space-y-3 text-[12px] text-ivory/70">
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                <span>{t('visit.addressValue')}</span>
+                <span>{settings.address}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+                <span>{settings.openingHours}</span>
               </li>
               <li>
-                <a href={`tel:${SHOWROOM_PHONE}`} className="flex items-center gap-2.5 transition hover:text-gold-soft">
+                <a href={phoneHref} className="flex items-center gap-2.5 transition hover:text-gold-soft">
                   <Phone className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                  <span dir="ltr">{SHOWROOM_PHONE_DISPLAY}</span>
+                  <span dir="ltr">{settings.phone}</span>
                 </a>
               </li>
               <li>
-                <a href={waLink(waMessages.general())} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 transition hover:text-gold-soft">
+                <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 transition hover:text-gold-soft">
                   <WhatsAppIcon className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-                  <span dir="ltr">{WHATSAPP_DISPLAY}</span>
+                  <span dir="ltr">{settings.whatsapp}</span>
                 </a>
               </li>
               <li>
-                <a href={`mailto:${SHOWROOM_EMAIL}`} className="flex items-center gap-2.5 transition hover:text-gold-soft">
+                <a href={`mailto:${settings.email || SHOWROOM_EMAIL}`} className="flex items-center gap-2.5 transition hover:text-gold-soft">
                   <Mail className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                  <span dir="ltr">{SHOWROOM_EMAIL}</span>
+                  <span dir="ltr">{settings.email || SHOWROOM_EMAIL}</span>
                 </a>
               </li>
             </ul>
@@ -115,24 +139,13 @@ export default function Footer() {
             <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/55">
               {t('footer.paymentsTitle')}
             </h3>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {PAYMENTS.map((payment) => (
-                <span
-                  key={payment}
-                  className="flex h-8 items-center rounded-md border border-ivory/15 bg-ivory/95 px-3 text-[10.5px] font-bold text-emerald-deep"
-                  aria-label={`${t('footer.paymentsTitle')}: ${payment}`}
-                >
-                  {payment}
-                </span>
-              ))}
-            </div>
-            <p className="mt-2 max-w-sm text-[10px] leading-relaxed text-ivory/45">{t('footer.paymentsNote')}</p>
+            <p className="mt-2 max-w-sm text-[10.5px] leading-relaxed text-ivory/60">{t('footer.paymentsNote')}</p>
           </div>
         </div>
 
         <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-ivory/12 pt-5 sm:flex-row sm:items-center">
           <p className="text-[10.5px] text-ivory/45">
-            © {new Date().getFullYear()} {'PawNest'} — {t('footer.rights')}
+            © {new Date().getFullYear()} {settings.storeName || 'PawNest'} — {t('footer.rights')}
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[10.5px] text-ivory/45">
             <span>{t('footer.shipping')}</span>

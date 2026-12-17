@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { SHOWROOM } from '../lib/showroom';
+import { useStoreSettings } from '../lib/storeSettings';
 import {
   SHOWROOM_EMAIL,
   SHOWROOM_MAPS,
@@ -25,6 +26,10 @@ import WhatsAppIcon from '../components/ui/WhatsAppIcon';
 
 export default function Contact() {
   const { t } = useLocale();
+  const settings = useStoreSettings();
+  const phoneDisplay = settings.phone.trim() || SHOWROOM_PHONE_DISPLAY;
+  const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '') || SHOWROOM_PHONE}`;
+  const email = settings.email.trim() || SHOWROOM_EMAIL;
 
   useDocumentMeta({
     title: { en: 'Visit the showroom · Al Hofuf, Al Ahsa · PawNest' },
@@ -131,19 +136,12 @@ export default function Contact() {
                 <div className="space-y-3 text-[12px] leading-relaxed text-ivory/90">
                   <p className="flex items-start gap-2.5">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
-                    <span>{t('visit.addressValue')}</span>
+                    <span>{settings.address}</span>
                   </p>
 
                   <p className="flex items-start gap-2.5">
                     <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
-                    <span>
-                      <span className="block">
-                        {t('visit.hoursSatThu')} · <span className="tabular-nums">{t('visit.hoursSatThuValue')}</span>
-                      </span>
-                      <span className="mt-0.5 block text-ivory/65">
-                        {t('visit.hoursFri')} · <span className="tabular-nums">{t('visit.hoursFriValue')}</span>
-                      </span>
-                    </span>
+                    <span>{settings.openingHours}</span>
                   </p>
 
                   <div className="rounded-2xl border border-ivory/12 bg-emerald-deep/45 px-3.5 py-3">
@@ -153,12 +151,12 @@ export default function Contact() {
                           {t('contact.directLineLabel')}
                         </p>
                         <p dir="ltr" className="mt-0.5 text-[13px] font-bold tabular-nums text-ivory">
-                          {SHOWROOM_PHONE_DISPLAY}
+                          {phoneDisplay}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <a
-                          href={`tel:${SHOWROOM_PHONE}`}
+                          href={phoneHref}
                           className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-ivory/20 bg-ivory/10 px-3 py-1.5 text-[11px] font-semibold text-ivory transition hover:border-gold/60 hover:bg-ivory/15"
                         >
                           <Phone className="h-3 w-3 text-gold" aria-hidden="true" />
@@ -178,11 +176,11 @@ export default function Contact() {
                   </div>
 
                   <a
-                    href={`mailto:${SHOWROOM_EMAIL}`}
+                    href={`mailto:${email}`}
                     className="flex items-center gap-2.5 text-[12px] text-ivory/85 transition hover:text-gold-soft"
                   >
                     <Mail className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
-                    <span dir="ltr">{SHOWROOM_EMAIL}</span>
+                    <span dir="ltr">{email}</span>
                   </a>
                 </div>
 

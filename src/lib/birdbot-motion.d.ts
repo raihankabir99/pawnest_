@@ -122,3 +122,31 @@ export function getBirdSafeArcControl(
 ): BirdPoint;
 export function isBirdPointClear(point: BirdPoint, birdSize: number, obstacles: BirdObstacleRect[], clearance?: number): boolean;
 export function isBirdPathClear(from: BirdPoint, to: BirdPoint, control: BirdPoint, birdSize: number, obstacles: BirdObstacleRect[], clearance?: number): boolean;
+
+export interface BirdZoneBounds { minX: number; maxX: number; minY: number; maxY: number; }
+export function cornerZoneBounds(
+  corner: BirdCorner | string,
+  viewportWidth: number,
+  viewportHeight: number,
+  birdSize: number,
+  margins?: { horizontal?: number; top?: number; bottom?: number },
+  zoneSize?: number,
+): BirdZoneBounds;
+export function clampToCornerZone(
+  point: BirdPoint,
+  corner: BirdCorner | string,
+  viewportWidth: number,
+  viewportHeight: number,
+  birdSize: number,
+  margins?: { horizontal?: number; top?: number; bottom?: number },
+  zoneSize?: number,
+): BirdPoint;
+export function isInCornerZone(
+  point: BirdPoint,
+  corner: BirdCorner | string,
+  viewportWidth: number,
+  viewportHeight: number,
+  birdSize: number,
+  margins?: { horizontal?: number; top?: number; bottom?: number },
+  zoneSize?: number,
+): boolean;

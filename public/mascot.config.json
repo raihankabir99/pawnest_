@@ -5,7 +5,7 @@
   "peekaboo": true,
   "sound": true,
   "voice": true,
-  "slideOnScroll": true,
+  "slideOnScroll": false,
   "avoidContent": true,
   "dwellSeconds": 2.6,
   "slideSeconds": 1.5,

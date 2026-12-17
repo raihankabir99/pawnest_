@@ -1,16 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, ImageOff } from 'lucide-react';
-import type { Bilingual, Product } from '../types';
-import { products } from '../data/products';
+import type { Bilingual, GalleryItem, Product } from '../types';
+import { useCatalog } from '../lib/catalog';
 import { useLocale } from '../context/LocaleContext';
 import { useDocumentMeta } from '../lib/meta';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
-
-interface GalleryItem {
-  product: Product;
-  image: string;
-}
 
 const PAGE_TITLE: Bilingual = {
   en: 'PawNest Our Gallery | Explore Our Collection',
@@ -124,7 +119,11 @@ function GalleryTile({ item, priority }: { item: GalleryItem; priority: boolean 
 
 export default function Gallery() {
   const { L } = useLocale();
-  const items = useMemo(() => buildGalleryItems(products), []);
+  const { products, gallery, source } = useCatalog();
+  const items = useMemo<GalleryItem[]>(
+    () => (source === 'supabase' ? gallery : buildGalleryItems(products)),
+    [products, gallery, source],
+  );
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   useDocumentMeta({
@@ -165,11 +164,28 @@ export default function Gallery() {
       aria-label={L(GALLERY_LABEL)}
     >
       <div className="container-page">
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
-          {items.map((item, index) => (
-            <GalleryTile key={item.product.id} item={item} priority={index < 2} />
-          ))}
-        </div>
+        {items.length === 0 ? (
+          <div className="mx-auto max-w-md rounded-[22px] border border-hairline bg-white px-6 py-12 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-sand text-gold-ink/70">
+              <ImageOff className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 text-[14px] font-bold text-ink">
+              {L({ en: 'Approved Gallery images will appear here.', ar: 'ستظهر صور المعرض المعتمدة هنا.' })}
+            </p>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone">
+              {L({
+                en: 'The shop team approves each Gallery image from the Product Manager.',
+                ar: 'يعتمد فريق المتجر كل صورة في المعرض من إدارة المنتجات.',
+              })}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            {items.map((item, index) => (
+              <GalleryTile key={`${item.product.id}-${item.image}`} item={item} priority={index < 2} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

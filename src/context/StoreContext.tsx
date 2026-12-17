@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { CartBundleLine, CartLine, CartLineOptions, WishlistEntry, WishlistType } from '../types';
-import { products } from '../data/products';
+import { useCatalog } from '../lib/catalog';
 import { STORAGE_KEYS, driver } from '../lib/persistence';
 import { announceMascotAction } from '../lib/mascotEvents';
 import { addBundleLineSafely, normalizePromoCode } from '../lib/promotions';
@@ -95,6 +95,7 @@ function readList<T>(key: string): T[] {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { products } = useCatalog();
   const storefrontConfig = useStorefrontConfig();
   const promoRules = usePromoRules();
   const productDiscounts = useProductDiscounts();
@@ -158,11 +159,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addToCart = useCallback(
     (productId: string, quantity = 1, options?: CartLineOptions) => {
       const product = products.find((item) => item.id === productId);
-      if (!product || product.stock <= 0) return;
-      setCart((prev) => addLineToCart(prev, product, quantity, options).cart);
+      if (!product) return;
+      const result = addLineToCart(cart, product, quantity, options);
+      if (!result.added) return;
+      setCart(result.cart);
       announceMascotAction('cart-add');
     },
-    [],
+    [cart, products],
   );
 
   const setQuantity = useCallback((productId: string, quantity: number) => {
@@ -221,7 +224,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const { cartCount, cartItemsSubtotal, bundleSubtotal, cartSubtotal } = useMemo(
     () => calculateCartSummary(cart, bundleCart, products, storefrontConfig.royalBundle, priceOf),
-    [cart, bundleCart, storefrontConfig.royalBundle, priceOf],
+    [cart, bundleCart, products, storefrontConfig.royalBundle, priceOf],
   );
 
   /** Cart lines as the promo rules see them: price, category, bundle flag. */
@@ -251,7 +254,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     }
     return lines;
-  }, [cart, bundleCart, productDiscounts, storefrontConfig.royalBundle]);
+  }, [cart, bundleCart, products, productDiscounts, storefrontConfig.royalBundle]);
 
   const promoResult = useMemo<PromoResult>(() => {
     const promo = promoCode ? (findPromoRule(promoRules, promoCode) ?? null) : null;

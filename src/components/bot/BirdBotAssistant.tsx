@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MessageCircle } from 'lucide-react';
+
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
 import {
   ANIMATION_PRIORITY,
@@ -11,6 +11,8 @@ import {
   chooseHoverClip,
   chooseIdleGesture,
   clampBirdPoint,
+  clampToCornerZone,
+  cornerZoneBounds,
   CLIP_PLAYBACK,
   clipTimeScale,
   cornerFromPoint,
@@ -43,7 +45,6 @@ import {
 } from '../../lib/birdbot-motion.mjs';
 import {
   LANDING_CLEARANCE,
-  findMiniLauncher,
   findPerch,
   isLandingClear,
   nearestClearPoint as findNearestClearPoint,
@@ -112,7 +113,6 @@ export default function BirdBotAssistant() {
   const [chatOpen, setChatOpen] = useState(false);
   // While a packed page hides the bird, this chip is the only way into the
   // chat: its position and pose come from the same placement rules.
-  const [miniLauncher, setMiniLauncher] = useState<{ x: number; y: number; size: number } | null>(null);
   const [birdHidden, setBirdHidden] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
   const [bubbleSide, setBubbleSide] = useState<'left' | 'right'>('right');
@@ -443,7 +443,7 @@ export default function BirdBotAssistant() {
       const max = Math.max(min, window.innerHeight - size() - (window.innerWidth < 640 ? 96 : 28));
       return Math.round(Math.max(min, Math.min(max, window.innerHeight * [0.2, 0.42, 0.64, 0.78][index])));
     };
-    const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
+
     // CSS safe-area insets are not exposed to JS, so a hidden probe reads them.
     // The perch and the flight bounds then clear notches and home indicators.
     const readSafeInsets = (): { top: number; right: number; bottom: number; left: number } => {
@@ -513,6 +513,7 @@ export default function BirdBotAssistant() {
       );
     };
     const currentPolicy = () => resolveBirdPolicy(settingsRef.current, companionEnv());
+    const activeCorner = (): ReturnType<typeof resolveBirdPolicy>['corner'] => currentPolicy().corner;
     /** Why a new autonomous move must wait, or null when it may start. */
     const blockedNow = (now: number): string | null => {
       const policy = currentPolicy();
@@ -579,33 +580,6 @@ export default function BirdBotAssistant() {
      * the shell can still hold the way into the chat. When the page offers no
      * legal pixel at all the chip is withdrawn rather than laid over a card.
      */
-    // The scene key the chip was last placed for: a packed catalogue reflows
-    // constantly (lazy images, filters), and the placement must not be redone
-    // on every guard tick for the same layout.
-    let miniSceneKey: string | null = null;
-    const placeMiniLauncher = (): void => {
-      const sceneKey = scene().key;
-      if (miniSceneKey === sceneKey) return;
-      miniSceneKey = sceneKey;
-      const policy = resolveBirdPolicy(settingsRef.current, companionEnv());
-      const found = findMiniLauncher({
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        margins: safeMargins(),
-        controlRects: visibleControlRects(),
-        contentRects: visibleContentRects(),
-        corner: policy.corner,
-        insets,
-      });
-      const next = found
-        ? { x: Math.round(found.point.x), y: Math.round(found.point.y), size: found.size }
-        : null;
-      setMiniLauncher((current) => {
-        if (!next) return current === null ? current : null;
-        if (current && current.x === next.x && current.y === next.y && current.size === next.size) return current;
-        return next;
-      });
-    };
     /** Hide the shell entirely when no legal perch exists, and restore it later. */
     const setPerchHidden = (hidden: boolean): void => {
       perchHidden = hidden;
@@ -613,13 +587,7 @@ export default function BirdBotAssistant() {
       el.style.visibility = hidden ? 'hidden' : '';
       el.setAttribute('aria-hidden', hidden ? 'true' : 'false');
       setBirdHidden(hidden);
-      // The chip arrives and leaves in the same breath as the bird, so there is
-      // never a moment with neither way into the chat.
-      // A fresh hide always places the chip again, even if the layout key has
-      // not changed since it was last withdrawn.
-      miniSceneKey = null;
-      if (hidden) placeMiniLauncher();
-      else setMiniLauncher((current) => (current === null ? current : null));
+      // No mini launcher icon or replacement graphic: the bird is simply hidden.
     };
     /**
      * The home perch, shrunk when the page leaves no room for the full shell.
@@ -646,7 +614,7 @@ export default function BirdBotAssistant() {
       };
       let perch;
       if (policy.defaultCorner) {
-        perch = findPerch(options);
+        perch = findPerch({ ...options, scales: [1] });
       } else {
         // Without a preferred home, the bird settles wherever it already is
         // and only moves if that spot has become illegal.
@@ -656,16 +624,12 @@ export default function BirdBotAssistant() {
         });
         perch = near && isLandingClear(near, bird, options.controlRects, options.contentRects)
           ? { point: near, scale: 1, birdSize: bird, hidden: false }
-          : findPerch(options);
+          : findPerch({ ...options, scales: [1] });
       }
-      if (perch.scale < 1) {
-        el.style.width = `${perch.birdSize}px`;
-        el.style.height = `${perch.birdSize}px`;
-      } else {
-        // A wider viewport restores the full-size shell.
-        el.style.width = '';
-        el.style.height = '';
-      }
+      // Fixed size: never shrink. The full configured size is used; if it
+      // cannot fit safely the bird is hidden instead.
+      el.style.width = '';
+      el.style.height = '';
       setPerchHidden(perch.hidden);
       return { point: perch.point, hidden: perch.hidden };
     };
@@ -695,9 +659,9 @@ export default function BirdBotAssistant() {
         ];
       const candidates: Point[] = [];
       for (const offset of offsets) {
-        const point = clampBirdPoint(
+        const point = clampToCornerZone(
           { x: requested.x + offset.x, y: requested.y + offset.y },
-          width, height, bird, margins.horizontal, margins.top, margins.bottom,
+          activeCorner(), width, height, bird, margins,
         );
         if (!candidates.some((candidate) => Math.hypot(candidate.x - point.x, candidate.y - point.y) < 1)) candidates.push(point);
       }
@@ -714,8 +678,8 @@ export default function BirdBotAssistant() {
           ...[facing, -facing].map((side) => getBirdSafeArcControl(
             from, to, width, height, bird, side, margins.horizontal, margins.top, margins.bottom,
           )),
-          clampBirdPoint({ x: midpointX, y: margins.top }, width, height, bird, margins.horizontal, margins.top, margins.bottom),
-          clampBirdPoint({ x: midpointX, y: height - bird - margins.bottom }, width, height, bird, margins.horizontal, margins.top, margins.bottom),
+          clampToCornerZone({ x: midpointX, y: margins.top }, activeCorner(), width, height, bird, margins),
+          clampToCornerZone({ x: midpointX, y: height - bird - margins.bottom }, activeCorner(), width, height, bird, margins),
         ];
         for (const control of controls) {
           if (isBirdPathClear(from, to, control, bird, obstacles, 12)) return { to, control };
@@ -723,7 +687,8 @@ export default function BirdBotAssistant() {
       }
       // Nothing tidy worked: find the nearest genuinely empty spot and accept a
       // flight that passes over content (never lands on it).
-      const grid = nearestClearPoint(requested, margins);
+      const gridRaw = nearestClearPoint(requested, margins);
+      const grid = gridRaw ? clampToCornerZone(gridRaw, activeCorner(), width, height, bird, margins) : null;
       // `nearestClearPoint` may return a least-overlap fallback on a packed
       // page; that is acceptable for a flight path, never for a landing.
       if (grid && isBirdPointClear(grid, bird, content, 4)) {
@@ -763,7 +728,7 @@ export default function BirdBotAssistant() {
       preserveFacing = false,
       travelClip = 'Fly',
     ): void => {
-      let to = clampBirdPoint(requestedTarget, window.innerWidth, window.innerHeight, size());
+      let to = clampToCornerZone(requestedTarget, activeCorner(), window.innerWidth, window.innerHeight, size(), safeMargins());
       const from = { x, y };
       let dx = to.x - x;
       let dy = to.y - y;
@@ -773,6 +738,7 @@ export default function BirdBotAssistant() {
         x: (from.x + to.x) / 2 - (dy / distance) * arc,
         y: (from.y + to.y) / 2 + (dx / distance) * arc,
       };
+      control = clampToCornerZone(control, activeCorner(), window.innerWidth, window.innerHeight, size(), safeMargins());
       // Never route the bird through a control the visitor may be about to press.
       const obstacles = visibleControlRects();
       if (!landingClear(to) || !isBirdPathClear(from, to, control, size(), obstacles, 12)) {
@@ -809,24 +775,25 @@ export default function BirdBotAssistant() {
       playClipRef.current('Hop');
     };
     const landing = (): Point => {
-      const width = window.innerWidth;
-      const bird = size();
-      const left = Math.random() < 0.5;
-      const targetX = left
-        ? 10 + Math.random() * Math.max(1, width * 0.13)
-        : width - bird - 10 - Math.random() * Math.max(1, width * 0.13);
-      return clampBirdPoint({ x: targetX, y: laneY(Math.floor(Math.random() * 4)) }, width, window.innerHeight, bird);
+      const margins = safeMargins();
+      const base = getBirdCornerPoint(
+        activeCorner(), window.innerWidth, window.innerHeight, size(), margins.horizontal, margins.top, margins.bottom,
+      );
+      // Small jitter inside the corner zone, never across the screen.
+      const jitterX = (Math.random() * 2 - 1) * 24;
+      const jitterY = (Math.random() * 2 - 1) * 18;
+      return clampToCornerZone(
+        { x: base.x + jitterX, y: base.y + jitterY },
+        activeCorner(), window.innerWidth, window.innerHeight, size(), margins,
+      );
     };
-    // Variety: now and then the bird crosses to a corner or glides up or down
-    // the edge instead of always hopping along the side lanes.
+    // The bird stays in its selected corner: corner travel only targets the
+    // active corner, never another corner.
     const cornerTarget = (): Point => {
       const margins = safeMargins();
-      const targets = corners.map((corner) => getBirdCornerPoint(
-        corner, window.innerWidth, window.innerHeight, size(), margins.horizontal, margins.top, margins.bottom,
-      ));
-      const usefulTargets = targets.filter((target) => Math.hypot(target.x - x, target.y - y) > Math.max(150, size() * 1.6));
-      const choices = usefulTargets.length ? usefulTargets : targets;
-      return choices[Math.floor(Math.random() * choices.length)] ?? targets[0];
+      return getBirdCornerPoint(
+        activeCorner(), window.innerWidth, window.innerHeight, size(), margins.horizontal, margins.top, margins.bottom,
+      );
     };
     const flyToCorner = (): void => {
       const margins = safeMargins();
@@ -843,7 +810,7 @@ export default function BirdBotAssistant() {
     // A short shuffle along the same perch lane. Walk's tracks are an in-place
     // cycle, so the shell carries the distance while the legs step.
     const walkTo = (target: Point): void => {
-      const to = clampBirdPoint(target, window.innerWidth, window.innerHeight, size());
+      const to = clampToCornerZone(target, activeCorner(), window.innerWidth, window.innerHeight, size(), safeMargins());
       const from = { x, y };
       const dx = to.x - x;
       const dy = to.y - y;
@@ -874,12 +841,11 @@ export default function BirdBotAssistant() {
       playClipRef.current('Walk');
     };
     const nearbyPerch = (): Point => {
+      const margins = safeMargins();
       const direction = Math.random() < 0.5 ? -1 : 1;
-      return clampBirdPoint(
-        { x: x + direction * (60 + Math.random() * 95), y: y + (Math.random() * 32 - 16) },
-        window.innerWidth,
-        window.innerHeight,
-        size(),
+      return clampToCornerZone(
+        { x: x + direction * (30 + Math.random() * 40), y: y + (Math.random() * 20 - 10) },
+        activeCorner(), window.innerWidth, window.innerHeight, size(), margins,
       );
     };
     const flyVertical = (): void => {
@@ -887,10 +853,10 @@ export default function BirdBotAssistant() {
       let direction: 'up' | 'down' = Math.random() < 0.5 ? 'up' : 'down';
       const from = { x, y };
       const findVerticalPath = (travel: 'up' | 'down'): SafeFlight | null => {
-        const requested = getBirdVerticalGlideTarget(
+        const requested = clampToCornerZone(getBirdVerticalGlideTarget(
           from, travel, window.innerWidth, window.innerHeight, size(), (Math.random() * 2 - 1) * 30,
           margins.horizontal, margins.top, margins.bottom,
-        );
+        ), activeCorner(), window.innerWidth, window.innerHeight, size(), margins);
         return safeFlightTo(from, requested, margins, travel);
       };
       let path = findVerticalPath(direction);
@@ -987,7 +953,7 @@ export default function BirdBotAssistant() {
           nextHopAt = now + 2500;
         } else if (window.innerWidth >= 640 && Math.random() < 0.2) {
           peekActive = true;
-          flyTo({ x: window.innerWidth - size() - 18, y: laneY(1) }, 1800);
+          flyTo(cornerTarget(), 1800);
         } else {
           const style = Math.random();
           if (style < 0.22) flyToCorner();
@@ -1084,14 +1050,9 @@ export default function BirdBotAssistant() {
       event.preventDefault();
       const bird = size();
       const margins = safeMargins();
-      x = Math.round(Math.min(
-        Math.max(session.birdX + dx, margins.horizontal),
-        Math.max(margins.horizontal, window.innerWidth - bird - margins.horizontal),
-      ));
-      y = Math.round(Math.min(
-        Math.max(session.birdY + dy, margins.top),
-        Math.max(margins.top, window.innerHeight - bird - margins.bottom),
-      ));
+      const zone = cornerZoneBounds(activeCorner(), window.innerWidth, window.innerHeight, bird, margins);
+      x = Math.round(Math.min(Math.max(session.birdX + dx, zone.minX), zone.maxX));
+      y = Math.round(Math.min(Math.max(session.birdY + dy, zone.minY), zone.maxY));
       place();
       suppressClickRef.current = true;
     };
@@ -1111,15 +1072,17 @@ export default function BirdBotAssistant() {
       const bird = size();
       // Snap the manual drop to the nearest clear perch: the visitor chooses
       // the area, the safety rules choose the exact pixel.
-      const target = findNearestClearPoint({ x, y }, {
+      const margins = safeMargins();
+      const targetRaw = findNearestClearPoint({ x, y }, {
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
         birdSize: bird,
-        margins: safeMargins(),
+        margins,
         controlRects: visibleControlRects(),
         contentRects: visibleContentRects(),
         step: Math.max(16, Math.round(bird * 0.2)),
       });
+      const target = targetRaw ? clampToCornerZone(targetRaw, activeCorner(), window.innerWidth, window.innerHeight, bird, margins) : null;
       if (target && isLandingClear(target, bird, visibleControlRects(), visibleContentRects())) {
         x = target.x;
         y = target.y;
@@ -1166,47 +1129,16 @@ export default function BirdBotAssistant() {
       returnToHome();
     };
     const onPointerLeave = (): void => { pointer = null; };
-    // Scrolling must never reposition the fixed launcher. Pause new flights
-    // while the visitor scrolls, then resume with a single calm idle gesture.
+    // Scrolling must never move, resize or reposition the bird. New flights are
+    // deferred while scrolling; an in-progress flight keeps running and the
+    // mixer is never restarted.
     const onScroll = (): void => {
       isScrolling = true;
-      const wasTravelling = Boolean(flight);
-      // Stop an in-progress flight at its current rendered position. The
-      // fixed mascot should not chase scroll events or dart to a new corner.
-      if (flight) {
-        flight = null;
-        isFlyingRef.current = false;
-        isTakingOffRef.current = false;
-        walkingRef.current = false;
-        flightClipRef.current = null;
-        // A flight cut short still touches down: settle the wings, then rest.
-        restClipRef.current = 'FoldedIdle';
-        playClipRef.current('FoldSettle');
-      }
-      // "Slide aside while scrolling": one calm glide to the reading edge, then
-      // hold there. Without it the bird simply pauses where it is.
-      const policy = currentPolicy();
-      if (!wasTravelling && settingsRef.current.slideOnScroll && policy.travel && !draggingRef.current) {
-        const margins = safeMargins();
-        const edgeX = policy.corner === 'bottom-left'
-          ? margins.horizontal
-          : window.innerWidth - size() - margins.horizontal;
-        const target = clampBirdPoint(
-          { x: edgeX, y },
-          window.innerWidth, window.innerHeight, size(),
-          margins.horizontal, margins.top, margins.bottom,
-        );
-        if (Math.hypot(target.x - x, target.y - y) > 40 && landingClear(target)) {
-          flyTo(target, Math.max(500, policy.slideMs), undefined, true);
-        }
-      }
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
       scrollTimer = window.setTimeout(() => {
         if (disposed) return;
         isScrolling = false;
-        if (perchHidden) placeMiniLauncher();
         if (!document.hidden && !chatOpenRef.current) {
-          playClipRef.current('LookAround');
           nextHopAt = performance.now() + Math.max(2000, currentPolicy().dwellMs);
         }
       }, 520);
@@ -1283,9 +1215,6 @@ export default function BirdBotAssistant() {
       // A hidden bird retries on a slow tick, so space freed by a filter, a
       // route change or an image finishing its lazy load brings it back.
       if (perchHidden) {
-        // Small and cheap: re-place the chip every tick so a reflow or a scroll
-        // never leaves it sitting over a card.
-        placeMiniLauncher();
         if (now - guardAt < 5000) return;
         guardAt = now;
         const perch = perchAtHome();
@@ -1332,7 +1261,6 @@ export default function BirdBotAssistant() {
       perchHiddenRef.current = false;
       el.style.visibility = '';
       setBirdHidden(false);
-      setMiniLauncher(null);
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
       if (landingTimer !== null) window.clearTimeout(landingTimer);
       window.removeEventListener('pointermove', onPointerMove);
@@ -2010,28 +1938,6 @@ export default function BirdBotAssistant() {
 
   return (
     <>
-      {/* The bird is the launcher, so a page with no legal perch must not take
-          the chat away with it. This chip is placed by the same rules and only
-          appears in a genuine gap; when the page offers no legal pixel at all
-          it is not rendered rather than laid over a card or a control. It is
-          also withheld until the 3D model is on screen. */}
-      {revealed && !chatOpen && birdHidden && miniLauncher && (
-        <button
-          type="button"
-          className="birdbot-mini"
-          style={{ left: miniLauncher.x, top: miniLauncher.y, width: miniLauncher.size, height: miniLauncher.size }}
-          onClick={openHiddenChat}
-          aria-label={t('mascot.miniChat')}
-          title={t('mascot.miniChat')}
-          aria-controls="aseel-panel"
-        >
-          <MessageCircle
-            aria-hidden="true"
-            size={Math.max(14, Math.round(miniLauncher.size * 0.5))}
-            strokeWidth={2.2}
-          />
-        </button>
-      )}
       <div
         ref={launcherRef}
         className={`birdbot-launcher${revealed ? ' is-revealed' : ''}${chatOpen ? ' is-chat-open' : ''}`}

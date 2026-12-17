@@ -1,15 +1,18 @@
 import { Link } from 'react-router-dom';
 import { Clock, MapPin, Navigation, Phone, Truck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
-import { deliveryZones } from '../../data/content';
 import { formatSAR } from '../../lib/format';
 import { SHOWROOM } from '../../lib/showroom';
+import { deliveryZonesFromSettings, useStoreSettings } from '../../lib/storeSettings';
 import { SHOWROOM_MAPS, SHOWROOM_PHONE, waLink, waMessages } from '../../lib/whatsapp';
 import SectionHeading from '../ui/SectionHeading';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
 export default function VisitConcierge() {
   const { t, L } = useLocale();
+  const settings = useStoreSettings();
+  const zones = deliveryZonesFromSettings(settings);
+  const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '') || SHOWROOM_PHONE}`;
 
   return (
     <section className="bg-ivory py-16 sm:py-20">
@@ -63,7 +66,7 @@ export default function VisitConcierge() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                 <div>
                   <p className="text-[9.5px] uppercase tracking-[0.18em] text-gold-soft">{t('visit.addressTitle')}</p>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-ivory/85">{t('visit.addressValue')}</p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-ivory/85">{settings.address}</p>
                   <p className="mt-1 text-[10.5px] text-ivory/50">{t('visit.parking')}</p>
                 </div>
               </div>
@@ -73,12 +76,7 @@ export default function VisitConcierge() {
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                   <div>
                     <p className="text-[9.5px] uppercase tracking-[0.18em] text-gold-soft">{t('visit.hoursTitle')}</p>
-                    <p className="mt-1 text-[11.5px] text-ivory/80">
-                      {t('visit.hoursSatThu')} · {t('visit.hoursSatThuValue')}
-                    </p>
-                    <p className="text-[11.5px] text-ivory/80">
-                      {t('visit.hoursFri')} · {t('visit.hoursFriValue')}
-                    </p>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-ivory/80">{settings.openingHours}</p>
                   </div>
                 </div>
 
@@ -94,7 +92,7 @@ export default function VisitConcierge() {
                   </a>
 
                   <a
-                    href={`tel:${SHOWROOM_PHONE}`}
+                    href={phoneHref}
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-ivory/25 bg-emerald-deep/75 px-4 py-2.5 text-[11.5px] font-semibold text-ivory shadow-sm transition hover:border-gold hover:bg-emerald-deep"
                   >
                     <Phone className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
@@ -135,7 +133,7 @@ export default function VisitConcierge() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
-                    {deliveryZones.map((zone) => (
+                    {zones.map((zone) => (
                       <tr key={zone.id} className="text-ink/80">
                         <td className="px-3 py-2.5 font-medium">{L(zone.name)}</td>
                         <td className="px-2 py-2.5 text-stone">{L(zone.eta)}</td>

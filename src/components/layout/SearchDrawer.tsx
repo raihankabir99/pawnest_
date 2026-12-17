@@ -115,7 +115,7 @@ export default function SearchDrawer() {
                               {L(product.name)}
                             </span>
                             <span className="text-[10.5px] uppercase tracking-wider text-stone">
-                              {L(categoryLabels[product.category])}
+                              {L(categoryLabels[product.category] ?? { en: product.category })}
                             </span>
                           </span>
                           <span className="shrink-0 text-[12px] font-bold tabular-nums text-emerald">

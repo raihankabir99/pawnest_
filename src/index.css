@@ -42,6 +42,25 @@
     font-family: 'Cairo', 'Noto Naskh Arabic', system-ui, sans-serif;
   }
 
+  /* Comfortable Arabic line-height and balanced heading wrapping. */
+  html[lang='ar'] body {
+    line-height: 1.7;
+  }
+
+  html[lang='ar'] :where(h1, h2, h3, h4, h5, h6) {
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  html[lang='ar'] :where(p, li, dd, dt) {
+    line-height: 1.75;
+  }
+
+  /* Buttons and small labels stay vertically centered in Arabic. */
+  html[lang='ar'] :where(button, .btn-primary, .btn-gold, .btn-outline, .btn-light, .btn-whatsapp, .chip) {
+    line-height: 1.2;
+  }
+
   /* Arabic is a joined script: letter-spacing breaks the joins, so tracked-out
      labels lose their tracking only while Arabic is active. */
   html[lang='ar'] :where([class*='tracking-'], .eyebrow, .nav-link) {

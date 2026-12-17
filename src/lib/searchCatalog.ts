@@ -12,7 +12,7 @@ import { pickText } from '../i18n/localize';
  */
 
 function productDoc(product: Product): string[] {
-  const category = categoryLabels[product.category];
+  const category = categoryLabels[product.category] ?? { en: product.category };
   // Both languages are indexed so an Arabic query matches an Arabic name and an
   // English query still matches the original copy.
   const ar = (value: { en: string; ar?: string }) => pickText(value, 'ar');
@@ -56,9 +56,16 @@ function birdDoc(bird: Bird): string[] {
   ].filter((part): part is string => Boolean(part));
 }
 
-const productIndexes = new Map<string, SearchIndex>(
-  products.map((product) => [product.id, createSearchIndex(productDoc(product))]),
-);
+/** Indexed per object, so a live catalogue refresh replaces stale indexes. */
+const productIndexes = new WeakMap<Product, SearchIndex>();
+
+function productIndex(product: Product): SearchIndex {
+  const cached = productIndexes.get(product);
+  if (cached) return cached;
+  const next = createSearchIndex(productDoc(product));
+  productIndexes.set(product, next);
+  return next;
+}
 
 const birdIndexes = new Map<string, SearchIndex>(
   birds.map((bird) => [bird.id, createSearchIndex(birdDoc(bird))]),
@@ -66,7 +73,7 @@ const birdIndexes = new Map<string, SearchIndex>(
 
 export function searchProducts(query: string, limit?: number): Product[] {
   const scored = products
-    .map((product) => ({ product, score: searchScore(productIndexes.get(product.id)!, query) }))
+    .map((product) => ({ product, score: searchScore(productIndex(product), query) }))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.product.price - b.product.price);
 
@@ -85,7 +92,7 @@ export function searchBirds(query: string, limit?: number): Bird[] {
 }
 
 export function productMatchesQuery(product: Product, query: string): boolean {
-  return searchScore(productIndexes.get(product.id)!, query) > 0;
+  return searchScore(productIndex(product), query) > 0;
 }
 
 export function birdMatchesQuery(bird: Bird, query: string): boolean {

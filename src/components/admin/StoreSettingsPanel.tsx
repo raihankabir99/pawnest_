@@ -44,6 +44,9 @@ export default function StoreSettingsPanel() {
       email: draft.email,
       address: draft.address,
       openingHours: draft.openingHours,
+      socialLinks: draft.socialLinks,
+      seoTitle: draft.seoTitle,
+      seoDescription: draft.seoDescription,
       deliveryZones: draft.deliveryZones,
     });
     setSaving(false);
@@ -161,6 +164,59 @@ export default function StoreSettingsPanel() {
             <input
               value={draft.openingHours}
               onChange={(event) => setDraft({ ...draft, openingHours: event.target.value })}
+              className={textField}
+            />
+          </label>
+        </div>
+      </Panel>
+
+      <Panel title="Social links" description="Public profile links. Leave any field empty to hide it.">
+        <div className="grid gap-2.5 p-4 sm:grid-cols-2">
+          {([
+            ['instagram', 'Instagram'],
+            ['tiktok', 'TikTok'],
+            ['x', 'X / Twitter'],
+            ['facebook', 'Facebook'],
+            ['snapchat', 'Snapchat'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="block">
+              <span className="field-label">{label}</span>
+              <input
+                dir="ltr"
+                type="url"
+                value={draft.socialLinks[key]}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    socialLinks: { ...draft.socialLinks, [key]: event.target.value },
+                  })
+                }
+                placeholder={`https://${key === 'x' ? 'x.com' : `${key}.com`}/...`}
+                className={textField}
+              />
+            </label>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel title="Search engine title and description" description="Default storefront SEO copy for the home page.">
+        <div className="grid gap-2.5 p-4">
+          <label className="block">
+            <span className="field-label">SEO title</span>
+            <input
+              value={draft.seoTitle}
+              maxLength={200}
+              onChange={(event) => setDraft({ ...draft, seoTitle: event.target.value })}
+              className={textField}
+            />
+          </label>
+          <label className="block">
+            <span className="field-label">SEO description</span>
+            <textarea
+              value={draft.seoDescription}
+              maxLength={500}
+              rows={3}
+              onChange={(event) => setDraft({ ...draft, seoDescription: event.target.value })}
               className={textField}
             />
           </label>

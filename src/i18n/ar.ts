@@ -273,9 +273,9 @@ export const arDict: Record<string, string> = {
     'قد يكون الرابط قديمًا أو غير مكتمل. استخدم رابط إلغاء الاشتراك في آخر رسالة أرسلناها إليك.',
   'newsletter.unsubscribeWait': 'يستغرق هذا لحظة.',
   'newsletter.backHome': 'العودة إلى المتجر',
-  'footer.paymentsTitle': 'طرق الدفع المقبولة',
+  'footer.paymentsTitle': 'الدفع',
   'footer.paymentsNote':
-    'عناصر توضيحية فقط — يُرتّب الدفع النهائي عبر واتساب أو في المعرض في هذا النموذج.',
+    'يُرتّب الدفع عبر واتساب أو في المعرض بعد تأكيد طلبك. لا يُقبل أي دفع إلكتروني على هذا الموقع.',
   'footer.rights': 'جميع الحقوق محفوظة',
   'footer.terms': 'الشروط',
   'footer.privacy': 'الخصوصية',
@@ -389,7 +389,7 @@ export const arDict: Record<string, string> = {
   'cartPage.freeDelivery': 'توصيل مجاني لهذه المنطقة',
   'cartPage.checkoutWhatsapp': 'أكمل الطلب عبر واتساب',
   'cartPage.checkoutNote':
-    'هذا نموذج تجريبي — يُرسل ملخص طلبك إلى مستشار عناية على واتساب لتأكيد الطلب وطريقة الدفع.',
+    'يُرسل ملخص طلبك إلى مستشار عناية على واتساب لتأكيد الطلب والتوصيل وطريقة الدفع.',
   'cartPage.secureNote': 'لا تُجمع بيانات دفع على هذا الموقع.',
   'cartPage.removeConfirmTitle': 'إزالة هذه القطعة؟',
   'cartPage.deliveryNote': 'الأسعار تشمل ضريبة القيمة المضافة.',

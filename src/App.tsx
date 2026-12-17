@@ -24,6 +24,9 @@ import { installWhatsAppTracking } from './lib/analytics';
 import { initSubmissions } from './lib/submissions';
 import { pullPromoRules } from './lib/promoCodes';
 import { pullProductDiscounts } from './lib/productDiscounts';
+import { ensureCatalogLoaded } from './lib/catalog';
+import { pullStoreSettings } from './lib/storeSettings';
+import CatalogStatusNotice from './components/ui/CatalogStatusNotice';
 
 // Route-level code splitting: each page ships its own chunk, so the first
 // paint only carries the shell, the hero and the shared UI.
@@ -67,6 +70,9 @@ export default function App() {
     // a customer never sees a stale price or an old promo rule.
     void pullPromoRules();
     void pullProductDiscounts();
+    void ensureCatalogLoaded();
+    // Owner-published contact, hours, social and SEO settings reach every device.
+    void pullStoreSettings();
   }, []);
 
   // One delegated listener covers every WhatsApp / phone link in the shop.
@@ -89,6 +95,7 @@ export default function App() {
       <ScrollToTop />
       <AnnouncementBar />
       <Navbar />
+      {!pathname.startsWith('/admin') && <CatalogStatusNotice />}
 
       <main id="main" className="flex-1">
         <RouteErrorBoundary resetKey={pathname}>

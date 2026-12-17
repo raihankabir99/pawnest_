@@ -4,7 +4,8 @@ import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
 import { deliveryZones } from '../data/content';
-import { productById, sizeLabels } from '../data/products';
+import { sizeLabels } from '../data/products';
+import { useCatalog } from '../lib/catalog';
 import { formatSAR } from '../lib/format';
 import { waLink } from '../lib/whatsapp';
 import {
@@ -19,15 +20,15 @@ import {
 import { useOrderSync } from '../lib/orderSync';
 import { isCampaignExpired } from '../lib/promotions';
 import { recordRedemption, releasePromo, reservePromo, revalidatePromo } from '../lib/promoCodes';
-import { priceFor, quoteOrder, useProductDiscounts } from '../lib/productDiscounts';
+import { priceFor, quoteOrder, useProductDiscounts, type ServerQuoteLine } from '../lib/productDiscounts';
 import { useStorefrontConfig } from '../lib/storefrontConfig';
 import { isValidSaudiPhone, syncOrderDetails } from '../lib/submissions';
 import { isValidEmail, subscribeToNewsletter } from '../lib/newsletter';
 import { requestFollowUp } from '../lib/commerce';
 import { useDocumentMeta } from '../lib/meta';
 import { SHOWROOM } from '../lib/showroom';
-import { buildOrderMessage, lineKey, orderTotal, resolveDeliveryFee, validateCheckout } from '../lib/orderWorkflow.mjs';
-import type { FulfilmentMethod } from '../types';
+import { buildOrderMessage, lineKey, orderTotal, quoteLineUnitPrice, resolveDeliveryFee, validateCheckout } from '../lib/orderWorkflow.mjs';
+import type { CartLine, FulfilmentMethod, Product } from '../types';
 import PageHero from '../components/ui/PageHero';
 import QuantityStepper from '../components/ui/QuantityStepper';
 import Arrow from '../components/ui/Arrow';
@@ -58,10 +59,20 @@ export default function Cart() {
   } = useStore();
   const { royalBundle } = useStorefrontConfig();
   const productDiscounts = useProductDiscounts();
+  const { products } = useCatalog();
+  const productById = (productId: string) => products.find((product) => product.id === productId);
 
-  /** Today's selling price for one product, so a live discount is charged. */
-  const priceOfProduct = (product: { id: string; price: number }): number =>
-    priceFor(product, productDiscounts).finalPrice;
+  /** Today's selling price for one line, including a variant's own price. */
+  const priceOfProduct = (product: Product, line?: CartLine): number => {
+    let base = product.price;
+    if (product.inventoryMode === 'variant') {
+      const variant = product.variants?.find(
+        (item) => item.id === line?.variantId || item.optionValues?.size === line?.options?.size,
+      );
+      if (variant) base = variant.price ?? product.price + (Number(variant.priceAdjustment) || 0);
+    }
+    return priceFor({ id: product.id, price: base }, productDiscounts).finalPrice;
+  };
 
   const [fulfilment, setFulfilment] = useState<FulfilmentMethod>('delivery');
   const [zoneId, setZoneId] = useState('');
@@ -100,7 +111,13 @@ export default function Cart() {
         .map((line) => {
           const product = productById(line.productId);
           return product
-            ? { productId: product.id, quantity: line.quantity, isBundle: false }
+            ? {
+                productId: product.id,
+                quantity: line.quantity,
+                isBundle: false,
+                ...(line.variantId ? { variantId: line.variantId } : {}),
+                ...(line.options && Object.keys(line.options).length > 0 ? { options: line.options } : {}),
+              }
             : null;
         })
         .filter((line): line is NonNullable<typeof line> => line !== null),
@@ -110,7 +127,7 @@ export default function Cart() {
         isBundle: true,
       })),
     ],
-    [cart, bundleCart],
+    [cart, bundleCart, products],
   );
 
   /** One place for the reason the shop gives for refusing a code. */
@@ -197,7 +214,7 @@ export default function Cart() {
         const product = productById(line.productId);
         if (!product) return '';
         const size = line.options?.size ? ` · ${L(sizeLabels[line.options.size])}` : '';
-        return `${line.quantity} × ${L(product.name)}${size} — ${formatSAR(priceOfProduct(product) * line.quantity)}`;
+        return `${line.quantity} × ${L(product.name)}${size} — ${formatSAR(priceOfProduct(product, line) * line.quantity)}`;
       })
       .filter(Boolean);
 
@@ -209,7 +226,7 @@ export default function Cart() {
       .filter(Boolean);
 
     return [...bundleLinesText, ...productLines].join('\n');
-  }, [cart, bundleCart, royalBundle, L]);
+  }, [cart, bundleCart, royalBundle, L, products, productDiscounts]);
 
   /** Numbers from the shop database, when it answered before the handoff. */
   const messageFor = (
@@ -220,6 +237,7 @@ export default function Cart() {
       deliveryFee: number;
       total: number;
       unitPrices: Record<string, number>;
+      lines: ServerQuoteLine[];
     } | null,
   ): string =>
     buildOrderMessage(
@@ -240,7 +258,7 @@ export default function Cart() {
             return {
               name: L(product.name),
               quantity: line.quantity,
-              unitPrice: server?.unitPrices[product.id] ?? priceOfProduct(product),
+              unitPrice: quoteLineUnitPrice(server?.lines, line) ?? priceOfProduct(product, line),
               ...(line.options?.size ? { options: { size: line.options.size } } : {}),
             };
           })
@@ -459,6 +477,7 @@ export default function Cart() {
               deliveryFee: quote.deliveryFee,
               total: quote.total,
               unitPrices: quote.unitPrices,
+              lines: quote.lines,
             }
           : null;
       const finalDiscount = Math.max(0, serverNumbers?.discount ?? discountAmount);
@@ -476,8 +495,10 @@ export default function Cart() {
             if (!product) return null;
             return {
               productId: product.id,
+              ...(line.variantId ? { variantId: line.variantId } : {}),
+              ...(line.options ? { options: line.options } : {}),
               quantity: line.quantity,
-              unitPrice: serverNumbers?.unitPrices[product.id] ?? priceOfProduct(product),
+              unitPrice: quoteLineUnitPrice(serverNumbers?.lines, line) ?? priceOfProduct(product, line),
               regularPrice: product.price,
             };
           })
@@ -682,6 +703,11 @@ export default function Cart() {
                   if (!product) return null;
                   const key = lineKey(line);
                   const size = line.options?.size;
+                  const lineStock = product.inventoryMode === 'variant'
+                    ? (product.variants?.find((variant) =>
+                        variant.id === line.variantId || variant.optionValues?.size === size,
+                      )?.stock ?? 0)
+                    : product.stock;
                   return (
                     <li key={key} className="flex gap-3.5 p-4">
                       <Link to={`/product/${product.id}`} className="shrink-0">
@@ -728,11 +754,11 @@ export default function Cart() {
                           <QuantityStepper
                             size="sm"
                             value={line.quantity}
-                            max={Math.max(1, Math.min(product.stock, 20))}
+                            max={Math.max(1, Math.min(lineStock, 20))}
                             onChange={(next) => setLineQuantity(key, next)}
                           />
                           <span className="text-[13px] font-bold tabular-nums text-emerald">
-                            {formatSAR(priceOfProduct(product) * line.quantity)}
+                            {formatSAR(priceOfProduct(product, line) * line.quantity)}
                           </span>
                         </div>
                       </div>

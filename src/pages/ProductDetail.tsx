@@ -4,7 +4,8 @@ import { Check, Heart, Plus, ShieldCheck, Star, Truck, ZoomIn } from 'lucide-rea
 import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
 import type { BirdSize } from '../types';
-import { categoryLabels, productById, sizeLabels } from '../data/products';
+import { categoryLabels, sizeLabels } from '../data/products';
+import { useCatalog } from '../lib/catalog';
 import { birds, familyLabels } from '../data/birds';
 import { pairedProductsForProduct } from '../lib/searchCatalog';
 import { discountPercent, formatSAR } from '../lib/format';
@@ -22,7 +23,8 @@ import WhatsAppIcon from '../components/ui/WhatsAppIcon';
 
 export default function ProductDetail() {
   const { id = '' } = useParams();
-  const product = productById(id);
+  const { products } = useCatalog();
+  const product = products.find((item) => item.id === id);
   const { t, L, lang } = useLocale();
   const { addToCart, openCart, notify, toggleWishlist, isWishlisted } = useStore();
 
@@ -50,6 +52,7 @@ export default function ProductDetail() {
   useEffect(() => () => window.clearTimeout(addedTimerRef.current), []);
 
   useTrackView('product', product?.id ?? '');
+  const discounts = useProductDiscounts();
 
   useDocumentMeta({
     title: product ? `${L(product.name)} · PawNest` : t('meta.productFallback'),
@@ -113,14 +116,25 @@ export default function ProductDetail() {
     );
   }
 
-  const discounts = useProductDiscounts();
   const saved = isWishlisted('product', product.id);
-  const outOfStock = product.stock <= 0;
-  const lowStock = product.stock > 0 && product.stock <= 5;
+  const sizeOptionsForStock =
+    (product.inventoryMode === 'variant' || product.category === 'cages-habitats' || product.category === 'accessories') &&
+    Array.isArray(product.sizes)
+      ? product.sizes
+      : undefined;
+  const selectedVariant = product.inventoryMode === 'variant'
+    ? product.variants?.find((variant) => variant.active && variant.optionValues?.size === selectedSize)
+    : undefined;
+  const availableStock = product.inventoryMode === 'variant' ? (selectedVariant?.stock ?? 0) : product.stock;
+  const outOfStock = availableStock <= 0;
+  const lowStock = availableStock > 0 && availableStock <= 5;
   /** Today's price: a live shop discount first, then the catalogue comparison. */
-  const sale = priceFor(product, discounts);
+  const displayPrice = selectedVariant
+    ? (selectedVariant.price ?? product.price + (Number(selectedVariant.priceAdjustment) || 0))
+    : product.price;
+  const sale = priceFor({ id: product.id, price: displayPrice }, discounts);
   const comparisonPrice = sale.active ? sale.regularPrice : product.compareAt;
-  const discount = sale.active ? sale.percent : discountPercent(product.price, product.compareAt);
+  const discount = sale.active ? sale.percent : discountPercent(displayPrice, product.compareAt);
   const gallery = product.images;
   const hasRealRating = typeof product.rating === 'number' && product.rating > 0 && product.reviewCount > 0;
   const productName = L(product.name);
@@ -130,11 +144,7 @@ export default function ProductDetail() {
    * habitats and accessories. Nutrition shows its `sizes` as compatibility
    * information, which is not a variant to pick.
    */
-  const sizeOptions =
-    (product.category === 'cages-habitats' || product.category === 'accessories') &&
-    Array.isArray(product.sizes)
-      ? product.sizes
-      : undefined;
+  const sizeOptions = sizeOptionsForStock;
 
   const handleAdd = (): boolean => {
     const chosenSize = sizeOptions && selectedSize ? { size: selectedSize } : undefined;
@@ -191,8 +201,8 @@ export default function ProductDetail() {
   const stockLabel = outOfStock
     ? t('common.outOfStock')
     : lowStock
-      ? `${t('common.lowStock')} — ${product.stock} ${t('product.stockLeft')}`
-      : `${t('common.inStock')} — ${product.stock} ${t('product.stockLeft')}`;
+      ? `${t('common.lowStock')} — ${availableStock} ${t('product.stockLeft')}`
+      : `${t('common.inStock')} — ${availableStock} ${t('product.stockLeft')}`;
 
   const stockTone = outOfStock
     ? 'text-terracotta font-semibold'
@@ -215,7 +225,7 @@ export default function ProductDetail() {
             to={`/shop?category=${product.category}`}
             className="transition hover:text-emerald"
           >
-            {L(categoryLabels[product.category])}
+            {L(categoryLabels[product.category] ?? { en: product.category })}
           </Link>
           <span aria-hidden="true">/</span>
           <span className="max-w-[190px] truncate text-ink/75 sm:max-w-none">{productName}</span>
@@ -288,7 +298,7 @@ export default function ProductDetail() {
 
           <div className="lg:sticky lg:top-24 lg:self-start">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold-ink">
-              <span className="text-stone">{L(categoryLabels[product.category])}</span>
+              <span className="text-stone">{L(categoryLabels[product.category] ?? { en: product.category })}</span>
             </p>
 
             <h1 className="mt-2 text-balance text-[22px] font-bold leading-snug text-ink sm:text-[28px]">
@@ -408,7 +418,7 @@ export default function ProductDetail() {
               <QuantityStepper
                 value={quantity}
                 onChange={setQuantity}
-                max={outOfStock ? 1 : Math.max(1, Math.min(product.stock, 20))}
+                max={outOfStock ? 1 : Math.max(1, Math.min(availableStock, 20))}
               />
               <button
                 type="button"

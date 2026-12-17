@@ -138,6 +138,8 @@ export const contentAr: Record<string, string> = {
   'Intended for licensed breeders and critical weaning windows. Mix with 40 °C water and use within the hour.':
     'مخصّصة للمربّين المرخّصين وفترات الفطام الحرجة. تُخلط بماء 40 °م وتُستخدم خلال ساعة.',
   '800 g': '800 جم',
+  '1 kg': '1 كجم',
+  '2 kg': '2 كجم',
   '22%': '22%',
   'Freeze after opening': 'تُجمّد بعد الفتح',
   'Vet-licensed production': 'إنتاج مرخّص بيطريًا',
@@ -535,6 +537,36 @@ export const contentAr: Record<string, string> = {
   'Mon–Thu, Sat–Sun': 'الاثنين–الخميس، السبت–الأحد',
   Fri: 'الجمعة',
   'Al Mazrouyah': 'المزروعية',
+  /* ---------- Aseel knowledge base (Arabic) ---------- */
+  'For a first bird, start with a hand-raised cockatiel, Senegal parrot or sun conure. They are social, forgiving of routine mistakes and live comfortably in a home-sized habitat. Tell me how much daily time you have and whether the home is quiet, and I will narrow it down — or open the bird matcher on the Birds page for a three-question recommendation.':
+    'لأول طائر، ابدأ بكورتيلا أو ببغاو السنغال أو سين كونور مربّاة باليد. هي اجتماعية، تتسامح مع أخطاء الروتين، وتعيش براحة في بيت بحجم المنزل. أخبرني كم وقت يمكنك تخصيصه يوميًا وهل المنزل هادئ، وسأضيّق الخيارات — أو افتح مطابق الطيور في صفحة الطيور لتوصية بثلاثة أسئلة.',
+  'A Congo African Grey starts at SAR 8,500. The handover includes a full veterinary exam, blood and feather analysis, a written health report and a starter nutrition pack. Every bird is inquiry-only, so the final figure is confirmed in person at the showroom.':
+    'يبدأ الرمادي الأفريقي (الكونغو) من 8,500 ر.س. التسليم يشمل فحصًا بيطريًا كاملًا وتحليل دم وريش وتقريرًا صحيًا مكتوبًا ومجموعة تغذية بداية. كل طائر للاستفسار الخاص، لذا يُؤكَّد السعر فعليًا في المعرض.',
+  'Birds are never sold through a checkout. Each one is listed for private inquiry so we can meet you, confirm the home, and match temperament before handover. Supplies, habitats and food can be ordered normally through the bag and WhatsApp.':
+    'لا تُباع الطيور عبر الدفع (checkout). كل واحد مُدرج للاستفسار الخاص حتى نلتقي بك، ونؤكّد المنزل، ونطابق المزاج قبل التسليم. المستلزمات والبيوت والغذاء يمكن طلبها عاديًا عبر الحقيبة وواتساب.',
+  'Yes. Every parrot in the collection is hand-raised and socialised before it is listed. The care file records how it was raised, what it eats and how it reacts to handling. We always recommend an introduction visit so you can see the temperament yourself.':
+    'نعم. كل ببغاو في المجموعة مربّى باليد ومألف قبل إدراجه. ملف العناية يسجل كيف رُبّي وما يأكل وكيف يتفاعل مع المعالجة. نوصي دائمًا بزيارة تعريفية لترى المزاج بنفسك.',
+  'As a rule: cockatiel from 60 cm wide, Senegal from 65 cm, sun conure from 70 cm, African Grey and Eclectus from 80–90 cm, and a macaw or cockatoo from 120–150 cm with daily flight time. Width matters more than height. The habitat pages list the species each piece is sized for.':
+    'كقاعدة: كورتيلا من 60 سم عرضًا، سنغال من 65 سم، سين كونور من 70 سم، الرمادي الأفريقي وإيكلكتس من 80–90 سم، وماكاو أو كاكتو من 120–150 سم مع وقت طيران يومي. العرض أهم من الارتفاع. صفحات البيوت تسرد الأنواع التي يُقاس لها كل قطعة.',
+  'Yes — we deliver supplies and habitats across Al Ahsa, Dammam, Khobar and Riyadh, with free delivery on larger orders. Live birds are handed over in person or delivered by a member of our team after the visit; they are never shipped as a parcel. Share your city and I will confirm the window.':
+    'نعم — نوصّل المستلزمات والبيوت عبر الأحساء والدمام والخبر والرياض، مع توصيل مجاني للطلبات الأكبر. الطيور الحية تُسلَّم حضوريًا أو يوصلها أحد فريقنا بعد الزيارة؛ لا تُشحن كطرد. شارك مدينتك وسأؤكّد الموعد.',
+  'Add what you need to the bag, enter your name and phone, then choose “Complete on WhatsApp”. The site prepares your order summary and gives you a reference such as PN-26-0001; nothing is charged online. A specialist confirms stock, delivery and payment with you in the chat.':
+    'أضف ما تحتاجه إلى الحقيبة، أدخل اسمك ورقمك، ثم اختر «أتمّ على واتساب». يُعدّ الموقع ملخص طلبك ويعطيك مرجعًا مثل PN-26-0001؛ لا يُفرض أي مبلغ على الموقع. أخصائي يؤكد المخزون والتوصيل والدفع معك في المحادثة.',
+  'Bank transfer, mada and cash on collection at the Al Hofuf showroom. Card details are never entered on this site — the order is finalised with a specialist. For birds, a reservation deposit is agreed after the introduction visit.':
+    'تحويل بنكي، ومدى، ونقدًا عند الاستلام في معرض الهفوف. لا تُدخل بيانات بطاقة على هذا الموقع — يُنهى الطلب مع أخصائي. للطيور، يُتفق على عربون حجز بعد زيارة التعريف.',
+  'Of course. Private visits run in 45-minute slots so the birds stay calm. Bring the family if you like — we ask that children stay with an adult. Book through the Visit page or send a WhatsApp message and we will confirm the same day.':
+    'بالطبع. الزيارات الخاصة في فترات 45 دقيقة حتى تبقى الطيور هادئة. يمكنك إحضار العائلة — نطلب أن يبقى الأطفال برفقة بالغ. احجز عبر صفحة الزيارة أو أرسل رسالة واتساب وسنؤكد في اليوم نفسه.',
+  'Every bird is handed over with a veterinary exam, blood and feather analysis, and a written report. We also include a 14-day post-handover consultation with our avian vet, and the care file explains the diet and sleep routine it is used to.':
+    'كل طائر يُسلَّم مع فحص بيطري وتحليل دم وريش وتقرير مكتوب. نشمل أيضًا استشارة 14 يومًا بعد التسليم مع طبيب طيورنا، وملف العناية يشرح النظام الغذائي وروتين النوم الذي اعتاده.',
+  'A balanced base is roughly 65% species pellets, 25% leafy greens and fruit, and 10% raw nuts — adjusted for the species. African Greys need particular attention to calcium and vitamin A. Our cold-pressed pellets and foraging mixes are on the Food & Nutrition shelf.':
+    'قاعدة متوازنة هي تقريبًا 65% حبيبات خاصة بال نوع، 25% أوراق خضراء وفواكه، 10% مكسرات خام — مع تعديل حسب النوع. الرمادي الأفريقي يحتاج عناية خاصة بالكالسيوم وفيتامين A. حبيباتنا معصورة على البارد وخلطات البحث عن غذاء على رف Food & Nutrition.',
+  'We offer nail and beak checks, bathing guidance and feather-condition advice at the showroom. We do not clip wings as a routine service — flight is part of a bird’s wellbeing, and we will talk through the alternatives with you first.':
+    'نقدم فحوصًا للأظافر والمنقار، وإرشادات للحمام، ونصائح لحالة الريش في المعرض. لا نقص الأجنحة كخدمة روتينية — الطيران جزء من رفاهية الطائر، وسنتحدث أولًا عن البدائل.',
+  'Unopened care products and habitats can be returned within seven days with the receipt. Live birds are not returnable — instead we work with you on placement, diet and behaviour support so the match succeeds. If something is wrong with an order, message us with the reference and we will fix it.':
+    'يمكن إرجاع منتجات العناية غير المفتوحة والبيوت خلال سبعة أيام مع الإيصال. الطيور الحية غير قابلة للإرجاع — بدلًا من ذلك نعمل معك على التوطين والغذاء والسلوك حتى ينجح المطابق. إذا كان هناك خطأ في طلب، راسلنا بالمرجع وسنصلحه.',
+  'Yes, on assessment. Send a short note with the species, age, health history and the reason for rehoming, and our team will arrange a conversation. Birds are never resold without a full veterinary check and a quarantine period.':
+    'نعم، بعد تقييم. أرسل ملاحظة قصيرة مع النوع والعمر والتاريخ الصحي وسبب إعادة التوطين، ويرتب فريقنا محادثة. لا تُباع الطيور مجددًا دون فحص بيطري كامل وفترة حجر.',
+
 };
 
 export default contentAr;

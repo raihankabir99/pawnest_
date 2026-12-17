@@ -35,7 +35,7 @@ function ProductCard({ product }: { product: Product }) {
   const secondaryImage = product.images[1];
   const hasRealRating = typeof product.rating === 'number' && product.rating > 0 && product.reviewCount > 0;
   const productName = L(product.name);
-  const categoryName = L(categoryLabels[product.category]);
+  const categoryName = L(categoryLabels[product.category] ?? { en: product.category });
 
   const handleToggleWishlist = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -76,7 +76,7 @@ function ProductCard({ product }: { product: Product }) {
       data-mascot-hover="true"
       className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-300 hover:-translate-y-0.5 hover:border-gold/45 hover:shadow-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
-      <div className="relative aspect-[4/5] overflow-hidden bg-sand">
+      <div className="relative aspect-[3/4] overflow-hidden bg-sand sm:aspect-[4/5]">
         <Link
           to={`/product/${product.id}`}
           aria-label={productName}
@@ -157,9 +157,9 @@ function ProductCard({ product }: { product: Product }) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] text-stone sm:text-[10px]">
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3.5 md:p-4">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-stone sm:text-[10px] sm:tracking-[0.14em]">
             {categoryName}
           </p>
           {hasRealRating && (
@@ -170,7 +170,7 @@ function ProductCard({ product }: { product: Product }) {
           )}
         </div>
 
-        <h3 className="min-h-[2.65em] text-[13px] font-semibold leading-[1.32] text-ink sm:text-[13.5px]">
+        <h3 className="min-h-[2.5em] text-[12.5px] font-semibold leading-[1.3] text-ink sm:min-h-[2.65em] sm:text-[13px] md:text-[13.5px]">
           <Link
             to={`/product/${product.id}`}
             className="line-clamp-2 rounded-sm transition hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
@@ -179,28 +179,28 @@ function ProductCard({ product }: { product: Product }) {
           </Link>
         </h3>
 
-        <p className="mt-1.5 min-h-[3.2em] line-clamp-2 text-[11px] leading-[1.6] text-stone sm:text-[11.5px]">
+        <p className="mt-1 min-h-[2.8em] line-clamp-2 text-[10.5px] leading-[1.5] text-stone sm:mt-1.5 sm:min-h-[3.2em] sm:text-[11px] sm:leading-[1.6] md:text-[11.5px]">
           {L(product.shortDescription)}
         </p>
 
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-1 border-t border-hairline/75 pt-3">
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-1 border-t border-hairline/75 pt-2.5 sm:pt-3">
           <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-            <span className="text-[13.5px] font-bold tabular-nums text-emerald sm:text-[14.5px]">
+            <span className="text-[13px] font-bold tabular-nums text-emerald sm:text-[13.5px] md:text-[14.5px]">
               {formatSAR(sale.finalPrice)}
             </span>
             {comparisonPrice && comparisonPrice > sale.finalPrice && (
-              <span className="text-[10px] tabular-nums text-stone/75 line-through sm:text-[10.5px]">
+              <span className="text-[9.5px] tabular-nums text-stone/75 line-through sm:text-[10px] md:text-[10.5px]">
                 {formatSAR(comparisonPrice)}
               </span>
             )}
             {primaryBadge && discount > 0 && (
-              <span className="text-[10px] font-semibold tabular-nums text-terracotta">
+              <span className="text-[9.5px] font-semibold tabular-nums text-terracotta sm:text-[10px]">
                 −{discount}%
               </span>
             )}
           </div>
 
-          <span className={`text-[10px] ${stockTone}`}>{stockLabel}</span>
+          <span className={`whitespace-nowrap text-[9.5px] sm:text-[10px] ${stockTone}`}>{stockLabel}</span>
         </div>
       </div>
     </article>

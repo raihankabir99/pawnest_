@@ -1,4 +1,89 @@
 /**
+ * Bounds of the safe corner zone a bird is allowed to occupy. Every autonomous
+ * destination, hop and flight control point must stay inside these bounds, so
+ * the bird can never roam into the middle of the page or cross to another
+ * corner on its own.
+ * @param {string} corner one of the four corners
+ * @param {number} viewportWidth
+ * @param {number} viewportHeight
+ * @param {number} birdSize
+ * @param {{ horizontal?: number, top?: number, bottom?: number }} [margins]
+ * @param {number} [zoneSize] how far the zone extends from the corner edges
+ * @returns {{ minX: number, maxX: number, minY: number, maxY: number }}
+ */
+export function cornerZoneBounds(
+  corner,
+  viewportWidth,
+  viewportHeight,
+  birdSize,
+  margins = {},
+  zoneSize = 200,
+) {
+  const horizontal = Number.isFinite(margins?.horizontal) ? margins.horizontal : 16;
+  const top = Number.isFinite(margins?.top) ? margins.top : 120;
+  const bottom = Number.isFinite(margins?.bottom) ? margins.bottom : 112;
+  const width = Math.max(0, Number(viewportWidth) || 0);
+  const height = Math.max(0, Number(viewportHeight) || 0);
+  const bird = Math.max(0, Number(birdSize) || 0);
+  const left = corner === 'top-left' || corner === 'bottom-left';
+  const topCorner = corner === 'top-left' || corner === 'top-right';
+  // A corner zone never crosses the page centre, so flights and hops stay in
+  // their own quadrant instead of roaming across the screen.
+  const halfW = Math.floor(width / 2);
+  const halfH = Math.floor(height / 2);
+  const minX = left ? horizontal : Math.max(horizontal, halfW);
+  const maxX = left ? Math.min(width - bird - horizontal, Math.max(horizontal, halfW - bird)) : width - bird - horizontal;
+  const minY = topCorner ? top : Math.max(top, halfH);
+  const maxY = topCorner ? Math.min(height - bird - bottom, Math.max(top, halfH - bird)) : height - bird - bottom;
+  return {
+    minX: Math.min(minX, maxX),
+    maxX: Math.max(minX, maxX),
+    minY: Math.min(minY, maxY),
+    maxY: Math.max(minY, maxY),
+  };
+}
+
+/**
+ * Clamp a point so the whole bird box stays inside the safe corner zone.
+ * @param {{x:number,y:number}} point top-left of the bird box
+ * @param {string} corner
+ * @param {number} viewportWidth
+ * @param {number} viewportHeight
+ * @param {number} birdSize
+ * @param {{ horizontal?: number, top?: number, bottom?: number }} [margins]
+ * @param {number} [zoneSize]
+ * @returns {{x:number,y:number}}
+ */
+export function clampToCornerZone(point, corner, viewportWidth, viewportHeight, birdSize, margins = {}, zoneSize = 200) {
+  const bounds = cornerZoneBounds(corner, viewportWidth, viewportHeight, birdSize, margins, zoneSize);
+  const x = Number.isFinite(point?.x) ? point.x : bounds.minX;
+  const y = Number.isFinite(point?.y) ? point.y : bounds.minY;
+  return {
+    x: Math.min(bounds.maxX, Math.max(bounds.minX, Math.round(x))),
+    y: Math.min(bounds.maxY, Math.max(bounds.minY, Math.round(y))),
+  };
+}
+
+/**
+ * True when the bird box at `point` lies entirely inside the corner zone.
+ * @param {{x:number,y:number}} point
+ * @param {string} corner
+ * @param {number} viewportWidth
+ * @param {number} viewportHeight
+ * @param {number} birdSize
+ * @param {{ horizontal?: number, top?: number, bottom?: number }} [margins]
+ * @param {number} [zoneSize]
+ * @returns {boolean}
+ */
+export function isInCornerZone(point, corner, viewportWidth, viewportHeight, birdSize, margins = {}, zoneSize = 200) {
+  const bounds = cornerZoneBounds(corner, viewportWidth, viewportHeight, birdSize, margins, zoneSize);
+  const x = Number(point?.x);
+  const y = Number(point?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  return x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY;
+}
+
+/**
  * Keep the complete fixed-size bird inside the visible viewport.
  * @param {{x:number,y:number}} point
  * @param {number} viewportWidth

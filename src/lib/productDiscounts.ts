@@ -227,6 +227,14 @@ export async function pullProductDiscounts(): Promise<void> {
  * Server quote
  * ------------------------------------------------------------------ */
 
+export interface ServerQuoteLine {
+  productId: string;
+  variantId: string | null;
+  options: Record<string, unknown>;
+  unitPrice: number;
+  lineKey: string;
+}
+
 export interface ServerQuote {
   ok: boolean;
   /** Reason the code was refused, when `ok` is false for the promo only. */
@@ -235,7 +243,10 @@ export interface ServerQuote {
   discount: number;
   deliveryFee: number;
   total: number;
+  /** Legacy product-keyed map; ambiguous when one product has several prices. */
   unitPrices: Record<string, number>;
+  /** Authoritative per-line prices, keyed by variant and selected options. */
+  lines: ServerQuoteLine[];
   missing: string[];
 }
 
@@ -245,7 +256,7 @@ export interface ServerQuote {
  * local preview stands and the server still checks the order when it is stored.
  */
 export async function quoteOrder(input: {
-  lines: Array<{ productId: string; quantity: number; isBundle?: boolean }>;
+  lines: Array<{ productId: string; quantity: number; isBundle?: boolean; variantId?: string; options?: Record<string, unknown> }>;
   zoneId: string;
   fulfilment: 'delivery' | 'pickup';
   code?: string | null;
@@ -255,6 +266,8 @@ export async function quoteOrder(input: {
     const { data, error } = await supabase.rpc('order_quote', {
       p_lines: input.lines.map((line) => ({
         product_id: line.productId,
+        ...(line.variantId ? { variant_id: line.variantId } : {}),
+        ...(line.options && Object.keys(line.options).length > 0 ? { options: line.options } : {}),
         quantity: line.quantity,
         is_bundle: Boolean(line.isBundle),
       })),
@@ -271,8 +284,26 @@ export async function quoteOrder(input: {
       delivery_fee?: number;
       total?: number;
       unit_prices?: Record<string, number>;
+      lines?: unknown;
       missing?: string[];
     };
+    const lines: ServerQuoteLine[] = Array.isArray(result.lines)
+      ? result.lines.flatMap((entry) => {
+          if (!entry || typeof entry !== 'object') return [];
+          const row = entry as Record<string, unknown>;
+          const productId = typeof row.product_id === 'string' ? row.product_id.trim() : '';
+          if (!productId) return [];
+          return [{
+            productId,
+            variantId: typeof row.variant_id === 'string' && row.variant_id ? row.variant_id : null,
+            options: row.options && typeof row.options === 'object'
+              ? row.options as Record<string, unknown>
+              : {},
+            unitPrice: Number(row.unit_price) || 0,
+            lineKey: typeof row.line_key === 'string' ? row.line_key : '',
+          }];
+        })
+      : [];
     return {
       ok: Boolean(result.ok),
       reason: result.reason,
@@ -281,6 +312,7 @@ export async function quoteOrder(input: {
       deliveryFee: Number(result.delivery_fee) || 0,
       total: Number(result.total) || 0,
       unitPrices: result.unit_prices ?? {},
+      lines,
       missing: Array.isArray(result.missing) ? result.missing.map(String) : [],
     };
   } catch {

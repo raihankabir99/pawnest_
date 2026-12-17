@@ -152,6 +152,34 @@ export function lineKey(line) {
   return parts.length > 0 ? `${productId}|${parts.join('&')}` : productId;
 }
 
+function sameOptions(left, right) {
+  const normalise = (value) => Object.entries(value && typeof value === 'object' ? value : {})
+    .filter(([, item]) => item !== undefined && item !== null && item !== '')
+    .map(([name, item]) => [name, String(item)])
+    .sort(([a], [b]) => String(a).localeCompare(String(b)));
+  const a = normalise(left);
+  const b = normalise(right);
+  return a.length === b.length && a.every(([name, item], index) => name === b[index][0] && item === b[index][1]);
+}
+
+/**
+ * Finds the price of one cart line in the server quote's `lines` array.
+ * Matching by variant and options keeps two sizes of the same product apart,
+ * even when each size has its own price.
+ */
+export function quoteLineUnitPrice(lines, line) {
+  if (!Array.isArray(lines) || !line?.productId) return undefined;
+  const candidates = lines.filter((entry) =>
+    entry && entry.productId === line.productId && Number.isFinite(Number(entry.unitPrice)),
+  );
+  if (line.variantId) {
+    const exact = candidates.find((entry) => entry.variantId === line.variantId);
+    if (exact) return Number(exact.unitPrice);
+  }
+  const optionMatch = candidates.find((entry) => sameOptions(entry.options, line.options));
+  return optionMatch ? Number(optionMatch.unitPrice) : undefined;
+}
+
 /**
  * Canonical order line sent to the database and the WhatsApp intake. The
  * database validates it and still computes its own key; the client key is kept
@@ -214,11 +242,8 @@ export function withLineIdentity(line) {
  */
 export function addLineToCart(cart, product, quantity = 1, options) {
   const lines = Array.isArray(cart) ? cart : [];
-  if (!product || typeof product.stock !== 'number' || product.stock <= 0) {
-    return { cart: lines, added: false };
-  }
+  if (!product) return { cart: lines, added: false };
   const safeQty = Math.max(1, Math.floor(Number.isFinite(quantity) ? quantity : 1));
-  const maxAllowed = Math.min(product.stock, 20);
   // A size the product really offers is kept; a product with no sizes simply
   // ignores it, so nothing fake is ever stored on the line.
   const offered = availableOptions(product);
@@ -226,7 +251,26 @@ export function addLineToCart(cart, product, quantity = 1, options) {
     return { cart: lines, added: false };
   }
   const chosen = sanitizeOptions(product, options);
-  const nextLine = withLineIdentity({ productId: product.id, quantity: safeQty, ...(chosen.size ? { options: chosen } : {}) });
+  let variant = null;
+  let availableStock = Number(product.stock);
+  if (product.inventoryMode === 'variant') {
+    if (!chosen.size) return { cart: lines, added: false };
+    variant = (Array.isArray(product.variants) ? product.variants : []).find(
+      (item) => item && item.active !== false && item.optionValues?.size === chosen.size,
+    );
+    if (!variant || Number(variant.stock) <= 0) return { cart: lines, added: false };
+    availableStock = Number(variant.stock);
+  }
+  if (!Number.isFinite(availableStock) || availableStock <= 0) {
+    return { cart: lines, added: false };
+  }
+  const maxAllowed = Math.min(availableStock, 20);
+  const nextLine = withLineIdentity({
+    productId: product.id,
+    quantity: safeQty,
+    ...(chosen.size ? { options: chosen } : {}),
+    ...(variant ? { variantId: variant.id } : {}),
+  });
   const index = lines.findIndex((line) => lineKey(line) === nextLine.key);
 
   if (index >= 0) {
@@ -234,7 +278,12 @@ export function addLineToCart(cart, product, quantity = 1, options) {
     const nextQuantity = Math.min(existing.quantity + safeQty, maxAllowed);
     if (nextQuantity === existing.quantity) return { cart: lines, added: false };
     const next = lines.slice();
-    next[index] = { ...existing, quantity: nextQuantity, key: nextLine.key };
+    next[index] = {
+      ...existing,
+      quantity: nextQuantity,
+      key: nextLine.key,
+      ...(variant ? { variantId: variant.id } : {}),
+    };
     return { cart: next, added: true };
   }
 

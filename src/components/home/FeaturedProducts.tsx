@@ -1,10 +1,11 @@
 import { useLocale } from '../../context/LocaleContext';
-import { products } from '../../data/products';
+import { useCatalog } from '../../lib/catalog';
 import ProductCard from '../ui/ProductCard';
 import SectionHeading from '../ui/SectionHeading';
 
 export default function FeaturedProducts() {
   const { t } = useLocale();
+  const { products } = useCatalog();
   const featuredPool = products.filter((product) => product.featured);
   const distinctFeatured: typeof featuredPool = [];
   const seenImages = new Set<string>();

@@ -73,6 +73,22 @@ export interface Product {
   bundleAddOnIds?: string[];
   /** Species this habitat is sized for — the bird ↔ habitat link. */
   fitsSpecies?: SpeciesFamily[];
+  /** Database inventory mode: one product-level count or one count per variant. */
+  inventoryMode?: 'product' | 'variant';
+  /** Active stock-bearing variants when `inventoryMode === 'variant'`. */
+  variants?: ProductVariant[];
+}
+
+/** One database variant, with its own stock target and option values. */
+export interface ProductVariant {
+  id: string;
+  sku: string;
+  optionValues: Record<string, string>;
+  price?: number | null;
+  priceAdjustment: number;
+  active: boolean;
+  stock: number;
+  sortOrder?: number;
 }
 
 export interface Category {
@@ -128,6 +144,13 @@ export interface Bird {
 export interface CartLineOptions {
   /** The size the customer chose from the product's own `sizes` list. */
   size?: BirdSize;
+}
+
+/** One Admin-approved Gallery tile, linked to its active product. */
+export interface GalleryItem {
+  product: Product;
+  image: string;
+  imageId?: string;
 }
 
 export interface CartLine {
