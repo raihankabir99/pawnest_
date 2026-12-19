@@ -636,26 +636,17 @@ test('App wraps lazy routes with retry/reload recovery and pre-optimizes runtime
   assert.match(boundarySrc, /handleRetry/);
 });
 
-test('VisitBar avoids text truncation and hardcoded 74px spacer while syncing measured height and route exclusions', () => {
+test('VisitBar is now a floating WhatsApp button with an animated Book a Visit pill', () => {
   const visitBarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/layout/VisitBar.tsx'), 'utf8');
-  assert.doesNotMatch(visitBarSrc, /\btruncate\b/);
-  assert.doesNotMatch(visitBarSrc, /h-\[74px\]/);
-  assert.match(visitBarSrc, /const HIDDEN_PREFIXES = \['\/product\/', '\/birds\/', '\/cart', '\/admin'\]/);
-  assert.match(visitBarSrc, /ResizeObserver/);
-  assert.match(visitBarSrc, /--visit-bar-height/);
-  assert.match(visitBarSrc, /removeProperty\(VISIT_BAR_HEIGHT_VAR\)/);
+  assert.doesNotMatch(visitBarSrc, /fixed inset-x-0 bottom-0/);
+  assert.match(visitBarSrc, /data-floating-visit="true"/);
   assert.match(visitBarSrc, /waLink\(waMessages\.visit\(\)\)/);
   assert.match(visitBarSrc, /to="\/contact"/);
-  assert.match(visitBarSrc, /lg:hidden/);
   assert.match(visitBarSrc, /env\(safe-area-inset-bottom\)/);
-  assert.match(visitBarSrc, /min-w-0 flex-1/);
-  assert.match(visitBarSrc, /shrink-0/);
-  assert.match(visitBarSrc, /h-11/);
-  assert.match(visitBarSrc, /min-h-\[44px\]/);
-
-  const cssSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
-  assert.match(cssSrc, /padding-bottom:\s*max\(\s*var\(--visit-bar-height,\s*0px\)/);
-  assert.match(cssSrc, /calc\(var\(--visit-bar-height,\s*0px\) \+ 0\.75rem\)/);
+  assert.match(visitBarSrc, /setTimeout\(\(\) => setShowPill\(false\), 4000\)/);
+  assert.match(visitBarSrc, /window\.setTimeout\(\(\) => \{/);
+  assert.match(visitBarSrc, /6000/);
+  assert.match(visitBarSrc, /22000/);
 });
 
 test('StoryTrust omits the duplicated Our Story block on Home while keeping trust pillars and FAQ', () => {

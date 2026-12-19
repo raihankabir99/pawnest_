@@ -200,7 +200,7 @@ export default function ProductPricing() {
       )}
 
       <div className="mt-4 rounded-2xl border border-hairline bg-white p-3">
-        <p className="text-[11px] font-semibold text-ink">{L({ en: 'Brand', ar: 'العلامة' })}</p>
+        <p className="text-[11px] font-semibold text-ink">{L({ en: 'Brand', ar: 'العلامة التجارية' })}</p>
         <p className="mt-0.5 text-[10px] leading-relaxed text-stone">
           {L({
             en: 'Optional. It appears in the product specifications and in search, never on the product card. Leave it empty to hide it.',
@@ -223,8 +223,10 @@ export default function ProductPricing() {
             </select>
           </label>
           <label className="block min-w-[140px] flex-1">
-            <span className="field-label">{L({ en: 'Brand name', ar: 'اسم العلامة' })}</span>
+            <span className="field-label">{L({ en: 'Brand name', ar: 'اسم العلامة التجارية' })}</span>
             <input
+              dir="auto"
+              maxLength={120}
               value={brandDraft}
               onChange={(event) => setBrandDraft(event.target.value)}
               placeholder={L({ en: 'No brand', ar: 'بدون علامة' })}
@@ -273,7 +275,7 @@ export default function ProductPricing() {
                   <p className="truncate text-[12px] font-semibold text-ink">{product.name.en}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] tabular-nums text-stone">
                     <span>
-                      {L({ en: 'Brand', ar: 'العلامة' })}: {product.brand?.trim() || L({ en: 'none', ar: 'بدون' })}
+                      {L({ en: 'Brand', ar: 'العلامة التجارية' })}: {product.brand?.trim() || L({ en: 'none', ar: 'بدون' })}
                     </span>
                     <span>{L({ en: 'Regular', ar: 'الأصلي' })} {formatSAR(rule?.regularPrice ?? product.price)}</span>
                     {sale.active && (

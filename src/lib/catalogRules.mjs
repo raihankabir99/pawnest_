@@ -63,6 +63,12 @@ export function isValidSku(value) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/.test(String(value || '').trim());
 }
 
+/** Optional product brand: trim only, keep the original spelling and case. */
+export function normaliseProductBrand(value) {
+  const text = String(value ?? '').trim();
+  return text || null;
+}
+
 /**
  * Gallery tiles are unique by full image URL. The first occurrence wins, so
  * the same approved file can never paint two tiles.

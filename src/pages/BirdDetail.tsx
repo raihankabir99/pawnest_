@@ -54,7 +54,6 @@ export default function BirdDetail() {
             '@type': 'Product',
             name: L(bird.name),
             description: L(bird.summary),
-            brand: { '@type': 'Brand', name: 'PawNest' },
             additionalProperty: [
               { '@type': 'PropertyValue', name: 'Lifespan', value: L(bird.lifespan) },
               { '@type': 'PropertyValue', name: 'Native range', value: L(bird.origin) },

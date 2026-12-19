@@ -327,7 +327,7 @@ export const arDict: Record<string, string> = {
   'product.related': 'يتكامل مع هذا الاختيار',
   'product.relatedSub': 'مستلزمات متوافقة يختارها فريق العناية مع هذا المنتج',
   'product.sku': 'رمز المنتج',
-  'product.brandLabel': 'العلامة',
+  'product.brandLabel': 'العلامة التجارية',
   'product.availability': 'التوفر',
   'product.stockLeft': 'متبقٍ',
   'product.share': 'مشاركة',

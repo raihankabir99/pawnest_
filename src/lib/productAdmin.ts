@@ -12,6 +12,7 @@ import {
   imageExtension,
   isValidProductId,
   isValidSku,
+  normaliseProductBrand,
   slugifyProductId,
   validateImageFile,
 } from './catalogRules.mjs';
@@ -270,7 +271,7 @@ export async function saveProduct(input: ProductInput, isNew: boolean): Promise<
     short_description_ar: input.shortAr.trim() || null,
     description_en: input.descEn.trim() || null,
     description_ar: input.descAr.trim() || null,
-    brand: input.brand.trim() || null,
+    brand: normaliseProductBrand(input.brand),
     regular_price: price,
     compare_at_price: compareAt,
     status: input.status,
@@ -328,7 +329,7 @@ export async function updateProductBrand(id: string, brand: string): Promise<voi
   const user = await requireUser();
   const { error } = await db
     .from('products')
-    .update({ brand: brand.trim() || null, updated_by: user.id, updated_at: new Date().toISOString() })
+    .update({ brand: normaliseProductBrand(brand), updated_by: user.id, updated_at: new Date().toISOString() })
     .eq('id', id);
   if (error) throw new Error(errorMessage(error));
 }

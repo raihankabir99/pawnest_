@@ -24,6 +24,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useLocale } from '../../context/LocaleContext';
 import { refreshCatalog, useCatalog } from '../../lib/catalog';
 import {
   addSizeVariant,
@@ -193,6 +194,7 @@ function StockEditor({
 }
 
 export default function ProductManager() {
+  const { L } = useLocale();
   const catalog = useCatalog();
   const [snap, setSnap] = useState<AdminCatalogSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -608,8 +610,14 @@ export default function ProductManager() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="field-label">Brand (optional)</span>
-                  <input value={form.brand} onChange={(event) => setForm({ ...form, brand: event.target.value })} className={field} />
+                  <span className="field-label">{L({ en: 'Brand Name (Optional)', ar: 'العلامة التجارية (اختياري)' })}</span>
+                  <input
+                    dir="auto"
+                    maxLength={120}
+                    value={form.brand}
+                    onChange={(event) => setForm({ ...form, brand: event.target.value })}
+                    className={field}
+                  />
                 </label>
                 <label className="block">
                   <span className="field-label">Regular price (SAR)</span>

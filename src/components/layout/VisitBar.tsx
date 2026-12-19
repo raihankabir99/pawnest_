@@ -1,98 +1,119 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CalendarCheck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { waLink, waMessages } from '../../lib/whatsapp';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
-const HIDDEN_PREFIXES = ['/product/', '/birds/', '/cart', '/admin'];
-const VISIT_BAR_HEIGHT_VAR = '--visit-bar-height';
-
 /**
- * Mobile-only visit bar. Detail pages already carry their own purchase bar, so
- * it steps aside there instead of stacking two fixed footers.
+ * Floating visit controls. The old full-width showroom bar is gone; only a
+ * permanent WhatsApp button and a compact animated Book a Visit pill remain.
  */
 export default function VisitBar() {
   const { t, lang } = useLocale();
   const { pathname } = useLocation();
-  const barRef = useRef<HTMLDivElement>(null);
-  const isHiddenRoute = HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const isRtl = lang === 'ar';
+
+  const [showPill, setShowPill] = useState(false);
+  const [hasSpace, setHasSpace] = useState(true);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (isHiddenRoute) {
-      root.style.removeProperty(VISIT_BAR_HEIGHT_VAR);
-      return;
-    }
+    const checkSpace = () => setHasSpace(window.innerWidth >= 360);
+    checkSpace();
+    window.addEventListener('resize', checkSpace);
+    return () => window.removeEventListener('resize', checkSpace);
+  }, []);
 
-    const node = barRef.current;
-    if (!node) return;
+  useEffect(() => {
+    if (pathname.startsWith('/admin')) return undefined;
 
-    const syncHeight = () => {
-      const rect = node.getBoundingClientRect();
-      if (rect.height > 0) {
-        root.style.setProperty(VISIT_BAR_HEIGHT_VAR, `${Math.ceil(rect.height)}px`);
-      } else {
-        root.style.removeProperty(VISIT_BAR_HEIGHT_VAR);
-      }
+    let showTimer = 0;
+    let hideTimer = 0;
+    let repeatTimer = 0;
+
+    const runCycle = () => {
+      showTimer = window.setTimeout(() => {
+        setShowPill(true);
+        hideTimer = window.setTimeout(() => setShowPill(false), 4000);
+      }, 6000);
     };
 
-    syncHeight();
-
-    const observer =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncHeight) : null;
-    observer?.observe(node);
-    window.addEventListener('resize', syncHeight);
+    runCycle();
+    repeatTimer = window.setInterval(() => {
+      setShowPill(false);
+      runCycle();
+    }, 22000);
 
     return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', syncHeight);
-      root.style.removeProperty(VISIT_BAR_HEIGHT_VAR);
+      window.clearTimeout(showTimer);
+      window.clearTimeout(hideTimer);
+      window.clearInterval(repeatTimer);
     };
-  }, [isHiddenRoute, lang]);
+  }, [pathname]);
 
-  if (isHiddenRoute) return null;
+  if (pathname.startsWith('/admin')) return null;
+
+  const pillVisible = showPill && hasSpace;
+
+  const pillClasses = [
+    'inline-flex max-w-[220px] items-center gap-1.5 overflow-hidden rounded-full bg-emerald px-4 py-2 text-[12px] font-semibold text-ivory shadow-lift transition-all duration-300 ease-out',
+    pillVisible
+      ? 'opacity-100 translate-x-0 pointer-events-auto'
+      : isRtl
+        ? 'max-w-0 opacity-0 -translate-x-4 pointer-events-none px-0'
+        : 'max-w-0 opacity-0 translate-x-4 pointer-events-none px-0',
+  ].join(' ');
 
   return (
     <div
-      ref={barRef}
-      role="region"
-      aria-label={t('common.showroomOnly')}
+      data-floating-visit="true"
       data-birdbot-avoid="true"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/96 px-3.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-8px_24px_-18px_rgba(8,42,32,0.22)] backdrop-blur-lg sm:px-5 lg:hidden"
+      className="fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[41] flex items-center gap-2"
+      style={{ direction: isRtl ? 'rtl' : 'ltr' }}
     >
-      <div className="mx-auto flex max-w-[680px] items-center justify-between gap-2.5 max-[339px]:flex-wrap">
-        <div className="min-w-0 flex-1">
-          <p className="text-[9.5px] font-semibold uppercase leading-[1.3] tracking-[0.12em] text-gold-ink sm:text-[10px]">
-            {t('common.showroomOnly')}
-          </p>
-          <p className="mt-0.5 break-words text-[11px] font-medium leading-[1.35] text-stone sm:text-[11.5px]">
-            {t('visitBar.note')}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
+      {isRtl ? (
+        <>
           <a
             href={waLink(waMessages.visit())}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t('visitBar.whatsapp')}
-            title={t('visitBar.whatsapp')}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald/20 bg-white text-[#0B6E4F] transition hover:border-[#0B6E4F]/45 hover:bg-emerald-mist/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:w-auto sm:gap-1.5 sm:px-4 sm:text-[12px] sm:font-semibold"
+            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-emerald/20 bg-white text-[#0B6E4F] shadow-lift transition hover:border-[#0B6E4F]/45 hover:bg-emerald-mist/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
-            <WhatsAppIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="hidden whitespace-nowrap sm:inline">{t('visitBar.whatsapp')}</span>
+            <WhatsAppIcon className="h-5 w-5" aria-hidden="true" />
           </a>
-
           <Link
             to="/contact"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-emerald px-3.5 text-[11.5px] font-semibold text-ivory transition hover:bg-emerald-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-5 sm:text-[12px]"
+            className={pillClasses}
+            aria-hidden={!pillVisible}
+            tabIndex={pillVisible ? 0 : -1}
           >
             <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{t('visitBar.cta')}</span>
+            <span className="whitespace-nowrap">{t('visitBar.cta')}</span>
           </Link>
-        </div>
-      </div>
+        </>
+      ) : (
+        <>
+          <Link
+            to="/contact"
+            className={pillClasses}
+            aria-hidden={!pillVisible}
+            tabIndex={pillVisible ? 0 : -1}
+          >
+            <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="whitespace-nowrap">{t('visitBar.cta')}</span>
+          </Link>
+          <a
+            href={waLink(waMessages.visit())}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('visitBar.whatsapp')}
+            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-emerald/20 bg-white text-[#0B6E4F] shadow-lift transition hover:border-[#0B6E4F]/45 hover:bg-emerald-mist/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            <WhatsAppIcon className="h-5 w-5" aria-hidden="true" />
+          </a>
+        </>
+      )}
     </div>
   );
 }

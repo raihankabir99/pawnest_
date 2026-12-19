@@ -10,6 +10,7 @@ export function imageExtension(type: string | null | undefined): string;
 export function slugifyProductId(value: string | null | undefined): string;
 export function isValidProductId(value: string | null | undefined): boolean;
 export function isValidSku(value: string | null | undefined): boolean;
+export function normaliseProductBrand(value: string | null | undefined): string | null;
 export function uniqueGalleryItems<T extends { image?: string }>(items: T[] | null | undefined): T[];
 export function sortImageRows<T extends { is_primary?: unknown; sort_order?: unknown; created_at?: unknown }>(
   rows: T[] | null | undefined,
