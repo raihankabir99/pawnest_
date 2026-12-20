@@ -89,6 +89,7 @@ export const reviews: Review[] = [
   },
 ];
 
+/** Last-resort offline fallback only. Live values come from public.delivery_zones. */
 export const deliveryZones: DeliveryZone[] = [
   {
     id: 'al-ahsa',
@@ -96,6 +97,9 @@ export const deliveryZones: DeliveryZone[] = [
     eta: { en: 'Same-day delivery' },
     fee: 25,
     freeOver: 500,
+    active: true,
+    sortOrder: 10,
+    updatedAt: '',
   },
   {
     id: 'eastern',
@@ -103,6 +107,9 @@ export const deliveryZones: DeliveryZone[] = [
     eta: { en: '1–2 working days' },
     fee: 45,
     freeOver: 750,
+    active: true,
+    sortOrder: 20,
+    updatedAt: '',
   },
   {
     id: 'riyadh',
@@ -110,6 +117,9 @@ export const deliveryZones: DeliveryZone[] = [
     eta: { en: '2–3 working days' },
     fee: 65,
     freeOver: 1000,
+    active: true,
+    sortOrder: 30,
+    updatedAt: '',
   },
   {
     id: 'jeddah',
@@ -117,6 +127,9 @@ export const deliveryZones: DeliveryZone[] = [
     eta: { en: '2–4 working days' },
     fee: 85,
     freeOver: 1200,
+    active: true,
+    sortOrder: 40,
+    updatedAt: '',
   },
 ];
 

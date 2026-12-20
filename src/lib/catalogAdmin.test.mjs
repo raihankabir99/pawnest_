@@ -192,9 +192,12 @@ test('store settings include owner-editable contact, social and SEO fields', () 
   assert.match(settings, /socialLinks/);
   assert.match(settings, /seoTitle/);
   assert.match(settings, /seoDescription/);
+  assert.doesNotMatch(settings, /deliveryZonesFromSettings/);
+  assert.doesNotMatch(settings, /deliveryZones:/);
   const panel = read('src/components/admin/StoreSettingsPanel.tsx');
   assert.match(panel, /Social links/);
   assert.match(panel, /SEO title/);
+  assert.doesNotMatch(panel, /deliveryZones/);
   const footer = read('src/components/layout/Footer.tsx');
   assert.match(footer, /useStoreSettings/);
   assert.match(footer, /settings\.openingHours/);
@@ -212,9 +215,12 @@ test('store settings load on storefront boot and drive public contact, hours and
   assert.match(contact, /settings\.phone/);
   assert.match(contact, /settings\.email/);
   const visit = read('src/components/home/VisitConcierge.tsx');
-  assert.match(visit, /deliveryZonesFromSettings/);
+  assert.doesNotMatch(visit, /deliveryZonesFromSettings/);
+  assert.match(visit, /useDeliveryZoneState/);
+  assert.match(visit, /activeDeliveryZones/);
   assert.match(visit, /settings\.address/);
   assert.match(visit, /settings\.openingHours/);
+  assert.match(app, /void pullDeliveryZones\(\)/);
   const navbar = read('src/components/layout/Navbar.tsx');
   assert.match(navbar, /useStoreSettings/);
   assert.match(navbar, /brandName/);

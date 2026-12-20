@@ -100,9 +100,9 @@ export function validateCheckout(input?: CheckoutInput): {
 
 export function resolveDeliveryFee(input: {
   fulfilment: FulfilmentMethod;
-  zone?: { fee: number; freeOver: number } | null;
+  zone?: { fee: number; freeOver: number; active?: boolean } | null;
   subtotal: number;
-}): number;
+}): number | null;
 
 export function orderTotal(input: { subtotal: number; discount?: number; deliveryFee?: number }): number;
 export function paymentStatusOf(order: { paymentStatus?: PaymentStatus } | undefined): PaymentStatus;

@@ -351,10 +351,14 @@ export function validateCheckout(input = {}) {
   return { ok: Object.keys(errors).length === 0, fulfilment, errors };
 }
 
-/** Delivery fee stays exactly as the zones define it; pickup is always free. */
+/**
+ * Preview delivery fee: a number, or `null` when delivery has no usable zone.
+ * Pickup is always free. The final fee always comes from `order_quote`.
+ */
 export function resolveDeliveryFee({ fulfilment, zone, subtotal }) {
   if (fulfilment === 'pickup') return 0;
-  if (!zone || typeof zone.fee !== 'number') return 0;
+  if (!zone || zone.active === false || typeof zone.fee !== 'number' || !Number.isFinite(zone.fee)) return null;
+  if (!Number.isFinite(Number(zone.freeOver))) return null;
   return subtotal >= zone.freeOver ? 0 : zone.fee;
 }
 

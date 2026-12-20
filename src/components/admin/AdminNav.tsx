@@ -16,6 +16,7 @@ import {
   Percent,
   Settings2,
   Star,
+  Truck,
   Users,
   X,
   type LucideIcon,
@@ -28,6 +29,7 @@ import BrandMark from '../brand/BrandMark';
 export type AdminSection =
   | 'overview'
   | 'desk'
+  | 'delivery'
   | 'marketing'
   | 'newsletter'
   | 'products'
@@ -45,6 +47,7 @@ export type AdminSection =
 export const ADMIN_SECTIONS: AdminSection[] = [
   'overview',
   'desk',
+  'delivery',
   'marketing',
   'newsletter',
   'products',
@@ -98,6 +101,13 @@ const GROUPS: NavGroup[] = [
         icon: ClipboardList,
         ownerOnly: false,
         label: { en: 'Order desk', ar: 'مكتب الطلبات' },
+      },
+      {
+        id: 'delivery',
+        path: '/admin/delivery',
+        icon: Truck,
+        ownerOnly: true,
+        label: { en: 'Delivery zones', ar: 'مناطق التوصيل' },
       },
     ],
   },

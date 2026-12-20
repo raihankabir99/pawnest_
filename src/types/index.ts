@@ -188,6 +188,9 @@ export interface DeliveryZone {
   eta: Bilingual;
   fee: number;
   freeOver: number;
+  active: boolean;
+  sortOrder: number;
+  updatedAt: string;
 }
 
 export interface Review {

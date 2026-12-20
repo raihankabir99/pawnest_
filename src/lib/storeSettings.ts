@@ -1,17 +1,17 @@
 /**
  * Store settings: the shop's public facts, editable by the owner.
  *
- * The shipped `SHOWROOM` table and delivery zones stay the defaults; an owner
- * edit is stored here and takes priority. Nothing on the storefront breaks if
- * an edit is missing or invalid — the default is used instead.
+ * The shipped `SHOWROOM` table stays the default; an owner edit is stored here
+ * and takes priority. Delivery zones are NOT stored here anymore — they live
+ * only in `public.delivery_zones`. Unknown legacy keys in the old JSON blob are
+ * preserved when a known field is saved.
  */
 import { useSyncExternalStore } from 'react';
-import type { DeliveryZone } from '../types';
 import type { StoreSettings } from '../types/system';
 import { STORAGE_KEYS, driver } from './persistence';
 import { supabase } from './supabase';
 import { SHOWROOM } from './showroom';
-import { deliveryZones as defaultZones } from '../data/content';
+import { extractSettingsExtras, mergeSettingsPayload } from './storeSettingsRules.mjs';
 
 const EVENT = 'pawnest:store-settings';
 
@@ -32,7 +32,6 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   },
   seoTitle: 'PawNest · Rare parrot boutique in Al Hofuf, Al Ahsa',
   seoDescription: 'Health-documented rare parrots, architectural habitats and premium nutrition from the Al Hofuf oasis.',
-  deliveryZones: defaultZones.map((zone) => ({ ...zone })),
   updatedAt: null,
 };
 
@@ -45,17 +44,6 @@ const text = (value: unknown, fallback: string): string =>
 
 function mergeSettings(raw: Partial<StoreSettings> | null | undefined): StoreSettings {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_STORE_SETTINGS };
-  const zones = Array.isArray(raw.deliveryZones)
-    ? raw.deliveryZones
-        .filter((zone) => zone && typeof zone.id === 'string' && zone.name?.en)
-        .map((zone) => ({
-          id: zone.id,
-          name: { en: zone.name.en, ...(zone.name.ar ? { ar: zone.name.ar } : {}) },
-          eta: { en: zone.eta?.en ?? '', ...(zone.eta?.ar ? { ar: zone.eta.ar } : {}) },
-          fee: Number(zone.fee) || 0,
-          freeOver: Number(zone.freeOver) || 0,
-        }))
-    : DEFAULT_STORE_SETTINGS.deliveryZones;
   const social = (raw.socialLinks && typeof raw.socialLinks === 'object'
     ? raw.socialLinks
     : {}) as Partial<StoreSettings['socialLinks']>;
@@ -76,18 +64,28 @@ function mergeSettings(raw: Partial<StoreSettings> | null | undefined): StoreSet
     },
     seoTitle: text(raw.seoTitle, DEFAULT_STORE_SETTINGS.seoTitle),
     seoDescription: text(raw.seoDescription, DEFAULT_STORE_SETTINGS.seoDescription),
-    deliveryZones: zones.length > 0 ? zones : DEFAULT_STORE_SETTINGS.deliveryZones,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
   };
 }
 
 let cache: StoreSettings | null = null;
+let extras: Record<string, unknown> = {};
+let extrasLoaded = false;
 
 export function readStoreSettings(): StoreSettings {
   if (!cache) {
-    cache = mergeSettings(driver.read<Partial<StoreSettings> | null>(STORAGE_KEYS.storeSettings, null));
+    const raw = driver.read<Record<string, unknown> | null>(STORAGE_KEYS.storeSettings, null);
+    extras = extractSettingsExtras(raw);
+    extrasLoaded = true;
+    cache = mergeSettings(raw as Partial<StoreSettings> | null);
   }
   return cache;
+}
+
+function persistLocal(next: StoreSettings): void {
+  cache = next;
+  driver.write(STORAGE_KEYS.storeSettings, mergeSettingsPayload(next as unknown as Record<string, unknown>, extras));
+  if (isBrowser()) window.dispatchEvent(new CustomEvent(EVENT));
 }
 
 export function subscribeStoreSettings(listener: () => void): () => void {
@@ -96,6 +94,7 @@ export function subscribeStoreSettings(listener: () => void): () => void {
   const storageHandler = (event: StorageEvent) => {
     if (event.key === STORAGE_KEYS.storeSettings) {
       cache = null;
+      extrasLoaded = false;
       listener();
     }
   };
@@ -115,17 +114,18 @@ export async function saveStoreSettings(
   patch: Partial<Omit<StoreSettings, 'updatedAt'>>,
 ): Promise<{ ok: boolean; synced: boolean; error?: string }> {
   const updatedAt = new Date().toISOString();
-  cache = mergeSettings({ ...readStoreSettings(), ...patch, updatedAt });
-  driver.write(STORAGE_KEYS.storeSettings, cache);
-  if (isBrowser()) window.dispatchEvent(new CustomEvent(EVENT));
+  const next = mergeSettings({ ...readStoreSettings(), ...patch, updatedAt });
+  extras = extrasLoaded ? extras : extractSettingsExtras({});
+  persistLocal(next);
 
   if (!supabase) return { ok: true, synced: false };
   const { data: sessionData } = await supabase.auth.getSession();
   const user = sessionData?.session?.user;
   if (!user) return { ok: true, synced: false, error: 'Saved on this device only — sign in to publish.' };
 
+  const payload = mergeSettingsPayload(next as unknown as Record<string, unknown>, extras);
   const { error } = await supabase.from('store_settings').upsert(
-    { id: 'global', settings_json: cache, updated_by: user.id, updated_at: updatedAt },
+    { id: 'global', settings_json: payload, updated_by: user.id, updated_at: updatedAt },
     { onConflict: 'id' },
   );
   if (error) return { ok: true, synced: false, error: error.message };
@@ -134,10 +134,10 @@ export async function saveStoreSettings(
 
 /** Local-only defaults when an owner wants to undo their edits. */
 export function resetStoreSettingsLocal(): StoreSettings {
-  cache = { ...DEFAULT_STORE_SETTINGS, updatedAt: new Date().toISOString() };
-  driver.write(STORAGE_KEYS.storeSettings, cache);
-  if (isBrowser()) window.dispatchEvent(new CustomEvent(EVENT));
-  return cache;
+  const next = { ...DEFAULT_STORE_SETTINGS, updatedAt: new Date().toISOString() };
+  if (!extrasLoaded) readStoreSettings();
+  persistLocal(next);
+  return cache as StoreSettings;
 }
 
 export async function pullStoreSettings(): Promise<StoreSettings | null> {
@@ -149,20 +149,16 @@ export async function pullStoreSettings(): Promise<StoreSettings | null> {
       .eq('id', 'global')
       .maybeSingle();
     if (error || !data) return null;
-    const remote = mergeSettings(data.settings_json as Partial<StoreSettings>);
+    const raw = data.settings_json as Record<string, unknown> | null;
+    const remote = mergeSettings(raw as Partial<StoreSettings> | null);
     const updatedAt = typeof data.updated_at === 'string' ? data.updated_at : remote.updatedAt;
     const local = readStoreSettings();
     if (local.updatedAt && updatedAt && local.updatedAt > updatedAt) return local;
-    cache = { ...remote, updatedAt };
-    driver.write(STORAGE_KEYS.storeSettings, cache);
-    if (isBrowser()) window.dispatchEvent(new CustomEvent(EVENT));
+    extras = extractSettingsExtras(raw);
+    extrasLoaded = true;
+    persistLocal({ ...remote, updatedAt });
     return cache;
   } catch {
     return null;
   }
-}
-
-/** The delivery zone table the cart and the visit desk read. */
-export function deliveryZonesFromSettings(settings: StoreSettings = readStoreSettings()): DeliveryZone[] {
-  return settings.deliveryZones.map((zone) => ({ ...zone }));
 }

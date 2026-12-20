@@ -55,9 +55,15 @@ export function canManageStaff(role) {
   return isAdminRole(role);
 }
 
+/** Delivery zones, fees, thresholds and ETAs are owner-only. */
+export function canManageDeliveryZones(role) {
+  return isAdminRole(role);
+}
+
 const STAFF_TABS = ['desk', 'orders'];
 const ADMIN_TABS = [
   'desk',
+  'delivery',
   'orders',
   'marketing',
   'newsletter',

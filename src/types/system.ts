@@ -44,13 +44,6 @@ export interface StoreSettings {
   };
   seoTitle: string;
   seoDescription: string;
-  deliveryZones: Array<{
-    id: string;
-    name: Bilingual;
-    eta: Bilingual;
-    fee: number;
-    freeOver: number;
-  }>;
   updatedAt: string | null;
 }
 

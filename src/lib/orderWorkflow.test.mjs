@@ -134,7 +134,8 @@ test('pickup has no delivery fee and free-over thresholds still apply', () => {
   assert.equal(resolveDeliveryFee({ fulfilment: 'pickup', zone, subtotal: 100 }), 0);
   assert.equal(resolveDeliveryFee({ fulfilment: 'delivery', zone, subtotal: 100 }), 25);
   assert.equal(resolveDeliveryFee({ fulfilment: 'delivery', zone, subtotal: 500 }), 0);
-  assert.equal(resolveDeliveryFee({ fulfilment: 'delivery', zone: null, subtotal: 100 }), 0);
+  assert.equal(resolveDeliveryFee({ fulfilment: 'delivery', zone: null, subtotal: 100 }), null);
+  assert.equal(resolveDeliveryFee({ fulfilment: 'delivery', zone: { fee: 25, freeOver: 500, active: false }, subtotal: 100 }), null);
 });
 
 test('the total is subtotal minus discount plus delivery, never negative', () => {

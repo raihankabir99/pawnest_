@@ -5,6 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   canDeleteRecords,
+  canManageDeliveryZones,
   canManageStaff,
   canManageStoreSettings,
   canOpenDesk,
@@ -39,6 +40,8 @@ test('the owner keeps every power the shop staff does not have', () => {
   assert.equal(canManageStaff('staff'), false);
   assert.equal(canManageStoreSettings('admin'), true);
   assert.equal(canManageStoreSettings('staff'), false);
+  assert.equal(canManageDeliveryZones('admin'), true);
+  assert.equal(canManageDeliveryZones('staff'), false);
   assert.equal(canDeleteRecords('admin'), true);
   assert.equal(canDeleteRecords('staff'), false);
   assert.equal(canReadCustomerEnquiries('admin'), true);
@@ -56,6 +59,8 @@ test('staff keep the daily order desk: statuses and in-store payment', () => {
 test('staff see the order desk only; the owner sees every tab', () => {
   assert.deepEqual(visibleAdminTabs('staff'), ['desk', 'orders']);
   assert.equal(canOpenTab('staff', 'orders'), true);
+  assert.equal(canOpenTab('staff', 'delivery'), false);
+  assert.equal(canOpenTab('admin', 'delivery'), true);
   assert.equal(canOpenTab('staff', 'staff'), false);
   assert.equal(canOpenTab('staff', 'storefront'), false);
   assert.equal(canOpenTab('staff', 'moderation'), false);

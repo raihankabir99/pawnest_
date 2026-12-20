@@ -252,13 +252,13 @@ export default function ProductDetail() {
               role="img"
               aria-label={productName}
             >
-              <div className="aspect-[4/3] w-full sm:aspect-square lg:aspect-[4/5]">
+              <div className="flex aspect-[4/3] w-full items-center justify-center p-2 sm:aspect-square sm:p-3 lg:aspect-[4/5] lg:p-4">
                 <ResponsiveImage
                   src={gallery[activeImage] ?? gallery[0]}
                   alt={productName}
                   priority
                   sizes="(min-width: 1024px) 620px, 100vw"
-                  className={`h-full w-full cursor-zoom-in object-cover transition-transform duration-500 motion-reduce:transition-none ${
+                  className={`h-auto w-auto max-h-full max-w-full cursor-zoom-in object-contain object-center transition-transform duration-500 motion-reduce:transition-none ${
                     zoom ? 'scale-[1.85]' : 'scale-100'
                   }`}
                 />
@@ -288,7 +288,7 @@ export default function ProductDetail() {
                       src={image}
                       alt=""
                       loading="lazy"
-                      className="h-16 w-16 object-cover sm:h-20 sm:w-20"
+                      className="h-16 w-16 bg-sand object-contain object-center p-1 sm:h-20 sm:w-20"
                     />
                   </button>
                 ))}

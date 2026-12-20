@@ -3,8 +3,9 @@ import { CalendarClock, CheckCircle2, PackageCheck, ShoppingBag, Store, Tag, Tra
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
-import { deliveryZones } from '../data/content';
 import { sizeLabels } from '../data/products';
+import { useDeliveryZoneState } from '../lib/deliveryZones';
+import { activeDeliveryZones, deliveryZoneText } from '../lib/deliveryZoneRules.mjs';
 import { useCatalog } from '../lib/catalog';
 import { formatSAR } from '../lib/format';
 import { waLink } from '../lib/whatsapp';
@@ -60,6 +61,8 @@ export default function Cart() {
   const { royalBundle } = useStorefrontConfig();
   const productDiscounts = useProductDiscounts();
   const { products } = useCatalog();
+  const zoneState = useDeliveryZoneState();
+  const activeZones = useMemo(() => activeDeliveryZones(zoneState.zones), [zoneState.zones]);
   const productById = (productId: string) => products.find((product) => product.id === productId);
 
   /** Today's selling price for one line, including a variant's own price. */
@@ -96,6 +99,8 @@ export default function Cart() {
   const activeReference = syncEntry?.reference ?? orderRef;
   /** True once this bag has been handed to WhatsApp, so a second click reuses it. */
   const [handedOff, setHandedOff] = useState(false);
+  /** The final message built from the successful server quote, reused on a repeat click. */
+  const [handedOffMessage, setHandedOffMessage] = useState<string | null>(null);
   const handoffLock = useRef(false);
 
   const [promoInput, setPromoInput] = useState(promoCode);
@@ -174,19 +179,23 @@ export default function Cart() {
     (!royalBundle.enabled || isCampaignExpired(royalBundle.campaignEndsAt));
 
   const isPickup = fulfilment === 'pickup';
-  const zone = isPickup ? undefined : deliveryZones.find((item) => item.id === zoneId);
+  const zone = isPickup ? undefined : activeZones.find((item) => item.id === zoneId);
   // The free-delivery threshold applies to the bag before a discount, which is
-  // the same rule the shop database applies.
+  // the same rule the shop database applies. A missing/inactive zone is shown
+  // as unknown, never as free.
   const deliveryFee = resolveDeliveryFee({
     fulfilment,
     zone,
     subtotal: cartSubtotal,
   });
-  const total = orderTotal({
-    subtotal: cartSubtotal,
-    discount: discountAmount,
-    deliveryFee,
-  });
+  const total =
+    deliveryFee === null
+      ? null
+      : orderTotal({
+          subtotal: cartSubtotal,
+          discount: discountAmount,
+          deliveryFee,
+        });
 
   const labelFor = (key: ErrorKey): string =>
     ({
@@ -239,8 +248,13 @@ export default function Cart() {
       unitPrices: Record<string, number>;
       lines: ServerQuoteLine[];
     } | null,
-  ): string =>
-    buildOrderMessage(
+  ): string => {
+    const subtotal = server?.subtotal ?? cartSubtotal;
+    const discount = server?.discount ?? discountAmount;
+    const fee = server?.deliveryFee ?? deliveryFee ?? 0;
+    const messageTotal =
+      server?.total ?? total ?? orderTotal({ subtotal, discount, deliveryFee: fee });
+    return buildOrderMessage(
       {
         reference,
         customer: { name: customerName.trim(), phone: customerPhone.trim() },
@@ -266,16 +280,17 @@ export default function Cart() {
         bundles: bundleCart
           .filter((line) => line.bundleId === royalBundle.id)
           .map((line) => ({ name: L(royalBundle.title), quantity: line.quantity, price: royalBundle.price })),
-        subtotal: server?.subtotal ?? cartSubtotal,
-        discount: server?.discount ?? discountAmount,
+        subtotal,
+        discount,
         promoCode: promoResult.valid ? promoResult.promo?.code : undefined,
-        deliveryFee: server?.deliveryFee ?? deliveryFee,
-        total: server?.total ?? total,
+        deliveryFee: fee,
+        total: messageTotal,
         notes: customerNotes.trim(),
       },
       lang === 'ar' ? 'ar' : 'en',
       (value) => formatSAR(value),
     );
+  };
 
   const whatsappMessage = messageFor(activeReference ?? previewReference);
 
@@ -389,13 +404,27 @@ export default function Cart() {
       return;
     }
 
+    if (!isPickup && !zone) {
+      event.preventDefault();
+      const message = L({
+        en: 'This delivery zone is no longer available. Choose an active zone.',
+        ar: 'منطقة التوصيل هذه لم تعد متاحة. اختر منطقة نشطة.',
+      });
+      setFieldErrors({ zoneId: message });
+      setFormError(message);
+      const target = document.getElementById(fieldId('zoneId'));
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target?.focus({ preventScroll: true });
+      return;
+    }
+
     event.preventDefault();
     clearErrors();
 
     // One draft per bag: a second click reuses the same reference instead of
     // creating a duplicate order.
     if (handedOff && orderRef) {
-      window.open(waLink(messageFor(activeReference ?? previewReference)), '_blank', 'noopener,noreferrer');
+      window.open(waLink(handedOffMessage ?? whatsappMessage), '_blank', 'noopener,noreferrer');
       return;
     }
     if (handoffLock.current) return;
@@ -425,6 +454,41 @@ export default function Cart() {
         : undefined;
       const plannedReference = existing?.reference ?? memoReference ?? previewReference;
       promoReference = plannedReference;
+
+      // Delivery needs a fresh successful server quote before any promo use or
+      // draft is stored. Local cached fees are never the final delivery fee.
+      const quote = await quoteOrder({
+        lines: promoSendLines,
+        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
+        fulfilment,
+        code: appliedPromo?.code ?? null,
+      });
+      const serverNumbers =
+        quote && quote.ok && quote.missing.length === 0
+          ? {
+              subtotal: quote.productSubtotal,
+              discount: quote.discount,
+              deliveryFee: quote.deliveryFee,
+              total: quote.total,
+              unitPrices: quote.unitPrices,
+              lines: quote.lines,
+            }
+          : null;
+
+      if (!isPickup && !serverNumbers) {
+        setFormError(
+          quote?.reason === 'unknown_delivery_zone' || quote?.reason === 'missing_delivery_zone'
+            ? L({
+                en: 'This delivery zone is not available for delivery right now. Refresh the page and choose an active zone.',
+                ar: 'منطقة التوصيل هذه غير متاحة للتوصيل الآن. حدّث الصفحة واختر منطقة نشطة.',
+              })
+            : L({
+                en: 'The shop could not confirm the delivery fee and total. Check your connection and try again. Your order was not sent.',
+                ar: 'تعذّر على المتجر تأكيد رسوم التوصيل والإجمالي. تحقق من اتصالك وحاول مرة أخرى. لم يُرسل طلبك.',
+              }),
+        );
+        return;
+      }
 
       // The use is reserved before the order is stored, so two customers cannot
       // both take the last one. A refusal stops here, before anything is sent.
@@ -463,24 +527,16 @@ export default function Cart() {
 
       // The shop's own prices, delivery table and promo rule decide the numbers
       // written on the order. The local copy stays a preview.
-      const quote = await quoteOrder({
-        lines: promoSendLines,
-        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
-        fulfilment,
-        code: appliedPromo?.code ?? null,
-      });
-      const serverNumbers =
-        quote && quote.ok && quote.missing.length === 0
-          ? {
-              subtotal: quote.productSubtotal,
-              discount: quote.discount,
-              deliveryFee: quote.deliveryFee,
-              total: quote.total,
-              unitPrices: quote.unitPrices,
-              lines: quote.lines,
-            }
-          : null;
       const finalDiscount = Math.max(0, serverNumbers?.discount ?? discountAmount);
+      const finalSubtotal = isPickup
+        ? (serverNumbers?.subtotal ?? cartSubtotal)
+        : serverNumbers!.subtotal;
+      const finalDeliveryFee = isPickup
+        ? (serverNumbers?.deliveryFee ?? 0)
+        : serverNumbers!.deliveryFee;
+      const finalTotal =
+        serverNumbers?.total ??
+        orderTotal({ subtotal: finalSubtotal, discount: finalDiscount, deliveryFee: finalDeliveryFee });
 
       const fields = {
         lines: cart,
@@ -503,9 +559,9 @@ export default function Cart() {
             };
           })
           .filter((entry): entry is NonNullable<typeof entry> => entry !== null),
-        subtotal: serverNumbers?.subtotal ?? cartSubtotal,
-        deliveryFee: serverNumbers?.deliveryFee ?? deliveryFee,
-        total: serverNumbers?.total ?? total,
+        subtotal: finalSubtotal,
+        deliveryFee: finalDeliveryFee,
+        total: finalTotal,
         zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
         zoneName: isPickup
           ? { en: 'Store pickup', ar: 'استلام من المعرض' }
@@ -568,7 +624,9 @@ export default function Cart() {
 
       rememberHandoffReference(bagSignature, reference);
       setHandedOff(true);
-      window.open(waLink(messageFor(reference, serverNumbers)), '_blank', 'noopener,noreferrer');
+      const finalMessage = messageFor(reference, serverNumbers);
+      setHandedOffMessage(finalMessage);
+      window.open(waLink(finalMessage), '_blank', 'noopener,noreferrer');
     } catch (error) {
       // The order was not stored: give the promo use back.
       if (promoResult.valid && promoReference) void releasePromo(promoReference);
@@ -632,6 +690,7 @@ export default function Cart() {
                     setPromoFeedback(null);
                     setOrderRef(null);
                     setHandedOff(false);
+                    setHandedOffMessage(null);
                     notify(t('toast.cartCleared'));
                   }}
                   className="text-[10.5px] font-semibold text-stone underline underline-offset-4 transition hover:text-terracotta"
@@ -886,17 +945,38 @@ export default function Cart() {
                       className={`input-field text-[12px] ${fieldErrors.zoneId ? 'border-terracotta' : ''}`}
                     >
                       <option value="">{t('cartPage.zonePlaceholder')}</option>
-                      {deliveryZones.map((item) => (
+                      {activeZones.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {L(item.name)} — {L(item.eta)}
+                          {deliveryZoneText(item.name, lang)} — {deliveryZoneText(item.eta, lang)}
                         </option>
                       ))}
                     </select>
                     <p className="mt-1.5 text-[10px] text-stone">
                       {zone
-                        ? `${L(zone.eta)} · ${t('visit.freeOver')} ${formatSAR(zone.freeOver)}`
-                        : t('cartPage.selectZone')}
+                        ? `${deliveryZoneText(zone.eta, lang)} · ${t('visit.freeOver')} ${formatSAR(zone.freeOver)}`
+                        : activeZones.length === 0
+                          ? L({
+                              en: 'No active delivery zone is available right now. Message us on WhatsApp for delivery.',
+                              ar: 'لا توجد منطقة توصيل نشطة الآن. راسلنا على واتساب لترتيب التوصيل.',
+                            })
+                          : t('cartPage.selectZone')}
                     </p>
+                    {zoneState.source !== 'live' && (
+                      <p
+                        role="status"
+                        className="mt-2 rounded-xl border border-gold/40 bg-sand/70 px-3 py-2 text-[10px] leading-relaxed text-gold-ink"
+                      >
+                        {zoneState.source === 'cache'
+                          ? L({
+                              en: 'Showing saved delivery zones. Final delivery fees are confirmed by the shop at checkout.',
+                              ar: 'تُعرض مناطق توصيل محفوظة. يؤكد المتجر رسوم التوصيل النهائية عند إتمام الطلب.',
+                            })
+                          : L({
+                              en: 'Showing offline fallback delivery zones. Final delivery fees are confirmed by the shop at checkout.',
+                              ar: 'تُعرض مناطق توصيل احتياطية دون اتصال. يؤكد المتجر رسوم التوصيل النهائية عند إتمام الطلب.',
+                            })}
+                      </p>
+                    )}
                     {errorText('zoneId')}
 
                     <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -1194,12 +1274,20 @@ export default function Cart() {
                   <div className="flex items-center justify-between">
                     <dt className="text-stone">{t('common.delivery')}</dt>
                     <dd className="font-semibold tabular-nums text-ink">
-                      {isPickup ? t('common.free') : deliveryFee === 0 ? t('common.free') : formatSAR(deliveryFee)}
+                      {isPickup
+                        ? t('common.free')
+                        : deliveryFee === null
+                          ? L({ en: 'Calculated at checkout', ar: 'يُحسب عند إتمام الطلب' })
+                          : deliveryFee === 0
+                            ? t('common.free')
+                            : formatSAR(deliveryFee)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between border-t border-hairline pt-3 text-[15px]">
                     <dt className="font-bold text-ink">{t('common.total')}</dt>
-                    <dd className="font-bold tabular-nums text-emerald">{formatSAR(total)}</dd>
+                    <dd className="font-bold tabular-nums text-emerald">
+                      {total === null ? '—' : formatSAR(total)}
+                    </dd>
                   </div>
                   <p className="text-[10px] text-stone">{t('cartPage.deliveryNote')}</p>
                 </dl>
@@ -1326,7 +1414,9 @@ export default function Cart() {
             <div className="flex items-center gap-2.5 sm:gap-3">
               <div className="shrink-0">
                 <p className="text-[9px] uppercase tracking-[0.14em] text-stone">{t('common.total')}</p>
-                <p className="text-[15px] font-bold tabular-nums text-emerald">{formatSAR(total)}</p>
+                <p className="text-[15px] font-bold tabular-nums text-emerald">
+                  {total === null ? '—' : formatSAR(total)}
+                </p>
               </div>
               <a
                 href={waLink(whatsappMessage)}

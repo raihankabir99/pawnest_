@@ -31,10 +31,6 @@ export default function StoreSettingsPanel() {
       setError('Phone and WhatsApp are required.');
       return;
     }
-    if (draft.deliveryZones.some((zone) => !zone.name.en.trim() || zone.fee < 0)) {
-      setError('Every delivery zone needs an English name and a fee of 0 or more.');
-      return;
-    }
     setSaving(true);
     const result = await saveStoreSettings({
       storeName: draft.storeName,
@@ -47,7 +43,6 @@ export default function StoreSettingsPanel() {
       socialLinks: draft.socialLinks,
       seoTitle: draft.seoTitle,
       seoDescription: draft.seoDescription,
-      deliveryZones: draft.deliveryZones,
     });
     setSaving(false);
     setStatus(result.synced ? 'Published to Supabase.' : result.error ?? 'Saved on this device only.');
@@ -62,22 +57,13 @@ export default function StoreSettingsPanel() {
     void recordActivity({ action: 'settings.reset', targetType: 'store_settings', targetId: 'global' });
   };
 
-  const updateZone = (index: number, patch: Partial<StoreSettings['deliveryZones'][number]>) => {
-    setDraft((previous) => ({
-      ...previous,
-      deliveryZones: previous.deliveryZones.map((zone, position) =>
-        position === index ? { ...zone, ...patch } : zone,
-      ),
-    }));
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-white px-5 py-4">
         <div>
           <h2 className="text-[14px] font-bold text-ink">Store settings</h2>
           <p className="mt-0.5 text-[11px] leading-relaxed text-stone">
-            Store name, logo, contact details, hours and delivery zones with fees.
+            Store name, logo, contact details, hours and SEO copy. Delivery zones are managed in Delivery zones.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -220,51 +206,6 @@ export default function StoreSettingsPanel() {
               className={textField}
             />
           </label>
-        </div>
-      </Panel>
-
-      <Panel title="Delivery zones and fees" description="The cart quotes these fees. 0 means free delivery.">
-        <div className="divide-y divide-hairline">
-          {draft.deliveryZones.map((zone, index) => (
-            <div key={zone.id} className="grid items-end gap-2 p-4 sm:grid-cols-[1fr_150px_110px_110px]">
-              <label className="block">
-                <span className="field-label">Zone {index + 1}</span>
-                <input
-                  value={zone.name.en}
-                  onChange={(event) => updateZone(index, { name: { ...zone.name, en: event.target.value } })}
-                  className={textField}
-                />
-              </label>
-              <label className="block">
-                <span className="field-label">ETA</span>
-                <input
-                  value={zone.eta.en}
-                  onChange={(event) => updateZone(index, { eta: { ...zone.eta, en: event.target.value } })}
-                  className={textField}
-                />
-              </label>
-              <label className="block">
-                <span className="field-label">Fee (SAR)</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={zone.fee}
-                  onChange={(event) => updateZone(index, { fee: Math.max(0, Number(event.target.value) || 0) })}
-                  className={textField}
-                />
-              </label>
-              <label className="block">
-                <span className="field-label">Free over</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={zone.freeOver}
-                  onChange={(event) => updateZone(index, { freeOver: Math.max(0, Number(event.target.value) || 0) })}
-                  className={textField}
-                />
-              </label>
-            </div>
-          ))}
         </div>
       </Panel>
 

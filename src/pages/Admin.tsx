@@ -71,11 +71,13 @@ import NewsletterPanel from '../components/admin/NewsletterPanel';
 import InvoiceDialog from '../components/admin/InvoiceDialog';
 import ContentStudio from '../components/admin/ContentStudio';
 import StoreSettingsPanel from '../components/admin/StoreSettingsPanel';
+import DeliveryZonesPanel from '../components/admin/DeliveryZonesPanel';
 import AnalyticsPanel from '../components/admin/AnalyticsPanel';
 import ActivityLogPanel from '../components/admin/ActivityLogPanel';
 import BackupPanel from '../components/admin/BackupPanel';
 import { pullCmsArticles, pullFaqs, pullSiteContent } from '../lib/contentCms';
 import { pullStoreSettings } from '../lib/storeSettings';
+import { pullDeliveryZones } from '../lib/deliveryZones';
 import { pullActivity, recordActivity } from '../lib/activityLog';
 import { supabase } from '../lib/supabase';
 import type { Inquiry, OrderStatus, PaymentStatus, StoredOrder } from '../types';
@@ -231,6 +233,7 @@ export default function Admin() {
         pullFaqs(),
         pullCmsArticles(),
         pullStoreSettings(),
+        pullDeliveryZones(),
         pullActivity(),
       ]);
       if (!snapshot) {
@@ -728,6 +731,12 @@ export default function Admin() {
       {section === 'content' && isOwner && (
         <div className="mt-6">
           <ContentStudio />
+        </div>
+      )}
+
+      {section === 'delivery' && isOwner && (
+        <div className="mt-6">
+          <DeliveryZonesPanel />
         </div>
       )}
 

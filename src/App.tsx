@@ -26,6 +26,7 @@ import { pullPromoRules } from './lib/promoCodes';
 import { pullProductDiscounts } from './lib/productDiscounts';
 import { ensureCatalogLoaded } from './lib/catalog';
 import { pullStoreSettings } from './lib/storeSettings';
+import { pullDeliveryZones } from './lib/deliveryZones';
 import CatalogStatusNotice from './components/ui/CatalogStatusNotice';
 
 // Route-level code splitting: each page ships its own chunk, so the first
@@ -73,6 +74,8 @@ export default function App() {
     void ensureCatalogLoaded();
     // Owner-published contact, hours, social and SEO settings reach every device.
     void pullStoreSettings();
+    // Delivery zones come from the shared table; cache and fallback are labelled.
+    void pullDeliveryZones();
   }, []);
 
   // One delegated listener covers every WhatsApp / phone link in the shop.

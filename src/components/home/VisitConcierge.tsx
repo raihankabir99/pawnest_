@@ -1,17 +1,21 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, MapPin, Navigation, Phone, Truck } from 'lucide-react';
+import { AlertTriangle, Clock, MapPin, Navigation, Phone, Truck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatSAR } from '../../lib/format';
 import { SHOWROOM } from '../../lib/showroom';
-import { deliveryZonesFromSettings, useStoreSettings } from '../../lib/storeSettings';
+import { useStoreSettings } from '../../lib/storeSettings';
+import { useDeliveryZoneState } from '../../lib/deliveryZones';
+import { activeDeliveryZones, deliveryZoneText } from '../../lib/deliveryZoneRules.mjs';
 import { SHOWROOM_MAPS, SHOWROOM_PHONE, waLink, waMessages } from '../../lib/whatsapp';
 import SectionHeading from '../ui/SectionHeading';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 
 export default function VisitConcierge() {
-  const { t, L } = useLocale();
+  const { t, L, lang } = useLocale();
   const settings = useStoreSettings();
-  const zones = deliveryZonesFromSettings(settings);
+  const zoneState = useDeliveryZoneState();
+  const zones = useMemo(() => activeDeliveryZones(zoneState.zones), [zoneState.zones]);
   const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '') || SHOWROOM_PHONE}`;
 
   return (
@@ -123,31 +127,62 @@ export default function VisitConcierge() {
               </div>
               <p className="mt-1.5 text-[10.5px] leading-relaxed text-stone">{t('visit.deliveryNote')}</p>
 
-              <div className="mt-4 overflow-hidden rounded-xl border border-hairline">
-                <table className="w-full text-[10.5px]">
-                  <thead>
-                    <tr className="bg-sand text-start text-stone">
-                      <th scope="col" className="px-3 py-2 text-start font-semibold">{t('visit.zoneCol')}</th>
-                      <th scope="col" className="px-2 py-2 text-start font-semibold">{t('visit.etaCol')}</th>
-                      <th scope="col" className="px-3 py-2 text-end font-semibold">{t('visit.feeCol')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {zones.map((zone) => (
-                      <tr key={zone.id} className="text-ink/80">
-                        <td className="px-3 py-2.5 font-medium">{L(zone.name)}</td>
-                        <td className="px-2 py-2.5 text-stone">{L(zone.eta)}</td>
-                        <td className="px-3 py-2.5 text-end">
-                          <span className="font-semibold tabular-nums text-emerald">{formatSAR(zone.fee)}</span>
-                          <span className="mt-0.5 block text-[9px] text-stone">
-                            {t('visit.freeOver')} {formatSAR(zone.freeOver)}
-                          </span>
-                        </td>
+              {zoneState.source !== 'live' && (
+                <p
+                  role="status"
+                  className="mt-3 flex items-start gap-2 rounded-xl border border-gold/40 bg-sand/70 px-3 py-2 text-[10px] leading-relaxed text-gold-ink"
+                >
+                  <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                  {zoneState.source === 'cache'
+                    ? L({
+                        en: 'Showing saved delivery zones. Final delivery fees are confirmed by the shop at checkout.',
+                        ar: 'تُعرض مناطق توصيل محفوظة. يؤكد المتجر رسوم التوصيل النهائية عند إتمام الطلب.',
+                      })
+                    : L({
+                        en: 'Showing offline fallback delivery zones. Final delivery fees are confirmed by the shop at checkout.',
+                        ar: 'تُعرض مناطق توصيل احتياطية دون اتصال. يؤكد المتجر رسوم التوصيل النهائية عند إتمام الطلب.',
+                      })}
+                </p>
+              )}
+
+              {zones.length === 0 ? (
+                <p role="status" className="mt-4 rounded-xl border border-dashed border-hairline bg-ivory/60 p-4 text-[10.5px] leading-relaxed text-stone">
+                  {L({
+                    en: 'Delivery zones are not available right now. Message us on WhatsApp and the team will confirm delivery.',
+                    ar: 'مناطق التوصيل غير متاحة الآن. راسلنا على واتساب وسيؤكد الفريق التوصيل.',
+                  })}
+                </p>
+              ) : (
+                <div className="mt-4 overflow-x-auto rounded-xl border border-hairline">
+                  <table className="w-full text-[10.5px]">
+                    <thead>
+                      <tr className="bg-sand text-start text-stone">
+                        <th scope="col" className="px-3 py-2 text-start font-semibold">{t('visit.zoneCol')}</th>
+                        <th scope="col" className="px-2 py-2 text-start font-semibold">{t('visit.etaCol')}</th>
+                        <th scope="col" className="px-3 py-2 text-end font-semibold">{t('visit.feeCol')}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {zones.map((zone) => (
+                        <tr key={zone.id} className="text-ink/80">
+                          <td className="break-words px-3 py-2.5 align-top font-medium">
+                            {deliveryZoneText(zone.name, lang)}
+                          </td>
+                          <td className="break-words px-2 py-2.5 align-top text-stone">
+                            {deliveryZoneText(zone.eta, lang)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 align-top text-end">
+                            <span className="font-semibold tabular-nums text-emerald">{formatSAR(zone.fee)}</span>
+                            <span className="mt-0.5 block text-[9px] text-stone">
+                              {t('visit.freeOver')} {formatSAR(zone.freeOver)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-1 flex-col justify-between rounded-[26px] border border-gold/35 bg-sand p-5 sm:p-6">
