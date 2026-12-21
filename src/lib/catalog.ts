@@ -379,16 +379,16 @@ async function loadCatalog(force = false): Promise<void> {
         restoreStaticCatalog();
         setState({
           products: [],
-          categories: ((categoriesRes.data ?? []) as Row[])
-            .filter((row) => row.archived_at == null && bool(row.visible, true))
-            .map((row) => ({
-              id: str(row.id),
-              slug: str(row.slug) || str(row.id),
-              name: localised(row.name_en, row.name_ar),
-              visible: bool(row.visible, true),
-              sortOrder: num(row.sort_order),
-              archivedAt: null,
-            })),
+          categories: mapRemoteCatalog(
+            [],
+            (categoriesRes.data ?? []) as Row[],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+          ).categories,
           gallery: [],
           source: 'supabase',
           loading: false,
