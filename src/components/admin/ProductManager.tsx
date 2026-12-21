@@ -418,10 +418,22 @@ export default function ProductManager() {
         </div>
       </div>
 
-      {error && (
-        <p role="alert" className="rounded-xl border border-terracotta/35 bg-terracotta/5 px-4 py-2.5 text-[11.5px] text-terracotta">
-          {error}
-        </p>
+      {(error || catalog.error) && (
+        <div role="alert" className="rounded-xl border border-terracotta/35 bg-terracotta/5 px-4 py-2.5 text-[11.5px] text-terracotta">
+          <p>{error || catalog.error}</p>
+          {catalog.error && (
+            <p className="mt-1 text-[10px] text-stone">
+              Catalogue source: {catalog.source === 'static' ? 'local fallback' : 'live database'}.
+              {catalog.fallbackReason ? ` Fallback: ${catalog.fallbackReason}.` : ''}
+            </p>
+          )}
+          {catalog.error && (
+            <button type="button" onClick={() => void refreshCatalog()} disabled={catalog.loading} className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-terracotta/35 px-3 py-1.5 font-semibold disabled:opacity-50">
+              <RefreshCw className={`h-3 w-3 ${catalog.loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              Retry public catalogue
+            </button>
+          )}
+        </div>
       )}
       {notice && (
         <p role="status" className="rounded-xl border border-emerald/25 bg-emerald-mist px-4 py-2.5 text-[11.5px] text-emerald">
