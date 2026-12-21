@@ -245,8 +245,12 @@ test('variant quote line prices stay separate for two sizes of one product', () 
   assert.match(discounts, /lines: ServerQuoteLine\[\]/);
   assert.match(discounts, /unitPrice: Number\(row\.unit_price\)/);
   const cart = read('src/pages/Cart.tsx');
-  assert.match(cart, /quoteLineUnitPrice\(serverNumbers\?\.lines, line\)/);
-  assert.match(cart, /quoteLineUnitPrice\(server\?\.lines, line\)/);
+  assert.match(cart, /quoteLineUnitPrice\(serverNumbers\.lines, line\)/);
+  // The final WhatsApp message reads the saved authoritative snapshot, not a
+  // second local price lookup.
+  assert.match(cart, /messageInputFromAuthoritativeOrder\(finalOrder/);
+  const snapshot = read('src/lib/orderSnapshot.mjs');
+  assert.match(snapshot, /unitPrice: money\(entry\.unitPrice \?\? entry\.unit_price\)/);
   assert.doesNotMatch(cart, /serverNumbers\?\.unitPrices\[product\.id\]/);
 });
 

@@ -224,10 +224,16 @@ export function orderRecordFromRow(row) {
   const events = eventsFrom(row.status_history);
 
   const databaseId = recordDatabaseId({ id: text(row.id), remoteId: text(row.id) });
+  const version = Number.isFinite(Number(row.version)) ? Number(row.version) : undefined;
+  const paymentHistory = Array.isArray(row.payment_history)
+    ? row.payment_history.filter((entry) => isRecord(entry))
+    : undefined;
   return {
     id: text(row.id) || `order-${Date.now()}`,
     remoteId: text(row.id) || undefined,
     ...(databaseId ? { databaseId } : {}),
+    ...(version !== undefined ? { version } : {}),
+    ...(paymentHistory && paymentHistory.length > 0 ? { paymentHistory } : {}),
     reference: text(row.reference_code),
     createdAt: text(row.created_at, new Date().toISOString()),
     ...(text(row.updated_at) ? { updatedAt: text(row.updated_at) } : {}),
@@ -345,4 +351,22 @@ export function mergeOrderRecords(localOrders, remoteOrders) {
   }
 
   return [...byKey.values()];
+}
+
+/**
+ * Merges an authoritative saved server row into the local record. The local
+ * lookup id and database UUID stay stable; items, totals, reference, version
+ * and server timestamps come from the saved row.
+ */
+export function authoritativeOrderFromRow(localOrder, row) {
+  const current = isRecord(localOrder) ? localOrder : {};
+  const remote = orderRecordFromRow(row);
+  const merged = mergeOneOrder(current, remote);
+  return {
+    ...merged,
+    id: current.id ?? merged.id,
+    ...(current.databaseId ? { databaseId: current.databaseId } : {}),
+    remoteId: merged.remoteId ?? current.databaseId ?? current.remoteId,
+    syncState: 'server_persisted',
+  };
 }

@@ -18,3 +18,7 @@ export function lineFromStoredItem(item: unknown): CartLine | null;
 export function parseOrderItems(items: unknown): ParsedOrderItems;
 export function orderRecordFromRow(row: Record<string, unknown>): StoredOrder;
 export function mergeOrderRecords(localOrders: StoredOrder[], remoteOrders: StoredOrder[]): StoredOrder[];
+export function authoritativeOrderFromRow(
+  localOrder: StoredOrder | Partial<StoredOrder>, 
+  row: Record<string, unknown>,
+): StoredOrder;

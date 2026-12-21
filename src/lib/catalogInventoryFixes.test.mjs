@@ -74,12 +74,14 @@ test('database guard accepts canonical snake_case and legacy camelCase line fiel
 });
 
 test('Cart uses server subtotal and total without adding the bundle subtotal twice', () => {
-  assert.match(cart, /subtotal:\s*quote\.productSubtotal/);
-  assert.match(cart, /total:\s*quote\.total/);
+  const handoff = read('./checkoutHandoff.mjs');
+  assert.match(handoff, /subtotal:\s*quote\.productSubtotal/);
+  assert.match(handoff, /total:\s*quote\.total/);
   assert.doesNotMatch(
-    cart,
+    handoff,
     /quote\.(productSubtotal|subtotal)\s*\+\s*(quote\.)?bundleSubtotal|quote\.total\s*\+\s*(quote\.)?bundleSubtotal/,
   );
+  assert.doesNotMatch(cart, /\?\?\s*cartSubtotal|\?\?\s*discountAmount/);
 
   const summary = calculateCartSummary(
     [{ productId: 'p1', quantity: 2 }],

@@ -212,6 +212,10 @@ test('existing stock architecture still lets the database trigger own deduction'
   assert.match(migration2, /if exists \(select 1 from public\.order_stock_allocations where order_id = p_order_id\) then\s+return;/);
   assert.match(migration2, /allocation_state = 'deducted'/);
   const admin = read('src/pages/Admin.tsx');
-  assert.match(admin, /const confirmDraft = \(order: StoredOrder\)[\s\S]*?confirmOrder\(order\.id, actor\)[\s\S]*?syncOrderRecord\(updated\)/);
+  assert.match(
+    admin,
+    /const confirmDraft = async \(order: StoredOrder\): Promise<StaffOrderResult> => \{[\s\S]*?previewConfirmOrder\(order, actor\)[\s\S]*?sync: \(candidate: StoredOrder\) => syncOrderRecord\(candidate\)[\s\S]*?apply: \(\) => confirmOrder\(order\.id, actor\)/,
+  );
+  assert.doesNotMatch(admin, /void syncOrderRecord/);
   assert.doesNotMatch(admin, /requestStockSync|stock_sync/);
 });

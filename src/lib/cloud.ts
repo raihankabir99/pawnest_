@@ -44,6 +44,14 @@ import { ensureDatabaseId } from './orderIdentity.mjs';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { normaliseRole, type DeskRole } from './roles.mjs';
 import { uuid } from './ids';
+import { STAFF_UPDATE_TIMEOUT_MS, callWithTimeout } from './checkoutHandoff.mjs';
+
+export interface StaffSyncResult {
+  ok: boolean;
+  reason?: 'sync_failed' | 'timeout' | 'conflict' | 'not_allowed' | 'not_found' | 'reference_taken' | string;
+  order?: StoredOrder;
+  replayed?: boolean;
+}
 
 type Row = Record<string, unknown>;
 
@@ -429,23 +437,196 @@ function orderFulfilmentColumns(order: StoredOrder): Row {
   };
 }
 
-export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
-  if (!supabase) return false;
+function isMissingCloudFunction(
+  error: { code?: string; message?: string } | null | undefined,
+  name: string,
+): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST202' || error.code === 'PGRST205' || error.code === '42883') return true;
+  const message = String(error.message ?? '');
+  return message.includes(name) && /could not find|does not exist|not found/i.test(message);
+}
+
+/** Server-side optimistic staff update with mutation id idempotency. */
+async function staffOrderApplyRpc(
+  order: StoredOrder,
+  action: 'status' | 'payment' | 'confirm',
+): Promise<{ supported: boolean; result?: StaffSyncResult }> {
+  if (!supabase || !order.remoteId) return { supported: false };
+  const rpcAction = action === 'confirm' ? 'confirm' : action === 'payment' ? 'payment' : 'status';
+  const value =
+    rpcAction === 'payment'
+      ? (order.paymentStatus ?? 'unpaid')
+      : rpcAction === 'confirm'
+        ? 'confirmed'
+        : order.status;
+  const mutationId = uuid();
+  try {
+    const call = await callWithTimeout(
+      Promise.resolve(
+        supabase.rpc('staff_order_apply', {
+          p_order_id: order.remoteId,
+          p_action: rpcAction,
+          p_value: value,
+          p_expected_version:
+            typeof order.version === 'number' && Number.isFinite(order.version)
+              ? order.version
+              : null,
+          p_mutation_id: mutationId,
+        }),
+      ),
+      STAFF_UPDATE_TIMEOUT_MS,
+    );
+    if (call.status === 'timeout') {
+      return { supported: true, result: { ok: false, reason: 'timeout' } };
+    }
+    if (call.status === 'rejected') {
+      return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+    }
+    const response = call.value as {
+      data?: unknown;
+      error?: { code?: string; message?: string } | null;
+    };
+    if (response?.error) {
+      if (isMissingCloudFunction(response.error, 'staff_order_apply')) {
+        return { supported: false };
+      }
+      return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+    }
+    const data = (response?.data ?? null) as {
+      ok?: boolean;
+      code?: string;
+      order?: Record<string, unknown>;
+      replayed?: boolean;
+    } | null;
+    if (data?.ok) {
+      const remote = data.order ? orderRecordFromRow(data.order) : null;
+      if (remote) {
+        // Only version/audit metadata is synced here; the Admin caller applies
+        // the local status/payment patch after this success.
+        updateOrder(order.id, {
+          ...(remote.version !== undefined ? { version: remote.version } : {}),
+          ...(remote.remoteId ? { remoteId: remote.remoteId } : {}),
+          ...(remote.databaseId ? { databaseId: remote.databaseId } : {}),
+          ...(remote.paymentHistory ? { paymentHistory: remote.paymentHistory } : {}),
+        });
+      }
+      return {
+        supported: true,
+        result: { ok: true, ...(remote ? { order: remote } : {}), replayed: Boolean(data.replayed) },
+      };
+    }
+    const code = String(data?.code ?? 'sync_failed');
+    if (code === 'conflict' || code === 'stale_version') {
+      return {
+        supported: true,
+        result: {
+          ok: false,
+          reason: 'conflict',
+          ...(data?.order ? { order: orderRecordFromRow(data.order) } : {}),
+        },
+      };
+    }
+    if (code === 'invalid_transition' || code === 'not_allowed') {
+      return { supported: true, result: { ok: false, reason: 'not_allowed' } };
+    }
+    if (code === 'not_found') {
+      return { supported: true, result: { ok: false, reason: 'not_found' } };
+    }
+    return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+  } catch {
+    return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+  }
+}
+
+/** Idempotent staff-created order through the server RPC. */
+async function staffOrderCreateRpc(
+  order: StoredOrder,
+  remoteId: string,
+  row: Row,
+): Promise<{ supported: boolean; result?: StaffSyncResult }> {
+  if (!supabase) return { supported: false };
+  const mutationId = uuid();
+  try {
+    const call = await callWithTimeout(
+      Promise.resolve(
+        supabase.rpc('staff_order_create', {
+          p_id: remoteId,
+          p_payload: row,
+          p_mutation_id: mutationId,
+        }),
+      ),
+      STAFF_UPDATE_TIMEOUT_MS,
+    );
+    if (call.status === 'timeout') {
+      return { supported: true, result: { ok: false, reason: 'timeout' } };
+    }
+    if (call.status === 'rejected') {
+      return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+    }
+    const response = call.value as {
+      data?: unknown;
+      error?: { code?: string; message?: string } | null;
+    };
+    if (response?.error) {
+      if (isMissingCloudFunction(response.error, 'staff_order_create')) {
+        return { supported: false };
+      }
+      return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+    }
+    const data = (response?.data ?? null) as {
+      ok?: boolean;
+      code?: string;
+      order?: Record<string, unknown>;
+    } | null;
+    if (data?.ok) {
+      const remote = data.order ? orderRecordFromRow(data.order) : null;
+      if (remote) {
+        updateOrder(order.id, {
+          remoteId: remote.remoteId ?? remoteId,
+          databaseId: remote.databaseId ?? remoteId,
+          ...(remote.version !== undefined ? { version: remote.version } : {}),
+        });
+      } else {
+        updateOrder(order.id, { remoteId });
+      }
+      return { supported: true, result: { ok: true, ...(remote ? { order: remote } : {}) } };
+    }
+    if (data?.code === 'reference_taken') {
+      return { supported: true, result: { ok: false, reason: 'reference_taken' } };
+    }
+    return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+  } catch {
+    return { supported: true, result: { ok: false, reason: 'sync_failed' } };
+  }
+}
+
+/**
+ * Staff order update: server RPC first (optimistic version, audit event,
+ * idempotent mutation id), then fallback only for a project without the Batch
+ * 1B migration. Never mutates local fields on failure.
+ */
+export async function syncOrderRecord(order: StoredOrder): Promise<StaffSyncResult> {
+  if (!supabase) return { ok: false, reason: 'sync_failed' };
+  const action = order.pendingStaffAction ?? 'status';
   if (order.remoteId) {
-    // Status, payment and notes are mutable. Prices, items, promo values and
-    // fulfilment are frozen at creation and must not be sent on a staff edit.
+    const rpc = await staffOrderApplyRpc(order, action);
+    if (rpc.supported) return rpc.result ?? { ok: false, reason: 'sync_failed' };
+    // Legacy fallback: prepared migration not applied yet. Status, payment and
+    // notes are mutable; prices, items, promo values and fulfilment are frozen
+    // at creation and must not be sent on a staff edit.
     const { error } = await supabase
       .from('order_drafts')
       .update(orderStaffColumns(order))
       .eq('id', order.remoteId);
-    if (!error) return true;
+    if (!error) return { ok: true };
     // Retry with the same mutable staff fields so a payment record is never
     // dropped by a fallback update.
     const legacy = await supabase
       .from('order_drafts')
       .update(orderStaffColumns(order))
       .eq('id', order.remoteId);
-    return !legacy.error;
+    return legacy.error ? { ok: false, reason: 'sync_failed' } : { ok: true };
   }
   // A desk-created row uses the same persisted UUID as a guest insert, so a
   // retry can never create a second logical order.
@@ -454,6 +635,31 @@ export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
   if (ensured.created || order.databaseId !== remoteId) {
     updateOrder(order.id, { databaseId: remoteId });
   }
+  const insertRow: Row = {
+    id: remoteId,
+    reference_code: order.reference,
+    customer_name: order.customer.fullName,
+    customer_phone: order.customer.phone,
+    delivery_zone: order.zoneName.en,
+    items_json: {
+      lines: databaseOrderLines(order.lines),
+      bundleLines: databaseBundleLines(order.bundleLines ?? []),
+      ...(order.promoCode ? { promoCode: order.promoCode } : {}),
+      ...(order.discountAmount ? { discountAmount: order.discountAmount } : {}),
+      deliveryFee: order.deliveryFee,
+      total: order.total,
+      zoneId: order.zoneId,
+      zoneName: order.zoneName,
+    },
+    subtotal: order.subtotal,
+    ...orderStaffColumns(order),
+    ...orderFulfilmentColumns(order),
+    // A staff-created row may start in any staff status.
+    status: order.status === 'draft' || order.status === 'sent_whatsapp' ? order.status : 'confirmed',
+    source_page: order.sourcePage ?? null,
+  };
+  const createRpc = await staffOrderCreateRpc(order, remoteId, insertRow);
+  if (createRpc.supported) return createRpc.result ?? { ok: false, reason: 'sync_failed' };
   const { error } = await supabase
     .from('order_drafts')
     .insert({
@@ -491,13 +697,13 @@ export async function syncOrderRecord(order: StoredOrder): Promise<boolean> {
         .eq('id', remoteId);
       if (!updateError) {
         updateOrder(order.id, { remoteId });
-        return true;
+        return { ok: true };
       }
     }
-    return false;
+    return { ok: false, reason: /reference_code/i.test(`${error.message ?? ''}`) ? 'reference_taken' : 'sync_failed' };
   }
   updateOrder(order.id, { remoteId });
-  return true;
+  return { ok: true };
 }
 
 const SYNCED_KEY = 'pawnest.bot.synced.v1';

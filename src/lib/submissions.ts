@@ -16,6 +16,12 @@ import { databaseBundleLines, databaseOrderLines } from './orderWorkflow.mjs';
 import { STORAGE_KEYS, driver } from './persistence';
 import { recordDatabaseId } from './orderIdentity.mjs';
 import { isSupabaseConfigured, supabase } from './supabase';
+import {
+  DETAIL_SYNC_TIMEOUT_MS,
+  ORDER_SAVE_TIMEOUT_MS,
+  callWithTimeout,
+} from './checkoutHandoff.mjs';
+import { canAutoRetryKind, purgeLegacyOrderOutbox } from './outbox.mjs';
 
 export type SubmissionTransport = 'endpoint' | 'supabase' | 'fallback';
 export interface SubmissionResult {
@@ -29,7 +35,26 @@ export interface SubmissionResult {
   /** Whether the failure is worth retrying on the next flush, e.g. a network drop or a 5xx/429. */
   retryable?: boolean;
   /** `reference_taken`: the database already holds this order reference. */
-  code?: 'reference_taken';
+  code?: string;
+  /** Explicit outcome; timeout and ambiguous mean the server may have stored the row. */
+  status?: 'ok' | 'rejected' | 'timeout' | 'ambiguous';
+  errorKind?: 'timeout' | 'transport' | 'server' | 'client';
+  ambiguous?: boolean;
+  /** Saved row returned by the idempotent submit RPC. */
+  authoritativeRow?: Record<string, unknown>;
+}
+
+export interface DetailSyncResult {
+  ok: boolean;
+  outcome: 'ok' | 'rejected' | 'timeout' | 'ambiguous' | 'unavailable';
+  reason?: string;
+}
+
+export interface ReconcileResult {
+  ok: boolean;
+  found: boolean;
+  row?: Record<string, unknown>;
+  reason?: 'timeout' | 'unavailable' | 'not_found' | 'invalid';
 }
 
 export type SubmissionKind =
@@ -98,6 +123,9 @@ function writeOutbox(entries: OutboxEntry[]): void {
 }
 
 function enqueue(kind: SubmissionKind, payload: unknown): void {
+  // Order drafts never enter the background outbox: only the explicit checkout
+  // handoff may store a guest order.
+  if (!canAutoRetryKind(kind)) return;
   const key = JSON.stringify({ kind, payload });
   const existing = readOutbox();
   if (existing.some((entry) => JSON.stringify({ kind: entry.kind, payload: entry.payload }) === key)) {
@@ -112,10 +140,13 @@ async function flushOutbox(): Promise<void> {
   if (flushing) return;
   flushing = true;
   try {
-    const entries = readOutbox();
+    const purged = purgeLegacyOrderOutbox(readOutbox());
+    if (purged.removed > 0) writeOutbox(purged.entries);
+    const entries = purged.entries;
     if (entries.length === 0) return;
     const remaining: OutboxEntry[] = [];
     for (const entry of entries) {
+      if (!canAutoRetryKind(entry.kind)) continue;
       const result = await deliver(entry.kind, entry.payload);
       if (!result.ok) {
         const error = result.error ?? '';
@@ -355,6 +386,19 @@ async function insertSupabase(
               retryable: false,
             };
           }
+          if (kind === 'order_draft') {
+            // A duplicate UUID with an unverified payload must NOT open
+            // WhatsApp: the saved row may differ from what the customer sees.
+            return {
+              transport: 'supabase',
+              ok: false,
+              error: 'duplicate_unverified',
+              code: 'duplicate_unverified',
+              status: 'rejected',
+              errorKind: 'server',
+              retryable: false,
+            };
+          }
           return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
         }
       }
@@ -363,7 +407,15 @@ async function insertSupabase(
     return { transport: 'supabase', ok: true, remoteId: String(row.id ?? '') };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Insert failed';
-    return { transport: 'supabase', ok: false, error: message, retryable: true };
+    return {
+      transport: 'supabase',
+      ok: false,
+      status: 'ambiguous',
+      error: message,
+      errorKind: 'transport',
+      retryable: true,
+      ambiguous: true,
+    };
   }
 }
 
@@ -402,7 +454,9 @@ async function deliver(kind: SubmissionKind, payload: unknown): Promise<Submissi
 
   if (configured) {
     // Terminal 4xx failures are not queued — they will never succeed on retry.
-    if (retryable) {
+    // Guest orders are also never queued: a failed or timed-out order needs an
+    // explicit handoff retry (fresh quote, reconciliation, database ack).
+    if (retryable && canAutoRetryKind(kind)) {
       if (tableFor(kind)) enqueue(kind, payload);
       installOutboxFlush();
     }
@@ -428,45 +482,221 @@ export async function submitInquiry(inquiry: Inquiry): Promise<SubmissionResult>
   return deliver('inquiry', inquiry);
 }
 
-export function submitOrderDraft(order: StoredOrder): Promise<SubmissionResult> {
-  if (!recordDatabaseId(order)) {
-    return Promise.resolve({
+function isMissingFunction(error: { code?: string; message?: string } | null | undefined, name: string): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST202' || error.code === 'PGRST205' || error.code === '42883') return true;
+  const message = String(error.message ?? '');
+  return message.includes(name) && /could not find|does not exist|not found/i.test(message);
+}
+
+/**
+ * Stores one guest order through the idempotent `order_draft_submit` RPC.
+ * The UUID is the idempotency key: the function returns the existing saved row
+ * without updating it, or inserts once and returns the authoritative row.
+ * `reference_taken` is a definite refusal; timeout and transport errors are
+ * ambiguous and mean the server may have stored the row.
+ */
+export async function submitOrderDraft(order: StoredOrder): Promise<SubmissionResult> {
+  const databaseId = recordDatabaseId(order);
+  if (!databaseId) {
+    return {
       transport: 'fallback',
       ok: false,
       error: 'Order databaseId must be a valid UUID',
+      status: 'rejected',
+      errorKind: 'client',
       retryable: false,
-    });
+    };
+  }
+  if (supabase && isSupabaseConfigured) {
+    const row = payloadFor('order_draft', order);
+    try {
+      const call = await callWithTimeout(
+        Promise.resolve(supabase.rpc('order_draft_submit', { p_id: databaseId, p_payload: row })),
+        ORDER_SAVE_TIMEOUT_MS,
+      );
+      if (call.status === 'timeout') {
+        return {
+          transport: 'supabase',
+          ok: false,
+          status: 'timeout',
+          error: 'timeout',
+          code: 'timeout',
+          errorKind: 'timeout',
+          retryable: true,
+          ambiguous: true,
+        };
+      }
+      if (call.status === 'rejected') {
+        return {
+          transport: 'supabase',
+          ok: false,
+          status: 'ambiguous',
+          error: 'network_error',
+          errorKind: 'transport',
+          retryable: true,
+          ambiguous: true,
+        };
+      }
+      const response = call.value as { data?: unknown; error?: { code?: string; message?: string } | null };
+      if (response?.error) {
+        if (isMissingFunction(response.error, 'order_draft_submit')) {
+          // Project without the Batch 1B migration: direct insert fallback.
+          return deliver('order_draft', order);
+        }
+        if (response.error.code === 'PGRST202' || response.error.code === '404') {
+          return deliver('order_draft', order);
+        }
+        return {
+          transport: 'supabase',
+          ok: false,
+          status: 'ambiguous',
+          error: response.error.message ?? 'rpc_failed',
+          errorKind: 'transport',
+          retryable: true,
+          ambiguous: true,
+        };
+      }
+      const result = (response?.data ?? null) as {
+        ok?: boolean;
+        outcome?: string;
+        code?: string;
+        error?: string;
+        order?: Record<string, unknown>;
+      } | null;
+      if (!result || typeof result !== 'object') {
+        return {
+          transport: 'supabase',
+          ok: false,
+          status: 'ambiguous',
+          error: 'empty_rpc_answer',
+          errorKind: 'transport',
+          retryable: true,
+          ambiguous: true,
+        };
+      }
+      if (result.ok === true && result.order) {
+        return {
+          transport: 'supabase',
+          ok: true,
+          status: 'ok',
+          remoteId: databaseId,
+          authoritativeRow: result.order,
+        };
+      }
+      if (result.code === 'reference_taken' || result.outcome === 'reference_taken') {
+        return {
+          transport: 'supabase',
+          ok: false,
+          error: 'reference_taken',
+          code: 'reference_taken',
+          status: 'rejected',
+          errorKind: 'server',
+          retryable: false,
+        };
+      }
+      return {
+        transport: 'supabase',
+        ok: false,
+        error: result.error ?? result.code ?? 'rejected',
+        code: result.code ?? 'rejected',
+        status: 'rejected',
+        errorKind: 'server',
+        retryable: false,
+      };
+    } catch (error) {
+      return {
+        transport: 'supabase',
+        ok: false,
+        status: 'ambiguous',
+        error: error instanceof Error ? error.message : 'network_error',
+        errorKind: 'transport',
+        retryable: true,
+        ambiguous: true,
+      };
+    }
   }
   return deliver('order_draft', order);
+}
+
+/**
+ * Read-only reconciliation by saved UUID and phone. Used before retrying an
+ * ambiguous save so the client adopts an existing row instead of inserting or
+ * opening WhatsApp with different totals.
+ */
+export async function reconcileOrderDraft(order: StoredOrder): Promise<ReconcileResult> {
+  const databaseId = recordDatabaseId(order);
+  if (!databaseId || !order.customer?.phone) {
+    return { ok: false, found: false, reason: 'invalid' };
+  }
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, found: false, reason: 'unavailable' };
+  }
+  try {
+    const call = await callWithTimeout(
+      Promise.resolve(
+        supabase.rpc('order_draft_reconcile', { p_id: databaseId, p_phone: order.customer.phone }),
+      ),
+      DETAIL_SYNC_TIMEOUT_MS,
+    );
+    if (call.status === 'timeout') return { ok: false, found: false, reason: 'timeout' };
+    if (call.status === 'rejected') return { ok: false, found: false, reason: 'unavailable' };
+    const response = call.value as { data?: unknown; error?: { code?: string; message?: string } | null };
+    if (response?.error) return { ok: false, found: false, reason: 'unavailable' };
+    if (!response?.data) return { ok: true, found: false, reason: 'not_found' };
+    return { ok: true, found: true, row: response.data as Record<string, unknown> };
+  } catch {
+    return { ok: false, found: false, reason: 'unavailable' };
+  }
 }
 
 /**
  * Pushes corrected details for an order the customer already handed off.
  *
  * The database function only touches the customer-editable fields of an unpaid
- * order whose phone matches; it never accepts a price or a total. `false` means
- * the change stayed on this device.
+ * order whose phone matches; it never accepts a price or a total. The call is
+ * bounded: timeout and server refusal are reported separately.
  */
-export async function syncOrderDetails(order: StoredOrder): Promise<boolean> {
-  if (!supabase || !isSupabaseConfigured) return false;
+export async function syncOrderDetails(order: StoredOrder): Promise<DetailSyncResult> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, outcome: 'unavailable', reason: 'unavailable' };
+  }
   try {
-    const { data, error } = await supabase.rpc('update_order_details', {
-      p_reference: order.reference,
-      p_phone: order.customer.phone,
-      p_payload: {
-        customer_name: clean(order.customer.fullName, 120),
-        notes: order.customer.notes ? clean(order.customer.notes) : null,
-        fulfilment: order.fulfilment ?? 'delivery',
-        delivery: order.delivery ?? null,
-        pickup: order.pickup ?? null,
-        zone_id: order.zoneId,
-        zone_name: order.zoneName.en,
-      },
-    });
-    if (error) return false;
-    return data !== false;
+    const call = await callWithTimeout(
+      Promise.resolve(
+        supabase.rpc('update_order_details', {
+          p_reference: order.reference,
+          p_phone: order.customer.phone,
+          p_payload: {
+            customer_name: clean(order.customer.fullName, 120),
+            notes: order.customer.notes ? clean(order.customer.notes) : null,
+            fulfilment: order.fulfilment ?? 'delivery',
+            delivery: order.delivery ?? null,
+            pickup: order.pickup ?? null,
+            zone_id: order.zoneId,
+            zone_name: order.zoneName.en,
+          },
+        }),
+      ),
+      DETAIL_SYNC_TIMEOUT_MS,
+    );
+    if (call.status === 'timeout') return { ok: false, outcome: 'timeout', reason: 'timeout' };
+    if (call.status === 'rejected') {
+      return { ok: false, outcome: 'ambiguous', reason: 'network_error' };
+    }
+    const response = call.value as { data?: unknown; error?: { code?: string; message?: string } | null };
+    if (response?.error) {
+      if (isMissingFunction(response.error, 'update_order_details')) {
+        return { ok: false, outcome: 'unavailable', reason: 'rpc_unavailable' };
+      }
+      return { ok: false, outcome: 'rejected', reason: response.error.message ?? 'update_refused' };
+    }
+    if (response?.data === false) {
+      return { ok: false, outcome: 'rejected', reason: 'update_refused' };
+    }
+    return { ok: true, outcome: 'ok' };
   } catch {
-    return false;
+    return { ok: false, outcome: 'ambiguous', reason: 'network_error' };
   }
 }
 
@@ -485,7 +715,11 @@ export function submitFollowUp(followUp: FollowUpRequest): Promise<SubmissionRes
 /** Flushes queued submissions; called once on boot from `App.tsx`. */
 export function initSubmissions(): void {
   installOutboxFlush();
-  if (readOutbox().length > 0 && (config.endpoint || isSupabaseConfigured)) {
+  // Remove legacy queued guest orders on boot: they must never be inserted in
+  // the background after the customer was told the order was not sent.
+  const purged = purgeLegacyOrderOutbox(readOutbox());
+  if (purged.removed > 0) writeOutbox(purged.entries);
+  if (purged.entries.length > 0 && (config.endpoint || isSupabaseConfigured)) {
     void flushOutbox();
   }
 }

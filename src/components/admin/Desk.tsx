@@ -151,11 +151,13 @@ export function InquiryCard({ inquiry, onStatus, onNotes }: InquiryCardProps) {
   );
 }
 
+type StaffActionResult = { ok: boolean; reason?: string };
+
 interface OrderCardProps {
   order: StoredOrder;
-  onStatus: (order: StoredOrder, status: OrderStatus) => void;
-  onConfirm: (order: StoredOrder) => void;
-  onPayment: (order: StoredOrder, status: PaymentStatus) => void;
+  onStatus: (order: StoredOrder, status: OrderStatus) => Promise<StaffActionResult>;
+  onConfirm: (order: StoredOrder) => Promise<StaffActionResult>;
+  onPayment: (order: StoredOrder, status: PaymentStatus) => Promise<StaffActionResult>;
   /** False when the desk is not unlocked for staff actions. */
   canManage: boolean;
   staffLabel?: string;
@@ -170,10 +172,48 @@ export function OrderCard({ order, onStatus, onConfirm, onPayment, canManage, st
   const paid = payment === 'paid';
   const consistent = totalsAreConsistent(order);
   const [actionError, setActionError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const run = (action: () => void) => {
+  /** Waits for the server-backed action; a failure keeps the order as it was. */
+  const run = async (action: () => Promise<StaffActionResult>) => {
+    if (busy) return;
     setActionError('');
-    action();
+    setBusy(true);
+    try {
+      const result = await action();
+      if (!result?.ok) {
+        setActionError(
+          result?.reason === 'not_allowed'
+            ? L({
+                en: 'This change is not allowed from the current order status.',
+                ar: 'هذا التغيير غير مسموح من حالة الطلب الحالية.',
+              })
+            : result?.reason === 'conflict'
+              ? L({
+                  en: 'Another staff member changed this order first. Refresh the desk to see the latest status and payment, then try again.',
+                  ar: 'قام عضو آخر من الفريق بتغيير هذا الطلب أولًا. حدّث المكتب لرؤية أحدث حالة ودفع، ثم حاول مرة أخرى.',
+                })
+              : result?.reason === 'timeout'
+                ? L({
+                    en: 'The shop system did not answer in time. The order was not changed on this device. Refresh and check before trying again.',
+                    ar: 'لم يجب نظام المعرض في الوقت المحدد. لم يتغيّر الطلب على هذا الجهاز. حدّث الصفحة وتحقق قبل المحاولة مرة أخرى.',
+                  })
+                : L({
+                    en: 'The shop system did not accept this change. The order keeps its last saved status and payment state. Try again.',
+                    ar: 'لم يقبل نظام المعرض هذا التغيير. يحتفظ الطلب بآخر حالة وحالة دفع محفوظتين. حاول مرة أخرى.',
+                  }),
+        );
+      }
+    } catch {
+      setActionError(
+        L({
+          en: 'The shop system did not accept this change. The order keeps its last saved status and payment state. Try again.',
+          ar: 'لم يقبل نظام المعرض هذا التغيير. يحتفظ الطلب بآخر حالة وحالة دفع محفوظتين. حاول مرة أخرى.',
+        }),
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const steps: Array<{ status: OrderStatus; label: string }> = [
@@ -207,8 +247,12 @@ export function OrderCard({ order, onStatus, onConfirm, onPayment, canManage, st
           </span>
           <select
             value={order.status}
-            onChange={(event) => run(() => onStatus(order, event.target.value as OrderStatus))}
-            className="rounded-full border border-hairline bg-white px-2 py-1 text-[10px] font-semibold text-ink"
+            disabled={!canManage || busy}
+            onChange={(event) => {
+              const next = event.target.value as OrderStatus;
+              void run(() => onStatus(order, next));
+            }}
+            className="rounded-full border border-hairline bg-white px-2 py-1 text-[10px] font-semibold text-ink disabled:opacity-40"
             aria-label={`${t('admin.status')} — ${order.reference}`}
           >
             {ORDER_STATUSES.map((status) => (
@@ -337,9 +381,9 @@ export function OrderCard({ order, onStatus, onConfirm, onPayment, canManage, st
             <button
               key={step.status}
               type="button"
-              disabled={!canManage}
+              disabled={!canManage || busy}
               onClick={() =>
-                run(() => (step.status === 'confirmed' ? onConfirm(order) : onStatus(order, step.status)))
+                void run(() => (step.status === 'confirmed' ? onConfirm(order) : onStatus(order, step.status)))
               }
               className="rounded-full border border-hairline bg-white px-2.5 py-1 text-[10px] font-semibold text-ink transition hover:border-emerald/50 hover:text-emerald disabled:opacity-40"
             >
@@ -348,8 +392,8 @@ export function OrderCard({ order, onStatus, onConfirm, onPayment, canManage, st
           ))}
         <button
           type="button"
-          disabled={!canManage}
-          onClick={() => run(() => onPayment(order, paid ? 'unpaid' : 'paid'))}
+          disabled={!canManage || busy}
+          onClick={() => void run(() => onPayment(order, paid ? 'unpaid' : 'paid'))}
           className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition disabled:opacity-40 ${
             paid
               ? 'border border-hairline bg-white text-stone hover:text-ink'
@@ -370,8 +414,8 @@ export function OrderCard({ order, onStatus, onConfirm, onPayment, canManage, st
         {canTransition(order.status, 'cancelled') && (
           <button
             type="button"
-            disabled={!canManage}
-            onClick={() => run(() => onStatus(order, 'cancelled'))}
+            disabled={!canManage || busy}
+            onClick={() => void run(() => onStatus(order, 'cancelled'))}
             className="rounded-full border border-terracotta/40 bg-white px-2.5 py-1 text-[10px] font-semibold text-terracotta transition hover:bg-terracotta/10 disabled:opacity-40"
           >
             {t('admin.actions.cancel')}

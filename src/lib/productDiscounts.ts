@@ -11,6 +11,7 @@ import type { Product, ProductDiscount } from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
 import { productSalePrice } from './promoRules.mjs';
 import { isSupabaseConfigured, supabase } from './supabase';
+import { QUOTE_TIMEOUT_MS, callWithTimeout } from './checkoutHandoff.mjs';
 
 const EVENT = 'pawnest:productDiscounts';
 const SYNC_EVENT = 'pawnest:productPricesStatus';
@@ -262,19 +263,38 @@ export async function quoteOrder(input: {
   code?: string | null;
 }): Promise<ServerQuote | null> {
   if (!supabase || !isSupabaseConfigured) return null;
+  const timedOutQuote = (): ServerQuote => ({
+    ok: false,
+    reason: 'timeout',
+    productSubtotal: 0,
+    discount: 0,
+    deliveryFee: 0,
+    total: 0,
+    unitPrices: {},
+    lines: [],
+    missing: [],
+  });
   try {
-    const { data, error } = await supabase.rpc('order_quote', {
-      p_lines: input.lines.map((line) => ({
-        product_id: line.productId,
-        ...(line.variantId ? { variant_id: line.variantId } : {}),
-        ...(line.options && Object.keys(line.options).length > 0 ? { options: line.options } : {}),
-        quantity: line.quantity,
-        is_bundle: Boolean(line.isBundle),
-      })),
-      p_zone: input.fulfilment === 'pickup' ? 'pickup' : input.zoneId,
-      p_fulfilment: input.fulfilment,
-      p_code: input.code ?? null,
-    });
+    const call = await callWithTimeout(
+      Promise.resolve(
+        supabase.rpc('order_quote', {
+          p_lines: input.lines.map((line) => ({
+            product_id: line.productId,
+            ...(line.variantId ? { variant_id: line.variantId } : {}),
+            ...(line.options && Object.keys(line.options).length > 0 ? { options: line.options } : {}),
+            quantity: line.quantity,
+            is_bundle: Boolean(line.isBundle),
+          })),
+          p_zone: input.fulfilment === 'pickup' ? 'pickup' : input.zoneId,
+          p_fulfilment: input.fulfilment,
+          p_code: input.code ?? null,
+        }),
+      ),
+      QUOTE_TIMEOUT_MS,
+    );
+    if (call.status === 'timeout') return timedOutQuote();
+    if (call.status === 'rejected') return null;
+    const { data, error } = call.value as { data?: unknown; error?: unknown };
     if (error || !data) return null;
     const result = data as {
       ok?: boolean;

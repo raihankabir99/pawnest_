@@ -11,25 +11,51 @@ import { formatSAR } from '../lib/format';
 import { waLink } from '../lib/whatsapp';
 import {
   nextOrderReference,
-  readHandoffReference,
+  readHandoffMemo,
   readOrders,
   rememberHandoffReference,
-  retryOrderSync,
+  resolvePlannedReference,
   saveOrderDraft,
+  syncOrderDraft,
   updateOrder,
+  type DraftSyncOutcome,
 } from '../lib/orders';
 import { useOrderSync } from '../lib/orderSync';
+import {
+  classifySaveResult,
+  decidePromoReservation,
+  decideQuote,
+  isWhatsappReadyState,
+  nextHandoffState,
+  saveThenHandoff,
+  shouldReleasePromoOnSyncFailure,
+  type HandoffState,
+} from '../lib/checkoutHandoff.mjs';
+import {
+  authoritativeMismatch,
+  commercialSnapshotHash,
+  messageInputFromAuthoritativeOrder,
+} from '../lib/orderSnapshot.mjs';
+import { track } from '../lib/analytics';
 import { isCampaignExpired } from '../lib/promotions';
-import { recordRedemption, releasePromo, reservePromo, revalidatePromo } from '../lib/promoCodes';
+import {
+  hasPendingPromoRelease,
+  recordRedemption,
+  releasePromo,
+  reservePromo,
+  retryPendingPromoRelease,
+  revalidatePromo,
+} from '../lib/promoCodes';
 import { priceFor, quoteOrder, useProductDiscounts, type ServerQuoteLine } from '../lib/productDiscounts';
 import { useStorefrontConfig } from '../lib/storefrontConfig';
-import { isValidSaudiPhone, syncOrderDetails } from '../lib/submissions';
+import { isValidSaudiPhone, reconcileOrderDraft, syncOrderDetails } from '../lib/submissions';
+import { authoritativeOrderFromRow } from '../lib/orderReadback.mjs';
 import { isValidEmail, subscribeToNewsletter } from '../lib/newsletter';
 import { requestFollowUp } from '../lib/commerce';
 import { useDocumentMeta } from '../lib/meta';
 import { SHOWROOM } from '../lib/showroom';
 import { buildOrderMessage, lineKey, orderTotal, quoteLineUnitPrice, resolveDeliveryFee, validateCheckout } from '../lib/orderWorkflow.mjs';
-import type { CartLine, FulfilmentMethod, Product } from '../types';
+import type { CartLine, FulfilmentMethod, Product, StoredOrder } from '../types';
 import PageHero from '../components/ui/PageHero';
 import QuantityStepper from '../components/ui/QuantityStepper';
 import Arrow from '../components/ui/Arrow';
@@ -91,14 +117,21 @@ export default function Cart() {
   const [newsletterOptIn, setNewsletterOptIn] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [formError, setFormError] = useState('');
+  const [handoffNotice, setHandoffNotice] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ErrorKey, string>>>({});
   const [orderRef, setOrderRef] = useState<string | null>(null);
   /** What the shared database said about this draft, if it was asked at all. */
   const syncEntry = useOrderSync(orderRef);
   /** The number in use now; a refused one is replaced by a free one. */
   const activeReference = syncEntry?.reference ?? orderRef;
-  /** True once this bag has been handed to WhatsApp, so a second click reuses it. */
-  const [handedOff, setHandedOff] = useState(false);
+  /**
+   * Explicit handoff states: local draft, promo reserved, pending save,
+   * uncertain save, server-persisted order, WhatsApp window pending/opened.
+   * Opening the window is not proof the message was sent or confirmed.
+   */
+  const [handoffState, setHandoffState] = useState<HandoffState>('idle');
+  const handedOff = isWhatsappReadyState(handoffState);
+  const handoffOpened = handoffState === 'whatsapp_opened';
   /** The final message built from the successful server quote, reused on a repeat click. */
   const [handedOffMessage, setHandedOffMessage] = useState<string | null>(null);
   const handoffLock = useRef(false);
@@ -237,62 +270,56 @@ export default function Cart() {
     return [...bundleLinesText, ...productLines].join('\n');
   }, [cart, bundleCart, royalBundle, L, products, productDiscounts]);
 
-  /** Numbers from the shop database, when it answered before the handoff. */
-  const messageFor = (
-    reference: string,
-    server?: {
-      subtotal: number;
-      discount: number;
-      deliveryFee: number;
-      total: number;
-      unitPrices: Record<string, number>;
-      lines: ServerQuoteLine[];
-    } | null,
-  ): string => {
-    const subtotal = server?.subtotal ?? cartSubtotal;
-    const discount = server?.discount ?? discountAmount;
-    const fee = server?.deliveryFee ?? deliveryFee ?? 0;
-    const messageTotal =
-      server?.total ?? total ?? orderTotal({ subtotal, discount, deliveryFee: fee });
-    return buildOrderMessage(
-      {
-        reference,
-        customer: { name: customerName.trim(), phone: customerPhone.trim() },
-        fulfilment,
-        delivery: isPickup
-          ? undefined
-          : { city: city.trim(), area: area.trim(), address: address.trim() },
-        pickup: isPickup
-          ? { showroom: SHOWROOM.address.full, date: pickupDate, time: pickupTime.trim() }
-          : undefined,
-        lines: cart
-          .map((line) => {
-            const product = productById(line.productId);
-            if (!product) return null;
-            return {
-              name: L(product.name),
-              quantity: line.quantity,
-              unitPrice: quoteLineUnitPrice(server?.lines, line) ?? priceOfProduct(product, line),
-              ...(line.options?.size ? { options: { size: line.options.size } } : {}),
-            };
-          })
-          .filter((line): line is NonNullable<typeof line> => line !== null),
-        bundles: bundleCart
-          .filter((line) => line.bundleId === royalBundle.id)
-          .map((line) => ({ name: L(royalBundle.title), quantity: line.quantity, price: royalBundle.price })),
-        subtotal,
-        discount,
-        promoCode: promoResult.valid ? promoResult.promo?.code : undefined,
-        deliveryFee: fee,
-        total: messageTotal,
-        notes: customerNotes.trim(),
-      },
-      lang === 'ar' ? 'ar' : 'en',
-      (value) => formatSAR(value),
-    );
-  };
+  interface ServerNumbers {
+    subtotal: number;
+    discount: number;
+    deliveryFee: number;
+    total: number;
+    unitPrices: Record<string, number>;
+    lines: ServerQuoteLine[];
+  }
 
-  const whatsappMessage = messageFor(activeReference ?? previewReference);
+  /** Local preview link before the handoff; the click always awaits the saved order. */
+  const previewMessage = buildOrderMessage(
+    {
+      reference: activeReference ?? previewReference,
+      customer: { name: customerName.trim(), phone: customerPhone.trim() },
+      fulfilment,
+      delivery: isPickup
+        ? undefined
+        : { city: city.trim(), area: area.trim(), address: address.trim() },
+      pickup: isPickup
+        ? { showroom: SHOWROOM.address.full, date: pickupDate, time: pickupTime.trim() }
+        : undefined,
+      lines: cart
+        .map((line) => {
+          const product = productById(line.productId);
+          if (!product) return null;
+          return {
+            name: L(product.name),
+            quantity: line.quantity,
+            unitPrice: priceOfProduct(product, line),
+            ...(line.options?.size ? { options: { size: line.options.size } } : {}),
+          };
+        })
+        .filter((line): line is NonNullable<typeof line> => line !== null),
+      bundles: bundleCart
+        .filter((line) => line.bundleId === royalBundle.id)
+        .map((line) => ({ name: L(royalBundle.title), quantity: line.quantity, price: royalBundle.price })),
+      subtotal: cartSubtotal,
+      discount: discountAmount,
+      promoCode: promoResult.valid ? promoResult.promo?.code : undefined,
+      deliveryFee: deliveryFee ?? 0,
+      total:
+        total ??
+        orderTotal({ subtotal: cartSubtotal, discount: discountAmount, deliveryFee: deliveryFee ?? 0 }),
+      notes: customerNotes.trim(),
+    },
+    lang === 'ar' ? 'ar' : 'en',
+    (value) => formatSAR(value),
+  );
+
+  const whatsappMessage = handedOffMessage ?? previewMessage;
 
   /**
    * The bag itself, not the typed details: if the same items are handed off
@@ -358,7 +385,584 @@ export default function Cart() {
     setFormError('');
   };
 
+  const completeHandoff = async () => {
+    if (handoffLock.current) return;
+    handoffLock.current = true;
+    setFormError('');
+    setHandoffNotice('');
+
+    let reservedToken: string | null = null;
+    let reservedReference: string | null = null;
+    let activeOrder: StoredOrder | null = null;
+
+    try {
+      // A previous release that did not finish blocks new promo reservations and
+      // order retries until it is resolved explicitly.
+      if (hasPendingPromoRelease()) {
+        const released = await retryPendingPromoRelease();
+        if (!released.ok) {
+          setFormError(
+            L({
+              en: 'A previous promo reservation is still waiting to be released. Check your connection and try again.',
+              ar: 'ما زال حجز رمز خصم سابق في انتظار التحرير. تحقق من اتصالك وحاول مرة أخرى.',
+            }),
+          );
+          return;
+        }
+      }
+
+      const appliedPromo = promoResult.valid ? promoResult.promo : null;
+
+      // The shop recomputes the discount from its own prices before the order
+      // is accepted. If the code changed, stop instead of sending a price the
+      // desk would have to refuse.
+      if (appliedPromo) {
+        const server = await revalidatePromo(appliedPromo.code, promoSendLines);
+        if (server && !server.ok) {
+          clearPromoCode();
+          setPromoInput('');
+          setPromoFeedback({ ok: false, text: promoReasonText(server.reason) });
+          notify(L({ en: 'Promo code removed — it is no longer valid.', ar: 'أُزيل رمز الخصم — لم يعد صالحًا.' }));
+          return;
+        }
+      }
+
+      // Freeze the commercial snapshot for this attempt. A changed bag or promo
+      // never reuses an earlier checkout attempt.
+      const commercialHash = commercialSnapshotHash({
+        lines: cart,
+        bundleLines: bundleCart,
+        promoCode: appliedPromo?.code ?? null,
+        fulfilment,
+        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? zoneId ?? ''),
+      });
+
+      const memo = readHandoffMemo(bagSignature);
+      const memoReference = orderRef ?? memo?.reference ?? null;
+      let existing = memoReference
+        ? readOrders().find((order) => order.reference === memoReference)
+        : undefined;
+      if (!existing && memo?.databaseId) {
+        existing = readOrders().find((order) => order.databaseId === memo.databaseId);
+      }
+      if (!existing && orderRef) {
+        existing = readOrders().find((order) => order.reference === orderRef);
+      }
+
+      if (existing) {
+        const existingHash = existing.commercialHash ?? commercialSnapshotHash(existing);
+        if (existingHash !== commercialHash) {
+          // Cart changed after an earlier attempt. Reconcile an uncertain old
+          // attempt first (read-only), then start a new attempt with a new UUID
+          // and reference. The old saved row, if any, stays untouched.
+          if (
+            !existing.remoteId &&
+            (existing.syncState === 'save_uncertain' || existing.syncState === 'save_pending')
+          ) {
+            const inspected = await reconcileOrderDraft(existing);
+            if (!inspected.ok) {
+              setFormError(
+                L({
+                  en: 'The shop could not confirm the earlier order attempt. Check your connection and try again before starting a new order.',
+                  ar: 'تعذّر على المتجر تأكيد محاولة الطلب السابقة. تحقق من اتصالك وحاول مرة أخرى قبل بدء طلب جديد.',
+                }),
+              );
+              return;
+            }
+            if (inspected.found && inspected.row) {
+              updateOrder(existing.id, authoritativeOrderFromRow(existing, inspected.row));
+            } else {
+              updateOrder(existing.id, { syncState: 'sync_failed' });
+            }
+          }
+          existing = undefined;
+        }
+      }
+
+      const plannedReference = existing ? existing.reference : resolvePlannedReference();
+
+      // Delivery and pickup both need a fresh successful server quote before any
+      // promo use or draft is stored. Local cached prices are never the final
+      // numbers on the order or the WhatsApp message.
+      const quote = await quoteOrder({
+        lines: promoSendLines,
+        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
+        fulfilment,
+        code: appliedPromo?.code ?? null,
+      });
+      const quoteDecision = decideQuote(quote, { hasLines: promoSendLines.length > 0 });
+      if (!quoteDecision.ok) {
+        const zoneProblem =
+          quote?.reason === 'unknown_delivery_zone' || quote?.reason === 'missing_delivery_zone';
+        setFormError(
+          zoneProblem && !isPickup
+            ? L({
+                en: 'This delivery zone is not available for delivery right now. Refresh the page and choose an active zone.',
+                ar: 'منطقة التوصيل هذه غير متاحة للتوصيل الآن. حدّث الصفحة واختر منطقة نشطة.',
+              })
+            : quote?.reason === 'timeout'
+              ? L({
+                  en: 'The shop did not answer in time to confirm this order. Your order was not sent. Check your connection and try again.',
+                  ar: 'لم يجب المتجر في الوقت المحدد لتأكيد الطلب. لم يُرسل طلبك. تحقق من اتصالك وحاول مرة أخرى.',
+                })
+              : isPickup
+                ? L({
+                    en: 'The shop could not confirm this pickup order. Check your connection and try again. Your order was not sent.',
+                    ar: 'تعذّر على المتجر تأكيد طلب الاستلام. تحقق من اتصالك وحاول مرة أخرى. لم يُرسل طلبك.',
+                  })
+                : L({
+                    en: 'The shop could not confirm the delivery fee and total. Check your connection and try again. Your order was not sent.',
+                    ar: 'تعذّر على المتجر تأكيد رسوم التوصيل والإجمالي. تحقق من اتصالك وحاول مرة أخرى. لم يُرسل طلبك.',
+                  }),
+        );
+        return;
+      }
+      const serverNumbers: ServerNumbers = {
+        subtotal: quoteDecision.numbers.subtotal,
+        discount: quoteDecision.numbers.discount,
+        deliveryFee: quoteDecision.numbers.deliveryFee,
+        total: quoteDecision.numbers.total,
+        unitPrices: quoteDecision.numbers.unitPrices,
+        lines: quoteDecision.numbers.lines as ServerQuoteLine[],
+      };
+
+      // The use is reserved before the order is stored, so two customers cannot
+      // both take the last one. A saved order already owns its consumed use, so
+      // it is not reserved again.
+      let reservation: Awaited<ReturnType<typeof reservePromo>> = null;
+      if (appliedPromo && !existing?.remoteId) {
+        const reserved = await reservePromo(
+          appliedPromo.code,
+          plannedReference,
+          promoSendLines,
+          customerPhone.trim(),
+        );
+        const promoDecision = decidePromoReservation(reserved);
+        if (!promoDecision.ok) {
+          clearPromoCode();
+          setPromoInput('');
+          setPromoFeedback({
+            ok: false,
+            text:
+              reserved === null || reserved?.timedOut
+                ? L({
+                    en: 'The shop did not confirm this promo code in time. Send the order again without it.',
+                    ar: 'لم يؤكد المتجر رمز الخصم في الوقت المحدد. أرسل الطلب مرة أخرى بدونه.',
+                  })
+                : L({
+                    en: 'This promo code cannot be used now. Send the order again without it.',
+                    ar: 'لا يمكن استخدام رمز الخصم الآن. أرسل الطلب مرة أخرى بدونه.',
+                  }),
+          });
+          notify(L({ en: 'Promo code removed.', ar: 'أُزيل رمز الخصم.' }));
+          return;
+        }
+        reservation = reserved;
+        reservedToken = promoDecision.token ?? null;
+        reservedReference = plannedReference;
+        setHandoffState(nextHandoffState('draft_local', 'promo_reserved'));
+      }
+
+      // The shop's own prices, delivery table and promo rule decide the numbers
+      // written on the order. The local copy stays a preview.
+      const finalDiscount = Math.max(0, serverNumbers.discount);
+      const finalSubtotal = serverNumbers.subtotal;
+      const finalDeliveryFee = serverNumbers.deliveryFee;
+      const finalTotal = serverNumbers.total;
+
+      const fields = {
+        lines: cart,
+        bundleLines: bundleCart,
+        promoCode: promoResult.valid ? promoResult.promo?.code : undefined,
+        discountAmount: finalDiscount > 0 ? finalDiscount : undefined,
+        promoPercent: promoResult.valid ? promoResult.promo?.percent : undefined,
+        eligibleSubtotal: promoResult.valid ? promoEligibleSubtotal : undefined,
+        priceSnapshot: [
+          ...cart
+            .map((line) => {
+              const product = productById(line.productId);
+              if (!product) return null;
+              return {
+                productId: product.id,
+                lineType: 'product',
+                ...(line.variantId ? { variantId: line.variantId } : {}),
+                ...(line.options ? { options: line.options } : {}),
+                quantity: line.quantity,
+                unitPrice: quoteLineUnitPrice(serverNumbers.lines, line) ?? priceOfProduct(product, line),
+                regularPrice: product.price,
+                productNameEn: product.name.en,
+                productNameAr: product.name.ar,
+              };
+            })
+            .filter((entry): entry is NonNullable<typeof entry> => entry !== null),
+          ...bundleCart
+            .filter((line) => line.bundleId === royalBundle.id)
+            .map((line) => ({
+              productId: royalBundle.id,
+              bundleId: royalBundle.id,
+              lineType: 'bundle',
+              quantity: line.quantity,
+              unitPrice: royalBundle.price,
+              regularPrice: royalBundle.price,
+              productNameEn: royalBundle.title.en,
+              productNameAr: royalBundle.title.ar,
+            })),
+        ],
+        subtotal: finalSubtotal,
+        deliveryFee: finalDeliveryFee,
+        total: finalTotal,
+        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
+        zoneName: isPickup
+          ? { en: 'Store pickup', ar: 'استلام من المعرض' }
+          : (zone?.name ?? { en: 'Delivery', ar: 'توصيل' }),
+        fulfilment,
+        delivery: isPickup
+          ? undefined
+          : { city: city.trim(), area: area.trim(), address: address.trim() },
+        pickup: isPickup
+          ? { showroom: SHOWROOM.address.full, date: pickupDate, time: pickupTime.trim() || undefined }
+          : undefined,
+        customer: {
+          fullName: customerName,
+          phone: customerPhone,
+          city: isPickup ? SHOWROOM.address.city : city.trim(),
+          notes: customerNotes,
+        },
+      };
+
+      let orderToSync: StoredOrder;
+      let syncDraft: (order: StoredOrder) => Promise<DraftSyncOutcome>;
+      let hadStoredOrder = false;
+      let isNewDraft = false;
+
+      if (existing) {
+        // Same bag, corrected details: keep the reference the customer saw and
+        // the payment status staff may already have touched. The correction is
+        // saved to the shared desk before WhatsApp opens, so staff do not work
+        // from the old address on another device.
+        const updated = updateOrder(existing.id, {
+          ...fields,
+          commercialHash,
+          status: existing.status,
+          events: existing.events,
+        });
+        if (!updated) {
+          setFormError(
+            L({
+              en: 'The order could not be saved on this device. Try again.',
+              ar: 'تعذّر حفظ الطلب على هذا الجهاز. حاول مرة أخرى.',
+            }),
+          );
+          return;
+        }
+        setOrderRef(existing.reference);
+        orderToSync = updated;
+        activeOrder = updated;
+        hadStoredOrder = Boolean(existing.remoteId);
+        rememberHandoffReference(bagSignature, updated.reference, {
+          databaseId: updated.databaseId,
+          commercialHash,
+        });
+        if (existing.remoteId) {
+          const storedRemoteId = existing.remoteId;
+          syncDraft = async (candidate) => {
+            const detail = await syncOrderDetails(candidate);
+            if (detail.ok) {
+              return {
+                result: { transport: 'supabase' as const, ok: true, status: 'ok' as const, remoteId: storedRemoteId },
+                order: candidate,
+              };
+            }
+            if (detail.outcome === 'timeout') {
+              return {
+                result: {
+                  transport: 'supabase' as const,
+                  ok: false,
+                  status: 'timeout' as const,
+                  error: 'timeout',
+                  code: 'timeout',
+                  errorKind: 'timeout' as const,
+                  retryable: true,
+                  ambiguous: true,
+                },
+                order: candidate,
+              };
+            }
+            if (detail.outcome === 'ambiguous') {
+              return {
+                result: {
+                  transport: 'supabase' as const,
+                  ok: false,
+                  status: 'ambiguous' as const,
+                  error: detail.reason ?? 'network_error',
+                  code: 'ambiguous',
+                  errorKind: 'transport' as const,
+                  retryable: true,
+                  ambiguous: true,
+                },
+                order: candidate,
+              };
+            }
+            return {
+              result: {
+                transport: 'supabase' as const,
+                ok: false,
+                status: 'rejected' as const,
+                error: detail.reason ?? 'update_refused',
+                code: detail.reason ?? 'update_refused',
+                errorKind: 'server' as const,
+                retryable: false,
+              },
+              order: candidate,
+            };
+          };
+        } else {
+          syncDraft = (candidate) => syncOrderDraft(candidate);
+        }
+      } else {
+        const draft = saveOrderDraft({
+          ...fields,
+          reference: plannedReference,
+          status: 'sent_whatsapp',
+          commercialHash,
+        });
+        setOrderRef(draft.reference);
+        setHandoffState(nextHandoffState('idle', 'start'));
+        orderToSync = draft;
+        activeOrder = draft;
+        syncDraft = (candidate) => syncOrderDraft(candidate);
+        isNewDraft = true;
+        // Persist the attempt identity before the first network call so a
+        // refresh keeps the same UUID and reference.
+        rememberHandoffReference(bagSignature, draft.reference, {
+          databaseId: draft.databaseId,
+          commercialHash,
+        });
+        if (appliedPromo) {
+          setHandoffState(nextHandoffState('draft_local', 'promo_reserved'));
+        }
+      }
+
+      const beforeSaveState: HandoffState = appliedPromo ? 'promo_reserved' : 'draft_local';
+      setHandoffState(nextHandoffState(beforeSaveState, 'save_start'));
+
+      // Database acknowledgement comes first. WhatsApp opens only inside
+      // `saveThenHandoff` after the save succeeds, the saved totals match the
+      // quote, and the message is built from the authoritative saved order.
+      const handoff = await saveThenHandoff({
+        draft: orderToSync,
+        syncDraft,
+        validateAuthoritative: (finalOrder) => {
+          const mismatch = authoritativeMismatch(
+            {
+              subtotal: serverNumbers.subtotal,
+              discount: serverNumbers.discount,
+              deliveryFee: serverNumbers.deliveryFee,
+              total: serverNumbers.total,
+              promoCode: appliedPromo?.code ?? null,
+            },
+            finalOrder,
+          );
+          if (mismatch) {
+            return {
+              ok: false,
+              reason: mismatch,
+              authoritative: {
+                reference: finalOrder.reference,
+                subtotal: finalOrder.subtotal,
+                discount: finalOrder.discountAmount ?? 0,
+                deliveryFee: finalOrder.deliveryFee,
+                total: finalOrder.total,
+              },
+            };
+          }
+          return { ok: true };
+        },
+        buildMessage: (finalOrder) =>
+          buildOrderMessage(
+            messageInputFromAuthoritativeOrder(finalOrder, {
+              lang: lang === 'ar' ? 'ar' : 'en',
+            }),
+            lang === 'ar' ? 'ar' : 'en',
+            (value) => formatSAR(value),
+          ),
+        openWhatsapp: (message) => openWhatsAppWindow(waLink(message)),
+      });
+
+      if (!handoff.ok) {
+        const failedOrder = handoff.order ?? orderToSync;
+        setOrderRef(failedOrder.reference);
+        if (handoff.stage === 'authoritative') {
+          // The row is saved; the saved totals differ from the quote. Block
+          // WhatsApp and show the authoritative saved total instead.
+          reservedToken = null;
+          setHandoffState(nextHandoffState('save_pending', 'save_ok'));
+          rememberHandoffReference(bagSignature, failedOrder.reference, {
+            databaseId: failedOrder.databaseId,
+            commercialHash,
+          });
+          setFormError(
+            L({
+              en: `The saved order total is ${formatSAR(failedOrder.total)} (${failedOrder.reference}). It differs from the earlier quote, so WhatsApp was not opened. Review the total and try again.`,
+              ar: `إجمالي الطلب المحفوظ هو ${formatSAR(failedOrder.total)} (${failedOrder.reference}). يختلف عن العرض السابق، لذلك لم يُفتح واتساب. راجع الإجمالي وحاول مرة أخرى.`,
+            }),
+          );
+          return;
+        }
+        if (handoff.result?.ok) {
+          // The row was stored; only the local message could not be built.
+          reservedToken = null;
+          setHandoffState(nextHandoffState('save_pending', 'save_ok'));
+          setFormError(
+            L({
+              en: 'The order was saved, but the WhatsApp message could not be prepared. Contact the shop with your order reference.',
+              ar: 'تم حفظ الطلب، لكن تعذّر تجهيز رسالة واتساب. تواصل مع المعرض برقم الطلب.',
+            }),
+          );
+          return;
+        }
+        // A definite refusal releases the reservation with the FINAL failed
+        // reference and token. The release is awaited before the retry unlocks.
+        if (
+          reservedToken &&
+          reservedReference &&
+          shouldReleasePromoOnSyncFailure(handoff.result, { hadStoredOrder })
+        ) {
+          const released = await releasePromo(failedOrder.reference, reservedToken);
+          reservedToken = null;
+          if (released.pending) {
+            setHandoffNotice(
+              L({
+                en: 'The promo reservation is still waiting to be released. New promo codes stay blocked until the release finishes.',
+                ar: 'ما زال حجز رمز الخصم في انتظار التحرير. تبقى رموز الخصم الجديدة محظورة حتى ينتهي التحرير.',
+              }),
+            );
+          }
+        }
+        reservedToken = null;
+        const classified = classifySaveResult(handoff.result);
+        if (classified.outcome === 'timeout' || classified.outcome === 'ambiguous') {
+          setHandoffState(
+            nextHandoffState(
+              'save_pending',
+              classified.outcome === 'timeout' ? 'save_timeout' : 'save_ambiguous',
+            ),
+          );
+          setFormError(
+            L({
+              en: 'The shop did not confirm whether this order was saved. Do not send the WhatsApp message yet. Use “Try saving again” to check the saved order first.',
+              ar: 'لم يؤكد المتجر ما إذا كان الطلب قد حُفظ. لا ترسل رسالة واتساب بعد. استخدم «حاول الحفظ مرة أخرى» للتحقق من الطلب المحفوظ أولًا.',
+            }),
+          );
+          return;
+        }
+        setHandoffState(nextHandoffState('save_pending', 'save_rejected'));
+        setFormError(
+          handoff.result?.code === 'reference_taken'
+            ? L({
+                en: 'The shop system already uses this order number. Try again to save the order with a free one. Your order was not sent.',
+                ar: 'رقم الطلب مستخدم في نظام المعرض. حاول مرة أخرى لحفظ الطلب برقم جديد. لم يُرسل طلبك.',
+              })
+            : handoff.result?.code === 'promo_reservation_missing'
+              ? L({
+                  en: 'The promo reservation for this draft is no longer active. Remove the promo code and send the order again.',
+                  ar: 'حجز رمز الخصم لهذه المسودة لم يعد نشطًا. أزل رمز الخصم وأرسل الطلب مرة أخرى.',
+                })
+              : L({
+                  en: 'The shop could not save this order. Check your connection and try again. Your order was not sent.',
+                  ar: 'تعذّر على المتجر حفظ الطلب. تحقق من اتصالك وحاول مرة أخرى. لم يُرسل طلبك.',
+                }),
+        );
+        return;
+      }
+
+      const finalOrder = handoff.order;
+      const finalReference = finalOrder.reference;
+      reservedToken = null;
+
+      // Only a server-confirmed reservation and a saved order write the local
+      // redemption history.
+      if (appliedPromo && reservation) {
+        recordRedemption({
+          id: `redemption-${Date.now()}`,
+          promoId: appliedPromo.id,
+          code: appliedPromo.code,
+          orderReference: finalReference,
+          customerPhone: customerPhone.trim(),
+          eligibleSubtotal: reservation.eligibleSubtotal || promoEligibleSubtotal,
+          discountAmount: serverNumbers.discount,
+          percent: reservation.percent || appliedPromo.percent,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      if (isNewDraft) {
+        if (followUp) {
+          requestFollowUp({
+            name: customerName.trim(),
+            phone: customerPhone.trim(),
+            consent: true,
+            channel: 'whatsapp',
+            reference: finalReference,
+          });
+        }
+
+        // Newsletter consent is separate from the order and never blocks it.
+        // The address is not stored on the order; only the list receives it.
+        if (newsletterOptIn && isValidEmail(newsletterEmail)) {
+          void subscribeToNewsletter(newsletterEmail, 'checkout');
+        }
+      }
+
+      rememberHandoffReference(bagSignature, finalReference, {
+        databaseId: finalOrder.databaseId,
+        commercialHash,
+      });
+      setOrderRef(finalReference);
+      setHandedOffMessage(handoff.message);
+      const savedState = nextHandoffState('save_pending', 'save_ok');
+      const readyState = nextHandoffState(savedState, 'message_ready');
+      setHandoffState(handoff.opened ? nextHandoffState(readyState, 'whatsapp_opened') : readyState);
+      if (handoff.opened) {
+        track('order_whatsapp_handoff', { reference: finalReference });
+      } else {
+        setHandoffNotice(
+          L({
+            en: 'The order is saved in the shop system, but the WhatsApp window did not open. Use the button above to open WhatsApp and send it.',
+            ar: 'تم حفظ الطلب في نظام المعرض، لكن نافذة واتساب لم تُفتح. استخدم الزر أعلاه لفتح واتساب وإرساله.',
+          }),
+        );
+      }
+    } catch {
+      // Only a definite refusal may release; this catch cannot prove the row
+      // was not stored, so keep the reservation and block WhatsApp.
+      if (reservedToken && activeOrder) {
+        const released = await releasePromo(activeOrder.reference, reservedToken);
+        if (released.pending) {
+          setHandoffNotice(
+            L({
+              en: 'The promo reservation is still waiting to be released. New promo codes stay blocked until the release finishes.',
+              ar: 'ما زال حجز رمز الخصم في انتظار التحرير. تبقى رموز الخصم الجديدة محظورة حتى ينتهي التحرير.',
+            }),
+          );
+        }
+      }
+      setFormError(
+        L({
+          en: 'The order was not confirmed. Check your connection and tap the checkout button again to check the saved order.',
+          ar: 'لم يتم تأكيد الطلب. تحقق من اتصالك واضغط زر إتمام الطلب مرة أخرى للتحقق من الطلب المحفوظ.',
+        }),
+      );
+    } finally {
+      handoffLock.current = false;
+    }
+  };
+
   const handleHandoff = async (event: MouseEvent<HTMLAnchorElement>) => {
+    // Once the order is saved, the anchor itself opens WhatsApp with the final
+    // message. No second save and no second order are made.
+    if (handedOff && orderRef) return;
+
     if (bundleExpiredInBag) {
       event.preventDefault();
       setFormError(
@@ -420,227 +1024,13 @@ export default function Cart() {
 
     event.preventDefault();
     clearErrors();
-
-    // One draft per bag: a second click reuses the same reference instead of
-    // creating a duplicate order.
-    if (handedOff && orderRef) {
-      window.open(waLink(handedOffMessage ?? whatsappMessage), '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (handoffLock.current) return;
-    handoffLock.current = true;
-    let promoReference: string | null = null;
-
-    try {
-      const appliedPromo = promoResult.valid ? promoResult.promo : null;
-
-      // The shop recomputes the discount from its own prices before the order
-      // is accepted. If the code changed, stop instead of sending a price the
-      // desk would have to refuse.
-      if (appliedPromo) {
-        const server = await revalidatePromo(appliedPromo.code, promoSendLines);
-        if (server && !server.ok) {
-          clearPromoCode();
-          setPromoInput('');
-          setPromoFeedback({ ok: false, text: promoReasonText(server.reason) });
-          notify(L({ en: 'Promo code removed — it is no longer valid.', ar: 'أُزيل رمز الخصم — لم يعد صالحًا.' }));
-          return;
-        }
-      }
-
-      const memoReference = orderRef ?? readHandoffReference(bagSignature);
-      const existing = memoReference
-        ? readOrders().find((order) => order.reference === memoReference)
-        : undefined;
-      const plannedReference = existing?.reference ?? memoReference ?? previewReference;
-      promoReference = plannedReference;
-
-      // Delivery needs a fresh successful server quote before any promo use or
-      // draft is stored. Local cached fees are never the final delivery fee.
-      const quote = await quoteOrder({
-        lines: promoSendLines,
-        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
-        fulfilment,
-        code: appliedPromo?.code ?? null,
-      });
-      const serverNumbers =
-        quote && quote.ok && quote.missing.length === 0
-          ? {
-              subtotal: quote.productSubtotal,
-              discount: quote.discount,
-              deliveryFee: quote.deliveryFee,
-              total: quote.total,
-              unitPrices: quote.unitPrices,
-              lines: quote.lines,
-            }
-          : null;
-
-      if (!isPickup && !serverNumbers) {
-        setFormError(
-          quote?.reason === 'unknown_delivery_zone' || quote?.reason === 'missing_delivery_zone'
-            ? L({
-                en: 'This delivery zone is not available for delivery right now. Refresh the page and choose an active zone.',
-                ar: 'منطقة التوصيل هذه غير متاحة للتوصيل الآن. حدّث الصفحة واختر منطقة نشطة.',
-              })
-            : L({
-                en: 'The shop could not confirm the delivery fee and total. Check your connection and try again. Your order was not sent.',
-                ar: 'تعذّر على المتجر تأكيد رسوم التوصيل والإجمالي. تحقق من اتصالك وحاول مرة أخرى. لم يُرسل طلبك.',
-              }),
-        );
-        return;
-      }
-
-      // The use is reserved before the order is stored, so two customers cannot
-      // both take the last one. A refusal stops here, before anything is sent.
-      if (appliedPromo) {
-        const reservation = await reservePromo(
-          appliedPromo.code,
-          plannedReference,
-          promoSendLines,
-          customerPhone.trim(),
-        );
-        if (reservation && !reservation.ok) {
-          clearPromoCode();
-          setPromoInput('');
-          setPromoFeedback({
-            ok: false,
-            text: L({
-              en: 'This promo code cannot be used now. Send the order again without it.',
-              ar: 'لا يمكن استخدام رمز الخصم الآن. أرسل الطلب مرة أخرى بدونه.',
-            }),
-          });
-          notify(L({ en: 'Promo code removed.', ar: 'أُزيل رمز الخصم.' }));
-          return;
-        }
-        recordRedemption({
-          id: `redemption-${Date.now()}`,
-          promoId: appliedPromo.id,
-          code: appliedPromo.code,
-          orderReference: plannedReference,
-          customerPhone: customerPhone.trim(),
-          eligibleSubtotal: promoEligibleSubtotal,
-          discountAmount,
-          percent: appliedPromo.percent,
-          createdAt: new Date().toISOString(),
-        });
-      }
-
-      // The shop's own prices, delivery table and promo rule decide the numbers
-      // written on the order. The local copy stays a preview.
-      const finalDiscount = Math.max(0, serverNumbers?.discount ?? discountAmount);
-      const finalSubtotal = isPickup
-        ? (serverNumbers?.subtotal ?? cartSubtotal)
-        : serverNumbers!.subtotal;
-      const finalDeliveryFee = isPickup
-        ? (serverNumbers?.deliveryFee ?? 0)
-        : serverNumbers!.deliveryFee;
-      const finalTotal =
-        serverNumbers?.total ??
-        orderTotal({ subtotal: finalSubtotal, discount: finalDiscount, deliveryFee: finalDeliveryFee });
-
-      const fields = {
-        lines: cart,
-        bundleLines: bundleCart,
-        promoCode: promoResult.valid ? promoResult.promo?.code : undefined,
-        discountAmount: finalDiscount > 0 ? finalDiscount : undefined,
-        promoPercent: promoResult.valid ? promoResult.promo?.percent : undefined,
-        eligibleSubtotal: promoResult.valid ? promoEligibleSubtotal : undefined,
-        priceSnapshot: cart
-          .map((line) => {
-            const product = productById(line.productId);
-            if (!product) return null;
-            return {
-              productId: product.id,
-              ...(line.variantId ? { variantId: line.variantId } : {}),
-              ...(line.options ? { options: line.options } : {}),
-              quantity: line.quantity,
-              unitPrice: quoteLineUnitPrice(serverNumbers?.lines, line) ?? priceOfProduct(product, line),
-              regularPrice: product.price,
-            };
-          })
-          .filter((entry): entry is NonNullable<typeof entry> => entry !== null),
-        subtotal: finalSubtotal,
-        deliveryFee: finalDeliveryFee,
-        total: finalTotal,
-        zoneId: isPickup ? PICKUP_ZONE_ID : (zone?.id ?? ''),
-        zoneName: isPickup
-          ? { en: 'Store pickup', ar: 'استلام من المعرض' }
-          : (zone?.name ?? { en: 'Delivery', ar: 'توصيل' }),
-        fulfilment,
-        delivery: isPickup
-          ? undefined
-          : { city: city.trim(), area: area.trim(), address: address.trim() },
-        pickup: isPickup
-          ? { showroom: SHOWROOM.address.full, date: pickupDate, time: pickupTime.trim() || undefined }
-          : undefined,
-        customer: {
-          fullName: customerName,
-          phone: customerPhone,
-          city: isPickup ? SHOWROOM.address.city : city.trim(),
-          notes: customerNotes,
-        },
-      };
-
-      let reference: string;
-
-      if (existing) {
-        // Same bag, corrected details: keep the reference the customer saw and
-        // the payment status staff may already have touched. The correction is
-        // pushed to the shared desk too, so staff do not work from the old
-        // address on another device.
-        const updated = updateOrder(existing.id, {
-          ...fields,
-          status: existing.status,
-          events: existing.events,
-        });
-        reference = existing.reference;
-        setOrderRef(reference);
-        if (updated) void syncOrderDetails(updated);
-      } else {
-        const draft = saveOrderDraft({
-          ...fields,
-          reference: plannedReference,
-          status: 'sent_whatsapp',
-        });
-        reference = draft.reference;
-        setOrderRef(reference);
-
-        if (followUp) {
-          requestFollowUp({
-            name: customerName.trim(),
-            phone: customerPhone.trim(),
-            consent: true,
-            channel: 'whatsapp',
-            reference: draft.reference,
-          });
-        }
-
-        // Newsletter consent is separate from the order and never blocks it.
-        // The address is not stored on the order; only the list receives it.
-        if (newsletterOptIn && isValidEmail(newsletterEmail)) {
-          void subscribeToNewsletter(newsletterEmail, 'checkout');
-        }
-      }
-
-      rememberHandoffReference(bagSignature, reference);
-      setHandedOff(true);
-      const finalMessage = messageFor(reference, serverNumbers);
-      setHandedOffMessage(finalMessage);
-      window.open(waLink(finalMessage), '_blank', 'noopener,noreferrer');
-    } catch (error) {
-      // The order was not stored: give the promo use back.
-      if (promoResult.valid && promoReference) void releasePromo(promoReference);
-      throw error;
-    } finally {
-      handoffLock.current = false;
-    }
+    await completeHandoff();
   };
 
-  /** Retry the cloud save for the draft on screen; the reference is unchanged. */
+  /** Retry the save then open WhatsApp; same draft, same UUID, no duplicate. */
   const retrySync = () => {
-    if (!orderRef) return;
-    const draft = readOrders().find((order) => order.reference === orderRef);
-    if (draft) void retryOrderSync(draft);
+    if (!orderRef || handoffLock.current) return;
+    void completeHandoff();
   };
 
   const bagLineCount = cart.length + bundleCart.length;
@@ -689,7 +1079,8 @@ export default function Cart() {
                     setPromoInput('');
                     setPromoFeedback(null);
                     setOrderRef(null);
-                    setHandedOff(false);
+                    setHandoffState('idle');
+                    setHandoffNotice('');
                     setHandedOffMessage(null);
                     notify(t('toast.cartCleared'));
                   }}
@@ -1312,7 +1703,9 @@ export default function Cart() {
                 >
                   <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
                   {handedOff
-                    ? L({ en: 'Open WhatsApp again', ar: 'افتح واتساب مرة أخرى' })
+                    ? handoffOpened
+                      ? L({ en: 'Open WhatsApp again', ar: 'افتح واتساب مرة أخرى' })
+                      : L({ en: 'Open WhatsApp to send', ar: 'افتح واتساب للإرسال' })
                     : t('cartPage.checkoutWhatsapp')}
                 </a>
 
@@ -1363,17 +1756,22 @@ export default function Cart() {
                                   en: 'Saving this order to the shop system…',
                                   ar: 'جارٍ حفظ الطلب في نظام المعرض…',
                                 })
+                              : syncEntry.state === 'uncertain'
+                                ? L({
+                                    en: 'The shop did not confirm whether this order was saved. Do not send the message yet. Try saving again to check the saved order first.',
+                                    ar: 'لم يؤكد المتجر ما إذا كان الطلب قد حُفظ. لا ترسل الرسالة بعد. حاول الحفظ مرة أخرى للتحقق من الطلب المحفوظ أولًا.',
+                                  })
                               : syncEntry.error === 'reference_taken'
                                 ? L({
                                     en: 'The shop system already uses this number. Try again to save the order with a free one — your WhatsApp message stays ready to send.',
                                     ar: 'رقم الطلب مستخدم في نظام المعرض. حاول مرة أخرى لحفظ الطلب برقم جديد — رسالتك في واتساب جاهزة للإرسال.',
                                   })
                                 : L({
-                                    en: 'Not saved to the shop system yet. Your order is kept on this device — try again, or send the WhatsApp message.',
-                                    ar: 'لم يُحفظ الطلب في نظام المعرض بعد. طلبك محفوظ على هذا الجهاز — حاول مرة أخرى أو أرسل رسالة واتساب.',
+                                    en: 'Not saved to the shop system yet. Your order is kept on this device. Try saving again — WhatsApp opens only after the order is saved.',
+                                    ar: 'لم يُحفظ الطلب في نظام المعرض بعد. طلبك محفوظ على هذا الجهاز. حاول الحفظ مرة أخرى — لا يُفتح واتساب إلا بعد حفظ الطلب.',
                                   })}
                         </p>
-                        {syncEntry.state === 'failed' && (
+                        {(syncEntry.state === 'failed' || syncEntry.state === 'uncertain') && (
                           <button
                             type="button"
                             onClick={retrySync}
@@ -1384,12 +1782,17 @@ export default function Cart() {
                         )}
                       </div>
                     )}
-                    {handedOff && (
+                    {handedOff && handoffOpened && (
                       <p className="mt-1.5 text-[10px] leading-relaxed text-stone">
                         {L({
                           en: 'WhatsApp was opened with this order. It only counts as sent when the chat shows the message, and the shop confirms it there.',
                           ar: 'فُتح واتساب مع هذا الطلب. يُعد مرسلًا فقط عندما تظهر الرسالة في المحادثة ويؤكدها المعرض.',
                         })}
+                      </p>
+                    )}
+                    {handedOff && !handoffOpened && handoffNotice && (
+                      <p role="status" className="mt-1.5 text-[10px] leading-relaxed text-gold-ink">
+                        {handoffNotice}
                       </p>
                     )}
                   </div>
@@ -1428,7 +1831,9 @@ export default function Cart() {
               >
                 <WhatsAppIcon className="h-4 w-4" aria-hidden="true" />
                 {handedOff
-                  ? L({ en: 'Open WhatsApp again', ar: 'افتح واتساب مرة أخرى' })
+                  ? handoffOpened
+                    ? L({ en: 'Open WhatsApp again', ar: 'افتح واتساب مرة أخرى' })
+                    : L({ en: 'Open WhatsApp to send', ar: 'افتح واتساب للإرسال' })
                   : t('cartPage.checkoutWhatsapp')}
               </a>
             </div>
@@ -1438,6 +1843,23 @@ export default function Cart() {
       )}
     </>
   );
+}
+
+/** Opens WhatsApp in a new tab after the order is saved; returns false if blocked. */
+function openWhatsAppWindow(url: string): boolean {
+  if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+  try {
+    const opened = window.open(url, '_blank');
+    if (!opened) return false;
+    try {
+      opened.opener = null;
+    } catch {
+      /* cross-origin window: the browser already isolates it */
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function fieldId(key: ErrorKey): string {

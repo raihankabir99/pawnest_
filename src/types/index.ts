@@ -543,6 +543,24 @@ export interface StoredOrder extends Order {
   sourcePage?: string;
   /** Primary key of the row in the shared database, once it is stored. */
   remoteId?: string;
+  /** Optimistic concurrency version of the saved row. */
+  version?: number;
+  /** Explicit checkout attempt state; never proves WhatsApp delivery. */
+  syncState?:
+    | 'draft_local'
+    | 'promo_reserved'
+    | 'save_pending'
+    | 'save_uncertain'
+    | 'sync_failed'
+    | 'server_persisted'
+    | 'whatsapp_pending'
+    | 'whatsapp_opened';
+  /** Hash of the frozen commercial snapshot for this attempt. */
+  commercialHash?: string;
+  /** Staff action the preview record asks the server RPC to apply. */
+  pendingStaffAction?: 'status' | 'payment' | 'confirm';
+  /** Append-only payment audit copied from the server row. */
+  paymentHistory?: Array<{ paymentStatus?: string; at?: string; by?: string }>;
 }
 
 /** Optional marketing follow-up a customer explicitly opted into. */

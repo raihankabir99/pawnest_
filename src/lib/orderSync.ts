@@ -1,27 +1,18 @@
 /**
  * Shown state of a draft's cloud save.
  *
- * The draft is always written to this device first, so the cart can show a
- * reference at once. This module records what the shared database really said:
- * `pending` until the attempt resolves, `synced` only after Supabase accepted
- * the row, and `failed` with a reason when it did not.
- *
- * When the database refuses a reference that another order already holds, the
- * draft keeps its identity but takes the next number. The entry then carries
- * the number now in use (`reference`) and the number it replaced
- * (`renumberedFrom`), so the cart can show the usable reference and say that
- * the message must be sent again.
- *
- * The records live in memory for the handoff that made them. Nothing here is
- * written into the order, so a reload never shows a stale "saved" claim.
+ * `pending` until the attempt resolves, `synced` only after Supabase returned
+ * the authoritative saved row, `uncertain` when the attempt timed out or lost
+ * its answer (the server may have saved it), and `failed` when the server
+ * definitely refused the save.
  */
 import { useSyncExternalStore } from 'react';
 
-export type OrderSyncState = 'pending' | 'synced' | 'failed';
+export type OrderSyncState = 'pending' | 'synced' | 'failed' | 'uncertain';
 
 export interface OrderSyncEntry {
   state: OrderSyncState;
-  /** Machine-readable reason when `state` is `failed`, e.g. `reference_taken`. */
+  /** Machine-readable reason when `state` is `failed` or `uncertain`. */
   error?: string;
   /** The reference the draft is being saved under now. */
   reference?: string;
@@ -50,6 +41,9 @@ export const orderSyncSynced = (reference: string, renumberedFrom?: string): voi
 
 export const orderSyncFailed = (reference: string, error = 'unknown', renumberedFrom?: string): void =>
   put(reference, { state: 'failed', reference, error, ...(renumberedFrom ? { renumberedFrom } : {}) });
+
+export const orderSyncUncertain = (reference: string, error = 'timeout', renumberedFrom?: string): void =>
+  put(reference, { state: 'uncertain', reference, error, ...(renumberedFrom ? { renumberedFrom } : {}) });
 
 export function getOrderSync(reference: string | null | undefined): OrderSyncEntry | null {
   if (!reference) return null;

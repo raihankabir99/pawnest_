@@ -14,7 +14,16 @@ import { useLocale } from '../context/LocaleContext';
 import { useStore } from '../context/StoreContext';
 import { useReviews } from '../context/ReviewsContext';
 import { STORAGE_KEYS, driver } from '../lib/persistence';
-import { confirmOrder, updateOrderPayment, updateOrderStatus, useOrders } from '../lib/orders';
+import {
+  confirmOrder,
+  previewConfirmOrder,
+  previewOrderPayment,
+  previewOrderStatus,
+  updateOrderPayment,
+  updateOrderStatus,
+  useOrders,
+} from '../lib/orders';
+import { commitStaffOrderChange } from '../lib/staffOrderActions.mjs';
 import { setInquiryNotes, setInquiryStatus, useInquiries } from '../lib/inquiries';
 import { readFollowUps } from '../lib/commerce';
 import { downloadFile, toCsv } from '../lib/export';
@@ -345,53 +354,127 @@ export default function Admin() {
   /** The signed-in staff member, or a generic desk label when running locally. */
   const actor = staffLabel || (cloudUnlocked ? 'staff' : 'desk');
 
-  const saveOrderStatus = (order: StoredOrder, status: OrderStatus) => {
-    const updated = updateOrderStatus(order.id, status, actor);
-    if (updated) {
-      void syncOrderRecord(updated);
-      void recordActivity({
-        action: 'order.status',
-        targetType: 'order',
-        targetId: order.reference,
-        detail: `${order.status} → ${status}`,
-        actorLabel: actor,
-      });
-      notify(t('admin.statusSaved'));
-    } else {
-      notify(t('admin.actionNotAllowed'));
-    }
-  };
+  type StaffOrderResult = { ok: boolean; reason?: string };
 
-  const saveOrderPayment = (order: StoredOrder, status: PaymentStatus) => {
-    const updated = updateOrderPayment(order.id, status, actor);
-    if (updated) {
-      void syncOrderRecord(updated);
-      void recordActivity({
-        action: 'order.payment',
-        targetType: 'order',
-        targetId: order.reference,
-        detail: `${order.paymentStatus ?? 'unpaid'} → ${status}`,
-        actorLabel: actor,
-      });
+  /**
+   * Every desk change is saved to the shared database first. The local order
+   * changes only after the server accepts it; on failure it stays at its last
+   * confirmed state and the card shows the error for a safe retry.
+   */
+  const saveOrderStatus = async (order: StoredOrder, status: OrderStatus): Promise<StaffOrderResult> => {
+    const outcome = await commitStaffOrderChange({
+      preview: previewOrderStatus(order, status, actor),
+      sync: (candidate: StoredOrder) => syncOrderRecord(candidate),
+      apply: () => updateOrderStatus(order.id, status, actor),
+    });
+    if (!outcome.ok) {
       notify(
-        status === 'paid'
-          ? `${t('admin.paymentStatuses.paid')} — ${order.reference}`
-          : `${t('admin.paymentStatuses.unpaid')} — ${order.reference}`,
+        outcome.reason === 'not_allowed'
+          ? t('admin.actionNotAllowed')
+          : outcome.reason === 'conflict'
+            ? L({
+                en: 'Another staff member changed this order first. Refresh the desk and try again.',
+                ar: 'قام عضو آخر من الفريق بتغيير هذا الطلب أولًا. حدّث المكتب وحاول مرة أخرى.',
+              })
+            : outcome.reason === 'timeout'
+              ? L({
+                  en: 'The shop system did not answer in time. The order was not changed on this device.',
+                  ar: 'لم يجب نظام المعرض في الوقت المحدد. لم يتغيّر الطلب على هذا الجهاز.',
+                })
+              : L({
+                  en: 'Could not save the order status. The order was not changed. Try again.',
+                  ar: 'تعذّر حفظ حالة الطلب. لم يتغيّر الطلب. حاول مرة أخرى.',
+                }),
       );
+      return { ok: false, reason: outcome.reason };
     }
+    void recordActivity({
+      action: 'order.status',
+      targetType: 'order',
+      targetId: order.reference,
+      detail: `${order.status} → ${status}`,
+      actorLabel: actor,
+    });
+    notify(t('admin.statusSaved'));
+    return { ok: true };
   };
 
-  const confirmDraft = (order: StoredOrder) => {
-    const updated = confirmOrder(order.id, actor);
-    if (updated) {
-      void syncOrderRecord(updated);
-      void recordActivity({
-        action: 'order.confirm',
-        targetType: 'order',
-        targetId: order.reference,
-        actorLabel: actor,
-      });
+  const saveOrderPayment = async (order: StoredOrder, status: PaymentStatus): Promise<StaffOrderResult> => {
+    const outcome = await commitStaffOrderChange({
+      preview: previewOrderPayment(order, status, actor),
+      sync: (candidate: StoredOrder) => syncOrderRecord(candidate),
+      apply: () => updateOrderPayment(order.id, status, actor),
+    });
+    if (!outcome.ok) {
+      notify(
+        outcome.reason === 'not_allowed'
+          ? t('admin.actionNotAllowed')
+          : outcome.reason === 'conflict'
+            ? L({
+                en: 'Another staff member changed this order first. Refresh the desk and try again.',
+                ar: 'قام عضو آخر من الفريق بتغيير هذا الطلب أولًا. حدّث المكتب وحاول مرة أخرى.',
+              })
+            : outcome.reason === 'timeout'
+              ? L({
+                  en: 'The shop system did not answer in time. The order was not changed on this device.',
+                  ar: 'لم يجب نظام المعرض في الوقت المحدد. لم يتغيّر الطلب على هذا الجهاز.',
+                })
+              : L({
+                  en: 'Could not save the payment status. The order was not changed. Try again.',
+                  ar: 'تعذّر حفظ حالة الدفع. لم يتغيّر الطلب. حاول مرة أخرى.',
+                }),
+      );
+      return { ok: false, reason: outcome.reason };
     }
+    void recordActivity({
+      action: 'order.payment',
+      targetType: 'order',
+      targetId: order.reference,
+      detail: `${order.paymentStatus ?? 'unpaid'} → ${status}`,
+      actorLabel: actor,
+    });
+    notify(
+      status === 'paid'
+        ? `${t('admin.paymentStatuses.paid')} — ${order.reference}`
+        : `${t('admin.paymentStatuses.unpaid')} — ${order.reference}`,
+    );
+    return { ok: true };
+  };
+
+  const confirmDraft = async (order: StoredOrder): Promise<StaffOrderResult> => {
+    const outcome = await commitStaffOrderChange({
+      preview: previewConfirmOrder(order, actor),
+      sync: (candidate: StoredOrder) => syncOrderRecord(candidate),
+      apply: () => confirmOrder(order.id, actor),
+    });
+    if (!outcome.ok) {
+      notify(
+        outcome.reason === 'not_allowed'
+          ? t('admin.actionNotAllowed')
+          : outcome.reason === 'conflict'
+            ? L({
+                en: 'Another staff member changed this order first. Refresh the desk and try again.',
+                ar: 'قام عضو آخر من الفريق بتغيير هذا الطلب أولًا. حدّث المكتب وحاول مرة أخرى.',
+              })
+            : outcome.reason === 'timeout'
+              ? L({
+                  en: 'The shop system did not answer in time. The order was not changed on this device.',
+                  ar: 'لم يجب نظام المعرض في الوقت المحدد. لم يتغيّر الطلب على هذا الجهاز.',
+                })
+              : L({
+                  en: 'Could not confirm the order. The order was not changed. Try again.',
+                  ar: 'تعذّر تأكيد الطلب. لم يتغيّر الطلب. حاول مرة أخرى.',
+                }),
+      );
+      return { ok: false, reason: outcome.reason };
+    }
+    void recordActivity({
+      action: 'order.confirm',
+      targetType: 'order',
+      targetId: order.reference,
+      actorLabel: actor,
+    });
+    return { ok: true };
   };
 
   if (!isCloudEnabled) {

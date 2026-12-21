@@ -118,7 +118,9 @@ test('Cart uses live zones, shows cache/fallback status and blocks delivery with
   assert.match(cart, /deliveryZoneText/);
   assert.match(cart, /Showing saved delivery zones/);
   assert.match(cart, /Showing offline fallback delivery zones/);
-  assert.match(cart, /if \(!isPickup && !serverNumbers\)/);
+  assert.match(cart, /const quoteDecision = decideQuote\(quote, \{ hasLines: promoSendLines\.length > 0 \}\);/);
+  assert.match(cart, /if \(!quoteDecision\.ok\)/);
+  assert.doesNotMatch(cart, /if \(!isPickup && !serverNumbers\)/);
   assert.match(cart, /This delivery zone is not available for delivery right now/);
   assert.match(cart, /The shop could not confirm the delivery fee and total/);
   assert.match(cart, /deliveryFee: finalDeliveryFee/);
@@ -126,7 +128,7 @@ test('Cart uses live zones, shows cache/fallback status and blocks delivery with
   assert.match(cart, /total: finalTotal/);
   assert.match(cart, /handedOffMessage/);
   assert.match(cart, /const quote = await quoteOrder\(/);
-  assert.ok(cart.indexOf('const quote = await quoteOrder(') < cart.indexOf('const reservation = await reservePromo('));
+  assert.ok(cart.indexOf('const quote = await quoteOrder(') < cart.indexOf('const reserved = await reservePromo('));
   assert.match(cart, /zoneId: isPickup \? PICKUP_ZONE_ID : \(zone\?\.id \?\? ''\)/);
 });
 

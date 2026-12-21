@@ -20,18 +20,28 @@ import type {
 } from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
 import { mergeOrderRecords } from './orderReadback.mjs';
+import { authoritativeOrderFromRow } from './orderReadback.mjs';
 import {
   orderStatusPatch,
   paymentPatch,
   nextOrderReference as nextReference,
-  nextReferenceAttempt,
 } from './orderWorkflow.mjs';
-import { submitOrderDraft, type SubmissionResult } from './submissions';
-import { orderSyncFailed, orderSyncPending, orderSyncSynced } from './orderSync';
+import {
+  reconcileOrderDraft,
+  submitOrderDraft,
+  type SubmissionResult,
+} from './submissions';
+import {
+  orderSyncFailed,
+  orderSyncPending,
+  orderSyncSynced,
+  orderSyncUncertain,
+} from './orderSync';
 import { track } from './analytics';
 import { ensureDatabaseId } from './orderIdentity.mjs';
 import { uuid } from './ids';
-import { repointPromoReservation } from './promoCodes';
+import { hasPromoReservation, repointPromoReservation } from './promoCodes';
+import { syncDraftWithRetries } from './draftSync.mjs';
 
 const EVENT = 'pawnest:orders';
 
@@ -111,71 +121,135 @@ interface DraftInput {
   fulfilment?: FulfilmentMethod;
   delivery?: OrderDeliveryDetails;
   pickup?: OrderPickupDetails;
-  /** The reference already shown in the WhatsApp text; a fresh one if taken. */
+  /** The planned reference; kept exactly so a promo reservation stays aligned. */
   reference?: string;
   customer: DraftCustomer;
   sourcePage?: string;
   /** `sent_whatsapp` when the handoff happens in the same click, as in the cart. */
   status?: 'draft' | 'sent_whatsapp';
+  /** Frozen commercial snapshot hash for this attempt. */
+  commercialHash?: string;
+}
+
+export interface DraftSyncOutcome {
+  result: SubmissionResult;
+  order: StoredOrder;
+  authoritativeRow?: unknown;
 }
 
 /**
- * Mirrors one draft to the configured backend and records what really happened,
- * so the cart can show Synced only when Supabase accepted the row.
+ * Saves one draft to the shared database and waits for the real answer.
  *
- * If the database already holds this reference, the draft keeps the same row id
- * — so no second order is made — takes the next free number, and tries again.
- * Which number to take and when to stop are decided by `nextReferenceAttempt`
- * in `orderWorkflow.mjs`, not here. The handoff memo is moved with the draft,
- * so a later visit finds this draft instead of opening a new one under the
- * refused number.
+ * The caller must await this before opening WhatsApp. Every database write uses
+ * one persisted UUID, so a retry can never create a second row. If the database
+ * already holds this reference, the draft keeps the same row id, takes the next
+ * free number and tries again, moving the handoff memo and the promo
+ * reservation with it. The rules for the next number live in `orderWorkflow` /
+ * `draftSync`, so `node --test` covers them without a browser.
  */
-function mirrorDraft(
-  order: StoredOrder,
-  reference: string = order.reference,
-  renumberedFrom?: string,
-  attemptsMade = 0,
-): Promise<SubmissionResult> {
-  // Every database write uses one persisted UUID. A legacy local draft (saved
-  // before `databaseId` existed) gets its UUID once here, before the first
-  // attempt, so a retry or a renumber can never create a second logical row.
+export async function syncOrderDraft(order: StoredOrder): Promise<DraftSyncOutcome> {
+  const localId = order.id;
+  // A legacy local draft (saved before `databaseId` existed) gets its UUID once
+  // here, before the first attempt, and the local row is persisted first.
   const ensured = ensureDatabaseId(order, uuid);
-  let base = order;
+  let prepared = order;
   if (ensured.created || order.databaseId !== ensured.id) {
-    base = updateOrder(order.id, { databaseId: ensured.id }) ?? ensured.record;
+    prepared = updateOrder(order.id, { databaseId: ensured.id }) ?? ensured.record;
   }
-  const candidate = reference === base.reference ? base : { ...base, reference };
-  orderSyncPending(reference, renumberedFrom);
-  return submitOrderDraft(candidate).then((result) => {
-    track('order_draft_transport', {
-      reference,
-      transport: result.transport,
-    });
-    if (result.ok) {
-      orderSyncSynced(reference, renumberedFrom);
-      if (result.remoteId) updateOrder(base.id, { remoteId: result.remoteId });
-      return result;
-    }
-    if (result.code === 'reference_taken') {
-      const attempt = nextReferenceAttempt(
-        { id: base.id, reference },
-        snapshot().map((draft) => draft.reference),
-        { attemptsMade: attemptsMade + 1, renumberedFrom },
-      );
-      if (attempt) {
-        const updated =
-          updateOrder(base.id, { reference: attempt.reference }) ??
-          { ...base, reference: attempt.reference };
-        replaceHandoffReference(reference, attempt.reference);
-        // A promo reservation belongs to the order reference: move it with the
-        // new number, so the discount is not stripped as unearned.
-        void repointPromoReservation(reference, attempt.reference);
-        return mirrorDraft(updated, attempt.reference, attempt.renumberedFrom, attempt.attemptsMade);
+  // A previous attempt that ended uncertain (timeout / lost answer) or was left
+  // pending by a closed tab must reconcile by UUID before any insert.
+  const shouldReconcile =
+    order.syncState === 'save_uncertain' || order.syncState === 'save_pending';
+  updateOrder(localId, { syncState: 'save_pending' });
+  prepared = { ...prepared, syncState: 'save_pending' };
+
+  const outcome = await syncDraftWithRetries({
+    order: prepared,
+    submit: (candidate) => submitOrderDraft(candidate),
+    shouldReconcile,
+    reconcile: async (candidate) => {
+      const reconciled = await reconcileOrderDraft(candidate);
+      if (reconciled.found && reconciled.row) {
+        const merged = authoritativeOrderFromRow(candidate, reconciled.row);
+        const saved = updateOrder(localId, merged) ?? merged;
+        return {
+          found: true,
+          result: {
+            transport: 'supabase' as const,
+            ok: true,
+            status: 'ok' as const,
+            remoteId: saved.databaseId ?? saved.remoteId,
+            authoritativeRow: reconciled.row,
+          },
+          order: saved,
+        };
       }
-    }
-    orderSyncFailed(reference, result.code ?? result.error ?? 'unknown', renumberedFrom);
-    return result;
+      if (reconciled.reason === 'not_found' || reconciled.reason === 'invalid') {
+        return { found: false };
+      }
+      const timedOut = reconciled.reason === 'timeout';
+      return {
+        found: false,
+        stop: true,
+        result: {
+          transport: 'supabase' as const,
+          ok: false,
+          status: timedOut ? ('timeout' as const) : ('ambiguous' as const),
+          error: timedOut ? 'timeout' : 'reconcile_unavailable',
+          code: timedOut ? 'timeout' : 'reconcile_unavailable',
+          errorKind: timedOut ? ('timeout' as const) : ('transport' as const),
+          retryable: true,
+          ambiguous: true,
+        },
+      };
+    },
+    referencesInUse: () => snapshot().map((draft) => draft.reference),
+    persistRenumber: (id, reference) => updateOrder(id, { reference }),
+    onHandoffRename: replaceHandoffReference,
+    repointPromo: async (from, to) => {
+      if (!hasPromoReservation(from)) return 'missing';
+      return repointPromoReservation(from, to);
+    },
+    persistRemoteId: (id, remoteId) => {
+      updateOrder(id, { remoteId });
+    },
+    onApplied: (current, result) => {
+      if (result.authoritativeRow && typeof result.authoritativeRow === 'object') {
+        const merged = authoritativeOrderFromRow(current, result.authoritativeRow);
+        return updateOrder(localId, merged) ?? merged;
+      }
+      return (
+        updateOrder(localId, {
+          remoteId: result.remoteId ?? current.databaseId,
+          syncState: 'server_persisted',
+        }) ?? current
+      );
+    },
+    onPending: (reference, renumberedFrom) => {
+      updateOrder(localId, { syncState: 'save_pending' });
+      orderSyncPending(reference, renumberedFrom);
+    },
+    onSynced: (reference, renumberedFrom) => {
+      updateOrder(localId, { syncState: 'server_persisted' });
+      orderSyncSynced(reference, renumberedFrom);
+    },
+    onFailed: (reference, error, renumberedFrom) => {
+      updateOrder(localId, { syncState: 'sync_failed' });
+      orderSyncFailed(reference, error, renumberedFrom);
+    },
+    onUncertain: (reference, error, renumberedFrom) => {
+      updateOrder(localId, { syncState: 'save_uncertain' });
+      orderSyncUncertain(reference, error, renumberedFrom);
+    },
   });
+
+  if (outcome.result.transport) {
+    track('order_draft_transport', {
+      reference: outcome.order.reference,
+      transport: outcome.result.transport,
+    });
+  }
+  return outcome;
 }
 
 /**
@@ -183,8 +257,9 @@ function mirrorDraft(
  * changes, so a retry can never make a second order; if the reference is taken
  * the attempt takes the next free number in the same draft.
  */
-export function retryOrderSync(order: StoredOrder): Promise<SubmissionResult> {
-  return mirrorDraft(order);
+export async function retryOrderSync(order: StoredOrder): Promise<SubmissionResult> {
+  const outcome = await syncOrderDraft(order);
+  return outcome.result;
 }
 
 /** Keeps the remembered handoff pointing at the draft after a renumber. */
@@ -200,13 +275,17 @@ function replaceHandoffReference(previous: string, next: string): void {
 
 export function saveOrderDraft(input: DraftInput): StoredOrder {
   const existing = snapshot();
+  // Keep the exact planned reference. A silent local renumber after a promo
+  // reservation would move the order away from its redemption. The server
+  // answers `reference_taken` for a real clash and the sync loop renumbers
+  // and repoints the reservation explicitly.
+  const reference = input.reference ?? nextOrderReference(existing);
   const order: StoredOrder = {
     id: `order-${Date.now()}`,
     databaseId: uuid(),
-    reference:
-      input.reference && !existing.some((order) => order.reference === input.reference)
-        ? input.reference
-        : nextOrderReference(existing),
+    reference,
+    ...(input.commercialHash ? { commercialHash: input.commercialHash } : {}),
+    syncState: 'draft_local',
     createdAt: new Date().toISOString(),
     lines: input.lines,
     ...(input.bundleLines && input.bundleLines.length > 0 ? { bundleLines: input.bundleLines } : {}),
@@ -251,10 +330,8 @@ export function saveOrderDraft(input: DraftInput): StoredOrder {
     track('order_whatsapp_handoff', { reference: order.reference });
   }
 
-  // Mirror the draft to the shared database or endpoint when configured. The
-  // WhatsApp handoff in the cart remains the customer-facing path either way.
-  void mirrorDraft(order);
-
+  // The caller awaits `syncOrderDraft(order)` before opening WhatsApp. This
+  // function only records the local draft, so no cloud save runs unawaited.
   return order;
 }
 
@@ -303,10 +380,50 @@ export function updateOrderPayment(
 }
 
 /**
- * Staff confirmation. The local record flips first; the desk then pushes the
- * status update to the shared row. After Migration 2 the database trigger
- * `order_drafts_stock_lifecycle` owns stock deduction. The client sends no
- * separate stock request.
+ * Previews a staff status move without changing the local record, so the desk
+ * can send it to the shared database first and apply it only after success.
+ */
+export function previewOrderStatus(
+  order: StoredOrder,
+  status: OrderStatus,
+  by?: string,
+): StoredOrder | null {
+  const patch = orderStatusPatch(order, status, by ? { by } : {});
+  if (!patch) return null;
+  return {
+    ...order,
+    ...(patch as Partial<StoredOrder>),
+    pendingStaffAction: 'status',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** Previews a staff payment move without changing the local record. */
+export function previewOrderPayment(
+  order: StoredOrder,
+  status: PaymentStatus,
+  by?: string,
+): StoredOrder | null {
+  const patch = paymentPatch(order, status, by ? { by } : {});
+  if (!patch) return null;
+  return {
+    ...order,
+    ...(patch as Partial<StoredOrder>),
+    pendingStaffAction: 'payment',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** Previews a staff confirmation without changing the local record. */
+export function previewConfirmOrder(order: StoredOrder, by?: string): StoredOrder | null {
+  const preview = previewOrderStatus(order, 'confirmed', by);
+  return preview ? { ...preview, pendingStaffAction: 'confirm' } : null;
+}
+
+/**
+ * Staff confirmation, applied locally only after the shared database accepted
+ * it. After Migration 2 the database trigger `order_drafts_stock_lifecycle`
+ * owns stock deduction. The client sends no separate stock request.
  */
 export function confirmOrder(id: string, by?: string): StoredOrder | null {
   const order = updateOrderStatus(id, 'confirmed', by);
@@ -348,28 +465,47 @@ export function useOrders(): StoredOrder[] {
 
 export const HANDOFF_TTL_MS = 6 * 60 * 60 * 1000;
 
-interface HandoffMemo {
+export interface HandoffMemo {
   signature: string;
   reference: string;
+  databaseId?: string;
+  commercialHash?: string;
   at: string;
 }
 
-export function readHandoffReference(signature: string): string | null {
+export function readHandoffMemo(signature: string): HandoffMemo | null {
   if (!signature) return null;
   const memo = driver.read<HandoffMemo | null>(STORAGE_KEYS.handoff, null);
   if (!memo || memo.signature !== signature) return null;
   const age = Date.now() - new Date(memo.at).getTime();
   if (!Number.isFinite(age) || age > HANDOFF_TTL_MS || age < 0) return null;
-  return memo.reference;
+  return memo;
 }
 
-export function rememberHandoffReference(signature: string, reference: string): void {
+export function readHandoffReference(signature: string): string | null {
+  return readHandoffMemo(signature)?.reference ?? null;
+}
+
+export function rememberHandoffReference(
+  signature: string,
+  reference: string,
+  extra: { databaseId?: string; commercialHash?: string } = {},
+): void {
   if (!signature || !reference) return;
   driver.write<HandoffMemo>(STORAGE_KEYS.handoff, {
     signature,
     reference,
+    ...(extra.databaseId ? { databaseId: extra.databaseId } : {}),
+    ...(extra.commercialHash ? { commercialHash: extra.commercialHash } : {}),
     at: new Date().toISOString(),
   });
+}
+
+/** Resolves the reference at handoff time against the current local orders. */
+export function resolvePlannedReference(preferred?: string): string {
+  const existing = snapshot();
+  if (preferred && !existing.some((order) => order.reference === preferred)) return preferred;
+  return nextOrderReference(existing);
 }
 
 /**

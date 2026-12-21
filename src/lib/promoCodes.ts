@@ -11,6 +11,7 @@ import type { Bilingual, CategoryId, PromoRedemption, PromoRule } from '../types
 import { STORAGE_KEYS, driver } from './persistence';
 import { normalizeCode, validatePromoDraft } from './promoRules.mjs';
 import { isSupabaseConfigured, supabase } from './supabase';
+import { PROMO_RELEASE_TIMEOUT_MS, PROMO_RPC_TIMEOUT_MS, callWithTimeout, withTimeout } from './checkoutHandoff.mjs';
 
 const EVENT = 'pawnest:promoCodes';
 
@@ -260,7 +261,7 @@ export async function revalidatePromo(
 ): Promise<{ ok: boolean; reason?: string; discount?: number; eligibleSubtotal?: number; percent?: number } | null> {
   if (!supabase || !isSupabaseConfigured) return null;
   try {
-    const { data, error } = await supabase.rpc('promo_preview', {
+    const request = supabase.rpc('promo_preview', {
       p_code: normalizeCode(rawCode),
       p_lines: lines.map((line) => ({
         product_id: line.productId,
@@ -270,7 +271,9 @@ export async function revalidatePromo(
         is_bundle: Boolean(line.isBundle),
       })),
     });
-    if (error || !data) return null;
+    const response = await withTimeout(Promise.resolve(request), PROMO_RPC_TIMEOUT_MS, () => null);
+    if (!response || response.error || !response.data) return null;
+    const { data } = response;
     const result = data as {
       valid?: boolean;
       reason?: string;
@@ -297,10 +300,20 @@ type PromoSendLine = { productId: string; quantity: number; isBundle?: boolean; 
  * still give its use back. It never leaves this device.
  */
 const RESERVATION_KEY = 'pawnest.promoReservation.v1';
-const RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
+const PENDING_RELEASE_KEY = 'pawnest.promoReleasePending.v1';
+/** Matches the server-owned `expires_at` lifetime of one reservation. */
+export const RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
+export const PROMO_RESERVATION_TTL_MS = RESERVATION_TTL_MS;
 
 interface ActiveReservation {
   code: string;
+  reference: string;
+  token: string;
+  at: string;
+  expiresAt?: string;
+}
+
+interface PendingRelease {
   reference: string;
   token: string;
   at: string;
@@ -309,6 +322,11 @@ interface ActiveReservation {
 function readReservation(): ActiveReservation | null {
   const stored = driver.read<ActiveReservation | null>(RESERVATION_KEY, null);
   if (!stored?.reference || !stored?.token) return null;
+  const expiresAt = stored.expiresAt ? Date.parse(stored.expiresAt) : Number.NaN;
+  if (Number.isFinite(expiresAt)) {
+    if (expiresAt <= Date.now()) return null;
+    return stored;
+  }
   const age = Date.now() - Date.parse(stored.at);
   if (!Number.isFinite(age) || age < 0 || age > RESERVATION_TTL_MS) return null;
   return stored;
@@ -316,6 +334,29 @@ function readReservation(): ActiveReservation | null {
 
 function writeReservation(next: ActiveReservation | null): void {
   if (next) driver.write(RESERVATION_KEY, next);
+  else driver.remove(RESERVATION_KEY);
+}
+
+/** True when this browser holds a live, token-backed reservation for `reference`. */
+export function hasPromoReservation(reference: string): boolean {
+  if (!reference) return false;
+  const active = readReservation();
+  return Boolean(active && active.reference === reference && active.token);
+}
+
+export function readPendingPromoRelease(): PendingRelease | null {
+  const stored = driver.read<PendingRelease | null>(PENDING_RELEASE_KEY, null);
+  if (!stored?.reference || !stored?.token) return null;
+  return stored;
+}
+
+export function hasPendingPromoRelease(): boolean {
+  return readPendingPromoRelease() !== null;
+}
+
+function writePendingRelease(next: PendingRelease | null): void {
+  if (next) driver.write(PENDING_RELEASE_KEY, next);
+  else driver.remove(PENDING_RELEASE_KEY);
 }
 
 export interface PromoReservationResult {
@@ -326,6 +367,12 @@ export interface PromoReservationResult {
   percent?: number;
   /** Proves this browser owns the reservation; `promo_release` needs it. */
   token?: string;
+  /** Server-owned expiry of this reservation. */
+  expiresAt?: string;
+  /** True when the RPC did not answer in time; the server may have reserved. */
+  timedOut?: boolean;
+  /** True when the server answered with a refusal. */
+  rejected?: boolean;
 }
 
 /**
@@ -341,7 +388,7 @@ export async function reservePromo(
 ): Promise<PromoReservationResult | null> {
   if (!supabase || !isSupabaseConfigured) return null;
   try {
-    const { data, error } = await supabase.rpc('promo_reserve', {
+    const request = supabase.rpc('promo_reserve', {
       p_code: normalizeCode(rawCode),
       p_reference: reference,
       p_lines: lines.map((line) => ({
@@ -353,18 +400,38 @@ export async function reservePromo(
       })),
       p_phone: phone ?? null,
     });
-    if (error || !data) return null;
-    const result = data as {
+    const call = await callWithTimeout(Promise.resolve(request), PROMO_RPC_TIMEOUT_MS);
+    if (call.status === 'timeout') {
+      return { ok: false, reason: 'timeout', timedOut: true, discount: 0 };
+    }
+    if (call.status === 'rejected') {
+      return { ok: false, reason: 'unavailable', rejected: false, discount: 0 };
+    }
+    const response = call.value as { error?: unknown; data?: unknown } | null;
+    if (!response || response.error || !response.data) {
+      return { ok: false, reason: 'unavailable', rejected: Boolean(response?.error), discount: 0 };
+    }
+    const result = response.data as {
       valid?: boolean;
       reason?: string;
       discount?: number;
       eligible_subtotal?: number;
       percent?: number;
       release_token?: string;
+      expires_at?: string;
     };
     const token = result.release_token ? String(result.release_token) : undefined;
+    const expiresAt = result.expires_at
+      ? String(result.expires_at)
+      : new Date(Date.now() + RESERVATION_TTL_MS).toISOString();
     if (result.valid && token) {
-      writeReservation({ code: normalizeCode(rawCode), reference, token, at: new Date().toISOString() });
+      writeReservation({
+        code: normalizeCode(rawCode),
+        reference,
+        token,
+        at: new Date().toISOString(),
+        expiresAt,
+      });
     }
     return {
       ok: Boolean(result.valid),
@@ -373,51 +440,89 @@ export async function reservePromo(
       eligibleSubtotal: Number(result.eligible_subtotal) || 0,
       percent: Number(result.percent) || 0,
       token,
+      expiresAt,
+      ...(result.valid ? {} : { rejected: true }),
     };
   } catch {
-    return null;
+    return { ok: false, reason: 'unavailable', rejected: false, discount: 0 };
   }
 }
 
 /**
- * Gives a reservation back when the order itself could not be stored. The token
- * from `reservePromo` is required, so another visitor cannot release a use with
- * a guessed reference.
+ * Gives a reservation back when the order itself was definitely refused. The
+ * token from `reservePromo` is required, and the call is awaited with a timeout.
+ * A timeout or network error keeps a pending-release marker that blocks new
+ * promo reservations and order retries until the explicit release succeeds.
  */
-export async function releasePromo(reference: string, token?: string): Promise<void> {
+export async function releasePromo(
+  reference: string,
+  token?: string,
+): Promise<{ ok: boolean; reason?: 'no_token' | 'timeout' | 'failed' | 'rejected'; pending?: boolean }> {
   const active = readReservation();
   const proof = token ?? (active?.reference === reference ? active.token : undefined);
-  if (!proof) return;
-  if (!supabase || !isSupabaseConfigured) return;
+  if (!reference || !proof) return { ok: false, reason: 'no_token' };
+
+  writePendingRelease({ reference, token: proof, at: new Date().toISOString() });
+  if (!supabase || !isSupabaseConfigured) {
+    if (active?.reference === reference) writeReservation(null);
+    writePendingRelease(null);
+    return { ok: true };
+  }
   try {
-    await supabase.rpc('promo_release', { p_reference: reference, p_token: proof });
-    if (active?.reference === reference) driver.write(RESERVATION_KEY, null);
+    const call = await callWithTimeout(
+      Promise.resolve(supabase.rpc('promo_release', { p_reference: reference, p_token: proof })),
+      PROMO_RELEASE_TIMEOUT_MS,
+    );
+    if (call.status === 'timeout') return { ok: false, reason: 'timeout', pending: true };
+    if (call.status === 'rejected') return { ok: false, reason: 'failed', pending: true };
+    const response = call.value as { error?: unknown; data?: unknown } | null;
+    if (!response || response.error) return { ok: false, reason: 'failed', pending: true };
+    writePendingRelease(null);
+    if (active?.reference === reference) writeReservation(null);
+    if (response.data === false) return { ok: false, reason: 'rejected' };
+    return { ok: true };
   } catch {
-    // The owner can see and ignore the unused reservation in the history.
+    return { ok: false, reason: 'failed', pending: true };
   }
 }
 
-/** Moves a reservation when the cloud gives the order a new reference. */
-export async function repointPromoReservation(from: string, to: string): Promise<void> {
-  if (!from || !to || from === to) return;
-  repointLocalRedemption(from, to);
+/** Explicit retry for a release that timed out or lost its answer. */
+export async function retryPendingPromoRelease(): Promise<{ ok: boolean; reason?: string; pending?: boolean }> {
+  const pending = readPendingPromoRelease();
+  if (!pending) return { ok: true };
+  return releasePromo(pending.reference, pending.token);
+}
+
+/**
+ * Moves a reservation when the cloud gives the order a new reference. Returns
+ * `true` only after the server moved the reservation; local history moves after
+ * that success, never before.
+ */
+export async function repointPromoReservation(from: string, to: string): Promise<boolean> {
+  if (!from || !to) return false;
+  if (from === to) return true;
   const active = readReservation();
-  if (!active || active.reference !== from) return;
+  if (!active || active.reference !== from) return false;
   if (!supabase || !isSupabaseConfigured) {
     writeReservation({ ...active, reference: to, at: new Date().toISOString() });
-    return;
+    repointLocalRedemption(from, to);
+    return true;
   }
   try {
-    const { data, error } = await supabase.rpc('promo_repoint', {
+    const request = supabase.rpc('promo_repoint', {
       p_old_reference: from,
       p_new_reference: to,
       p_token: active.token,
     });
-    if (!error && data !== false) {
-      writeReservation({ ...active, reference: to, at: new Date().toISOString() });
-    }
+    const call = await callWithTimeout(Promise.resolve(request), PROMO_RPC_TIMEOUT_MS);
+    if (call.status !== 'ok') return false;
+    const response = call.value as { error?: unknown; data?: unknown } | null;
+    if (!response || response.error || response.data === false) return false;
+    writeReservation({ ...active, reference: to, at: new Date().toISOString() });
+    repointLocalRedemption(from, to);
+    return true;
   } catch {
-    // The order keeps its discount; the desk can see the old reservation.
+    return false;
   }
 }
 
