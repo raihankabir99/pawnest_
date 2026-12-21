@@ -27,7 +27,6 @@ import { pullProductDiscounts } from './lib/productDiscounts';
 import { ensureCatalogLoaded } from './lib/catalog';
 import { pullStoreSettings } from './lib/storeSettings';
 import { pullDeliveryZones } from './lib/deliveryZones';
-import CatalogStatusNotice from './components/ui/CatalogStatusNotice';
 
 // Route-level code splitting: each page ships its own chunk, so the first
 // paint only carries the shell, the hero and the shared UI.
@@ -98,7 +97,6 @@ export default function App() {
       <ScrollToTop />
       <AnnouncementBar />
       <Navbar />
-      {!pathname.startsWith('/admin') && <CatalogStatusNotice />}
 
       <main id="main" className="flex-1">
         <RouteErrorBoundary resetKey={pathname}>

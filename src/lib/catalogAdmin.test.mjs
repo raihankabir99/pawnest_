@@ -153,14 +153,15 @@ test('public catalogue reads only active products and approved Gallery images', 
   assert.match(gallery, /source === 'supabase' \? gallery : buildGalleryItems\(products\)/);
   assert.match(gallery, /Approved Gallery images will appear here/);
   assert.match(catalog, /firstError/);
-  assert.match(catalog, /fallbackReason: 'empty'/);
+  assert.match(catalog, /products: \[\],[\s\S]*?source: 'supabase',[\s\S]*?fallbackReason: null,[\s\S]*?error: null/);
   assert.match(catalog, /fallbackReason: 'mapping'/);
   assert.match(catalog, /fallbackReason: 'error'/);
-  const notice = read('src/components/ui/CatalogStatusNotice.tsx');
-  assert.match(notice, /useCatalog/);
-  assert.match(notice, /fallbackReason/);
   const app = read('src/App.tsx');
-  assert.match(app, /<CatalogStatusNotice \/>/);
+  assert.doesNotMatch(app, /CatalogStatusNotice/, 'technical catalogue notices must not render on public pages');
+  const manager = read('src/components/admin/ProductManager.tsx');
+  assert.match(manager, /catalog\.error/, 'Admin can inspect public catalogue diagnostics');
+  assert.match(manager, /refreshCatalog/, 'Admin can retry the public catalogue');
+  assert.match(catalog, /addEventListener\('online'/, 'catalogue retries once when the browser reconnects');
 });
 
 test('variant and option forwarding reaches quote and promo RPC payloads', () => {
