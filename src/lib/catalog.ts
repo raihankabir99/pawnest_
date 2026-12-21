@@ -378,14 +378,23 @@ async function loadCatalog(force = false): Promise<void> {
       if (rows.length === 0) {
         restoreStaticCatalog();
         setState({
-          products: fallbackProducts,
-          categories: fallbackCategories,
-          gallery: fallbackGallery,
-          source: 'static',
+          products: [],
+          categories: ((categoriesRes.data ?? []) as Row[])
+            .filter((row) => row.archived_at == null && bool(row.visible, true))
+            .map((row) => ({
+              id: str(row.id),
+              slug: str(row.slug) || str(row.id),
+              name: localised(row.name_en, row.name_ar),
+              visible: bool(row.visible, true),
+              sortOrder: num(row.sort_order),
+              archivedAt: null,
+            })),
+          gallery: [],
+          source: 'supabase',
           loading: false,
           loaded: true,
-          fallbackReason: 'empty',
-          error: 'No active products are published in Supabase.',
+          fallbackReason: null,
+          error: null,
         });
         return;
       }
@@ -407,10 +416,10 @@ async function loadCatalog(force = false): Promise<void> {
       if (mapped.products.length === 0) {
         restoreStaticCatalog();
         setState({
-          products: fallbackProducts,
-          categories: fallbackCategories,
-          gallery: fallbackGallery,
-          source: 'static',
+          products: [],
+          categories: mapped.categories,
+          gallery: [],
+          source: 'supabase',
           loading: false,
           loaded: true,
           fallbackReason: 'mapping',
@@ -471,6 +480,11 @@ function subscribe(listener: () => void): () => void {
 export function useCatalog(): CatalogState {
   useEffect(() => {
     void ensureCatalogLoaded();
+    const retryWhenOnline = () => {
+      if (state.error) void refreshCatalog();
+    };
+    window.addEventListener('online', retryWhenOnline);
+    return () => window.removeEventListener('online', retryWhenOnline);
   }, []);
   return useSyncExternalStore(subscribe, readCatalog, readCatalog);
 }
