@@ -128,25 +128,42 @@ export default function Hero() {
             </Link>
           </div>
 
-          <dl className="mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-ivory/20 pt-5 sm:mt-9 sm:gap-4 lg:border-hairline">
-            {[
-              { value: '24', label: t('hero.statBirds') },
-              { value: '1,900', label: t('hero.statClients') },
-              { value: '12', label: t('hero.statYears') },
-            ].map((stat) => (
-              <div key={stat.label} className="min-w-0">
-                <dt className="sr-only">{stat.label}</dt>
+          <div className="mt-8 max-w-lg border-t border-ivory/20 pt-5 sm:mt-9 lg:border-hairline">
+            <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+              <div className="min-w-0">
+                <dt className="sr-only">{t('hero.statBirds')}</dt>
                 <dd>
                   <span className="block text-[21px] font-bold leading-none tabular-nums text-gold-soft sm:text-[26px] lg:text-emerald">
-                    {stat.value}
+                    24
                   </span>
                   <span className="mt-1.5 block text-[10.5px] leading-snug text-ivory/85 lg:text-stone">
-                    {stat.label}
+                    {t('hero.statBirds')}
                   </span>
                 </dd>
               </div>
-            ))}
-          </dl>
+              <div className="order-last col-span-2 min-w-0 border-t border-ivory/15 pt-3 sm:order-none sm:col-span-1 sm:border-e sm:border-s sm:border-t-0 sm:border-ivory/20 sm:px-5 sm:pt-0 lg:border-hairline">
+                <dt className="sr-only">{t('hero.statClients')}</dt>
+                <dd className="text-balance text-[12px] font-semibold leading-relaxed text-gold-soft sm:text-center lg:text-emerald">
+                  <span className="sm:hidden">{t('hero.statClients')}</span>
+                  <span className="hidden items-center justify-center gap-1.5 text-[18px] font-bold leading-none sm:inline-flex">
+                    <MapPin className="h-5 w-5 shrink-0 text-gold-soft lg:text-gold-ink" aria-hidden="true" />
+                    <span>{L({ en: 'Al Ahsa', ar: 'الأحساء' })}</span>
+                  </span>
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="sr-only">{t('hero.statYears')}</dt>
+                <dd>
+                  <span className="block text-[21px] font-bold leading-none tabular-nums text-gold-soft sm:text-[26px] lg:text-emerald">
+                    12
+                  </span>
+                  <span className="mt-1.5 block text-[10.5px] leading-snug text-ivory/85 lg:text-stone">
+                    {t('hero.statYears')}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </div>
         </div>
 
         {/* Desktop framed hero showcase & slide caption card */}

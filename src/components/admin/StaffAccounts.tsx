@@ -243,7 +243,7 @@ export default function StaffAccounts() {
               type="password"
               dir="ltr"
               autoComplete="new-password"
-              minLength={8}
+              minLength={12}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className="input-field text-[12px]"

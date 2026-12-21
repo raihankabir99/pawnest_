@@ -532,6 +532,8 @@ export interface StoredOrder extends Order {
   reference: string;
   /** Stable UUID written to `order_drafts.id`; separate from local `id` and customer `reference`. */
   databaseId?: string;
+  /** High-entropy client-only guest token proving ownership on retry/reconcile; never sent in payload JSON or WhatsApp messages. */
+  guestAccessToken?: string;
   zoneName: Bilingual;
   /** Discount percentage frozen with the order, for the desk and the history. */
   promoPercent?: number;
@@ -559,8 +561,18 @@ export interface StoredOrder extends Order {
   commercialHash?: string;
   /** Staff action the preview record asks the server RPC to apply. */
   pendingStaffAction?: 'status' | 'payment' | 'confirm';
+  /** Optional offline-only payment collection method recorded by staff. */
+  paymentMethod?: 'cash' | 'pos_in_person' | 'whatsapp_confirmed' | 'other_offline';
+  /** Optional offline-only source where staff received or confirmed payment. */
+  paymentSource?: 'whatsapp' | 'in_person' | 'desk';
   /** Append-only payment audit copied from the server row. */
-  paymentHistory?: Array<{ paymentStatus?: string; at?: string; by?: string }>;
+  paymentHistory?: Array<{
+    paymentStatus?: string;
+    at?: string;
+    by?: string;
+    paymentMethod?: string | null;
+    paymentSource?: string | null;
+  }>;
 }
 
 /** Optional marketing follow-up a customer explicitly opted into. */

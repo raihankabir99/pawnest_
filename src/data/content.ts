@@ -229,7 +229,7 @@ export const aboutStandards: TrustPillar[] = [
 
 export const boutiqueStats: Array<{ id: string; value: string; label: Bilingual }> = [
   { id: 'species', value: '24', label: { en: 'rare species under care' } },
-  { id: 'clients', value: '1,900', label: { en: 'clients across the Kingdom' } },
+  { id: 'clients', value: '', label: { en: 'Proudly Serving Clients Across Al Hofuf & Al Ahsa' } },
   { id: 'years', value: '12', label: { en: 'years in Al Ahsa' } },
 ];
 

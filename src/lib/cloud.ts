@@ -460,7 +460,20 @@ async function staffOrderApplyRpc(
       : rpcAction === 'confirm'
         ? 'confirmed'
         : order.status;
+  // Optimistic locking is mandatory: never send NULL to bypass version checks.
+  if (typeof order.version !== 'number' || !Number.isInteger(order.version) || order.version < 1) {
+    return { supported: true, result: { ok: false, reason: 'conflict' } };
+  }
+  const expectedVersion = order.version;
   const mutationId = uuid();
+  const paymentMethod =
+    rpcAction === 'payment' && value === 'paid'
+      ? (order.paymentMethod ?? 'whatsapp_confirmed')
+      : null;
+  const paymentSource =
+    rpcAction === 'payment' && value === 'paid'
+      ? (order.paymentSource ?? 'desk')
+      : null;
   try {
     const call = await callWithTimeout(
       Promise.resolve(
@@ -468,11 +481,10 @@ async function staffOrderApplyRpc(
           p_order_id: order.remoteId,
           p_action: rpcAction,
           p_value: value,
-          p_expected_version:
-            typeof order.version === 'number' && Number.isFinite(order.version)
-              ? order.version
-              : null,
+          p_expected_version: expectedVersion,
           p_mutation_id: mutationId,
+          p_payment_method: paymentMethod,
+          p_payment_source: paymentSource,
         }),
       ),
       STAFF_UPDATE_TIMEOUT_MS,
@@ -517,7 +529,7 @@ async function staffOrderApplyRpc(
       };
     }
     const code = String(data?.code ?? 'sync_failed');
-    if (code === 'conflict' || code === 'stale_version') {
+    if (code === 'conflict' || code === 'stale_version' || code === 'version_required') {
       return {
         supported: true,
         result: {

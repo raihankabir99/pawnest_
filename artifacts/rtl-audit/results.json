@@ -1,0 +1,720 @@
+{
+  "results": [
+    {
+      "lang": "en",
+      "viewport": "360x800",
+      "dir": "ltr",
+      "overflow": false,
+      "clientWidth": 360,
+      "scrollWidth": 360,
+      "wa": {
+        "left": 296,
+        "top": 736,
+        "right": 344,
+        "bottom": 784,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 312,
+        "top": 743,
+        "right": 312,
+        "bottom": 777,
+        "width": 0,
+        "height": 34
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 272,
+        "top": 648,
+        "right": 348,
+        "bottom": 724,
+        "width": 76,
+        "height": 76
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 12,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/en-360x800.png"
+    },
+    {
+      "lang": "en",
+      "viewport": "390x844",
+      "dir": "ltr",
+      "overflow": false,
+      "clientWidth": 390,
+      "scrollWidth": 390,
+      "wa": {
+        "left": 326,
+        "top": 780,
+        "right": 374,
+        "bottom": 828,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 342,
+        "top": 787,
+        "right": 342,
+        "bottom": 821,
+        "width": 0,
+        "height": 34
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 290,
+        "top": 684,
+        "right": 374,
+        "bottom": 768,
+        "width": 84,
+        "height": 84
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 12,
+      "inExpectedHalf": true,
+      "scrollCheck": {
+        "before": {
+          "wa": {
+            "left": 326,
+            "top": 780,
+            "right": 374,
+            "bottom": 828,
+            "width": 48,
+            "height": 48
+          },
+          "bird": {
+            "left": 290,
+            "top": 684,
+            "right": 374,
+            "bottom": 768,
+            "width": 84,
+            "height": 84
+          }
+        },
+        "after": {
+          "scrollY": 450,
+          "wa": {
+            "left": 326,
+            "top": 780,
+            "right": 374,
+            "bottom": 828,
+            "width": 48,
+            "height": 48
+          },
+          "bird": {
+            "left": 290,
+            "top": 684,
+            "right": 374,
+            "bottom": 768,
+            "width": 84,
+            "height": 84
+          }
+        }
+      },
+      "screenshot": "artifacts/rtl-audit/en-390x844.png"
+    },
+    {
+      "lang": "en",
+      "viewport": "430x932",
+      "dir": "ltr",
+      "overflow": false,
+      "clientWidth": 430,
+      "scrollWidth": 430,
+      "wa": {
+        "left": 366,
+        "top": 868,
+        "right": 414,
+        "bottom": 916,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 382,
+        "top": 875,
+        "right": 382,
+        "bottom": 909,
+        "width": 0,
+        "height": 34
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 330,
+        "top": 772,
+        "right": 414,
+        "bottom": 856,
+        "width": 84,
+        "height": 84
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 12,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/en-430x932.png"
+    },
+    {
+      "lang": "en",
+      "viewport": "768x1024",
+      "dir": "ltr",
+      "overflow": false,
+      "clientWidth": 753,
+      "scrollWidth": 753,
+      "wa": {
+        "left": 689,
+        "top": 960,
+        "right": 737,
+        "bottom": 1008,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 705,
+        "top": 967,
+        "right": 705,
+        "bottom": 1001,
+        "width": 0,
+        "height": 34
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 639,
+        "top": 816,
+        "right": 735,
+        "bottom": 912,
+        "width": 96,
+        "height": 96
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 48,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/en-768x1024.png"
+    },
+    {
+      "lang": "en",
+      "viewport": "1366x768",
+      "dir": "ltr",
+      "overflow": false,
+      "clientWidth": 1351,
+      "scrollWidth": 1351,
+      "wa": {
+        "left": 1287,
+        "top": 704,
+        "right": 1335,
+        "bottom": 752,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 1303,
+        "top": 711,
+        "right": 1303,
+        "bottom": 745,
+        "width": 0,
+        "height": 34
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 1231,
+        "top": 584,
+        "right": 1327,
+        "bottom": 680,
+        "width": 96,
+        "height": 96
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 24,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/en-1366x768.png"
+    },
+    {
+      "lang": "en",
+      "viewport": "1920x1080",
+      "dir": "ltr",
+      "overflow": false,
+      "clientWidth": 1905,
+      "scrollWidth": 1905,
+      "wa": {
+        "left": 1841,
+        "top": 1016,
+        "right": 1889,
+        "bottom": 1064,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 1857,
+        "top": 1023,
+        "right": 1857,
+        "bottom": 1057,
+        "width": 0,
+        "height": 34
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 1791,
+        "top": 872,
+        "right": 1887,
+        "bottom": 968,
+        "width": 96,
+        "height": 96
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 48,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/en-1920x1080.png"
+    },
+    {
+      "lang": "ar",
+      "viewport": "360x800",
+      "dir": "rtl",
+      "overflow": false,
+      "clientWidth": 360,
+      "scrollWidth": 360,
+      "wa": {
+        "left": 16,
+        "top": 736,
+        "right": 64,
+        "bottom": 784,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 48,
+        "top": 742,
+        "right": 48,
+        "bottom": 778,
+        "width": 0,
+        "height": 36
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 12,
+        "top": 648,
+        "right": 88,
+        "bottom": 724,
+        "width": 76,
+        "height": 76
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 12,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/ar-360x800.png"
+    },
+    {
+      "lang": "ar",
+      "viewport": "390x844",
+      "dir": "rtl",
+      "overflow": false,
+      "clientWidth": 390,
+      "scrollWidth": 390,
+      "wa": {
+        "left": 16,
+        "top": 780,
+        "right": 64,
+        "bottom": 828,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 48,
+        "top": 786,
+        "right": 48,
+        "bottom": 822,
+        "width": 0,
+        "height": 36
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 16,
+        "top": 684,
+        "right": 100,
+        "bottom": 768,
+        "width": 84,
+        "height": 84
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 12,
+      "inExpectedHalf": true,
+      "scrollCheck": {
+        "before": {
+          "wa": {
+            "left": 16,
+            "top": 780,
+            "right": 64,
+            "bottom": 828,
+            "width": 48,
+            "height": 48
+          },
+          "bird": {
+            "left": 16,
+            "top": 684,
+            "right": 100,
+            "bottom": 768,
+            "width": 84,
+            "height": 84
+          }
+        },
+        "after": {
+          "scrollY": 450,
+          "wa": {
+            "left": 16,
+            "top": 780,
+            "right": 64,
+            "bottom": 828,
+            "width": 48,
+            "height": 48
+          },
+          "bird": {
+            "left": 16,
+            "top": 684,
+            "right": 100,
+            "bottom": 768,
+            "width": 84,
+            "height": 84
+          }
+        }
+      },
+      "screenshot": "artifacts/rtl-audit/ar-390x844.png"
+    },
+    {
+      "lang": "ar",
+      "viewport": "430x932",
+      "dir": "rtl",
+      "overflow": false,
+      "clientWidth": 430,
+      "scrollWidth": 430,
+      "wa": {
+        "left": 16,
+        "top": 868,
+        "right": 64,
+        "bottom": 916,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 48,
+        "top": 874,
+        "right": 48,
+        "bottom": 910,
+        "width": 0,
+        "height": 36
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 16,
+        "top": 772,
+        "right": 100,
+        "bottom": 856,
+        "width": 84,
+        "height": 84
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 12,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/ar-430x932.png"
+    },
+    {
+      "lang": "ar",
+      "viewport": "768x1024",
+      "dir": "rtl",
+      "overflow": false,
+      "clientWidth": 753,
+      "scrollWidth": 753,
+      "wa": {
+        "left": 16,
+        "top": 960,
+        "right": 64,
+        "bottom": 1008,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 48,
+        "top": 966,
+        "right": 48,
+        "bottom": 1002,
+        "width": 0,
+        "height": 36
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 18,
+        "top": 816,
+        "right": 114,
+        "bottom": 912,
+        "width": 96,
+        "height": 96
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 48,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/ar-768x1024.png"
+    },
+    {
+      "lang": "ar",
+      "viewport": "1366x768",
+      "dir": "rtl",
+      "overflow": false,
+      "clientWidth": 1351,
+      "scrollWidth": 1351,
+      "wa": {
+        "left": 16,
+        "top": 704,
+        "right": 64,
+        "bottom": 752,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 48,
+        "top": 710,
+        "right": 48,
+        "bottom": 746,
+        "width": 0,
+        "height": 36
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 24,
+        "top": 584,
+        "right": 120,
+        "bottom": 680,
+        "width": 96,
+        "height": 96
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 24,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/ar-1366x768.png"
+    },
+    {
+      "lang": "ar",
+      "viewport": "1920x1080",
+      "dir": "rtl",
+      "overflow": false,
+      "clientWidth": 1905,
+      "scrollWidth": 1905,
+      "wa": {
+        "left": 16,
+        "top": 1016,
+        "right": 64,
+        "bottom": 1064,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 48,
+        "top": 1022,
+        "right": 48,
+        "bottom": 1058,
+        "width": 0,
+        "height": 36
+      },
+      "pillOpacity": "0",
+      "bird": {
+        "left": 18,
+        "top": 872,
+        "right": 114,
+        "bottom": 968,
+        "width": 96,
+        "height": 96
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "canvasReady": true,
+      "overlapWaBird": false,
+      "waBirdGapY": 48,
+      "inExpectedHalf": true,
+      "scrollCheck": null,
+      "screenshot": "artifacts/rtl-audit/ar-1920x1080.png"
+    }
+  ],
+  "extras": {
+    "en-pill-expanded": {
+      "wa": {
+        "left": 326,
+        "top": 780,
+        "right": 374,
+        "bottom": 828,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 200,
+        "top": 787,
+        "right": 318,
+        "bottom": 821,
+        "width": 118,
+        "height": 34
+      },
+      "pillOpacity": "1",
+      "bird": {
+        "left": 290,
+        "top": 684,
+        "right": 374,
+        "bottom": 768,
+        "width": 84,
+        "height": 84
+      },
+      "pillInwardOfWa": true,
+      "screenshot": "artifacts/rtl-audit/en-390x844-pill-expanded.png"
+    },
+    "ar-pill-expanded": {
+      "wa": {
+        "left": 16,
+        "top": 780,
+        "right": 64,
+        "bottom": 828,
+        "width": 48,
+        "height": 48
+      },
+      "pill": {
+        "left": 72,
+        "top": 786,
+        "right": 170,
+        "bottom": 822,
+        "width": 98,
+        "height": 36
+      },
+      "pillOpacity": "1",
+      "bird": {
+        "left": 16,
+        "top": 684,
+        "right": 100,
+        "bottom": 768,
+        "width": 84,
+        "height": 84
+      },
+      "pillInwardOfWa": true,
+      "screenshot": "artifacts/rtl-audit/ar-390x844-pill-expanded.png"
+    },
+    "ar-shop": {
+      "dir": "rtl",
+      "overflow": false,
+      "wa": {
+        "left": 16,
+        "top": 780,
+        "right": 64,
+        "bottom": 828,
+        "width": 48,
+        "height": 48
+      },
+      "bird": {
+        "left": 16,
+        "top": 684,
+        "right": 100,
+        "bottom": 768,
+        "width": 84,
+        "height": 84
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "gapY": 12,
+      "screenshot": "artifacts/rtl-audit/ar-390x844-shop.png"
+    },
+    "ar-birds": {
+      "dir": "rtl",
+      "overflow": false,
+      "wa": {
+        "left": 16,
+        "top": 780,
+        "right": 64,
+        "bottom": 828,
+        "width": 48,
+        "height": 48
+      },
+      "bird": {
+        "left": 16,
+        "top": 684,
+        "right": 100,
+        "bottom": 768,
+        "width": 84,
+        "height": 84
+      },
+      "birdRevealed": true,
+      "birdVisibility": "visible",
+      "gapY": 12,
+      "screenshot": "artifacts/rtl-audit/ar-390x844-birds.png"
+    },
+    "liveToggle": {
+      "before": {
+        "dir": "ltr",
+        "wa": {
+          "left": 326,
+          "top": 780,
+          "right": 374,
+          "bottom": 828,
+          "width": 48,
+          "height": 48
+        },
+        "bird": {
+          "left": 290,
+          "top": 684,
+          "right": 374,
+          "bottom": 768,
+          "width": 84,
+          "height": 84
+        }
+      },
+      "after": {
+        "dir": "ltr",
+        "wa": {
+          "left": 326,
+          "top": 780,
+          "right": 374,
+          "bottom": 828,
+          "width": 48,
+          "height": 48
+        },
+        "bird": {
+          "left": 290,
+          "top": 684,
+          "right": 374,
+          "bottom": 768,
+          "width": 84,
+          "height": 84
+        }
+      }
+    }
+  }
+}

@@ -56,64 +56,42 @@ export default function VisitBar() {
   const pillVisible = showPill && hasSpace;
 
   const pillClasses = [
-    'inline-flex max-w-[220px] items-center gap-1.5 overflow-hidden rounded-full bg-emerald px-4 py-2 text-[12px] font-semibold text-ivory shadow-lift transition-all duration-300 ease-out',
+    'inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-emerald py-2 text-[12px] font-semibold text-ivory shadow-lift transition-all duration-300 ease-out',
     pillVisible
-      ? 'opacity-100 translate-x-0 pointer-events-auto'
+      ? 'max-w-[220px] px-4 opacity-100 translate-x-0 pointer-events-auto'
       : isRtl
-        ? 'max-w-0 opacity-0 -translate-x-4 pointer-events-none px-0'
-        : 'max-w-0 opacity-0 translate-x-4 pointer-events-none px-0',
+        ? 'max-w-0 px-0 opacity-0 -translate-x-4 pointer-events-none'
+        : 'max-w-0 px-0 opacity-0 translate-x-4 pointer-events-none',
   ].join(' ');
 
+  // Single DOM order lets the document dir (html[dir="rtl" | "ltr"]) mirror
+  // the pair naturally: WhatsApp always stays at the outer corner (bottom-right
+  // in LTR, bottom-left in RTL) and Book a Visit expands inward without double
+  // RTL reversal.
   return (
     <div
       data-floating-visit="true"
       data-birdbot-avoid="true"
-      className="fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[41] flex items-center gap-2"
-      style={{ direction: isRtl ? 'rtl' : 'ltr' }}
+      className={`fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[41] flex items-center ${pillVisible ? 'gap-2' : 'gap-0'}`}
     >
-      {isRtl ? (
-        <>
-          <a
-            href={waLink(waMessages.visit())}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t('visitBar.whatsapp')}
-            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-emerald/20 bg-white text-[#0B6E4F] shadow-lift transition hover:border-[#0B6E4F]/45 hover:bg-emerald-mist/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-          >
-            <WhatsAppIcon className="h-5 w-5" aria-hidden="true" />
-          </a>
-          <Link
-            to="/contact"
-            className={pillClasses}
-            aria-hidden={!pillVisible}
-            tabIndex={pillVisible ? 0 : -1}
-          >
-            <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="whitespace-nowrap">{t('visitBar.cta')}</span>
-          </Link>
-        </>
-      ) : (
-        <>
-          <Link
-            to="/contact"
-            className={pillClasses}
-            aria-hidden={!pillVisible}
-            tabIndex={pillVisible ? 0 : -1}
-          >
-            <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="whitespace-nowrap">{t('visitBar.cta')}</span>
-          </Link>
-          <a
-            href={waLink(waMessages.visit())}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t('visitBar.whatsapp')}
-            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-emerald/20 bg-white text-[#0B6E4F] shadow-lift transition hover:border-[#0B6E4F]/45 hover:bg-emerald-mist/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-          >
-            <WhatsAppIcon className="h-5 w-5" aria-hidden="true" />
-          </a>
-        </>
-      )}
+      <Link
+        to="/contact"
+        className={pillClasses}
+        aria-hidden={!pillVisible}
+        tabIndex={pillVisible ? 0 : -1}
+      >
+        <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="whitespace-nowrap">{t('visitBar.cta')}</span>
+      </Link>
+      <a
+        href={waLink(waMessages.visit())}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('visitBar.whatsapp')}
+        className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-emerald/20 bg-white text-[#0B6E4F] shadow-lift transition hover:border-[#0B6E4F]/45 hover:bg-emerald-mist/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+      >
+        <WhatsAppIcon className="h-5 w-5" aria-hidden="true" />
+      </a>
     </div>
   );
 }

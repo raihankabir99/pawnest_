@@ -102,7 +102,7 @@ export const arDict: Record<string, string> = {
   'hero.specStatus': 'متاح للاستفسار الخاص',
   'hero.since': 'منذ 2014',
   'hero.statBirds': 'أنواع نادرة',
-  'hero.statClients': 'عميل في المملكة',
+  'hero.statClients': 'نفخر بخدمة عملائنا في الهفوف والأحساء',
   'hero.statYears': 'عامًا في الأحساء',
 
   'lighting.eyebrow': 'إضاءة الصالون',

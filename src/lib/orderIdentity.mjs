@@ -7,6 +7,11 @@
  * the local record, and reused on every retry so the same logical record can
  * never be inserted under two different database identities.
  *
+ * Guest order ownership also uses a high-entropy random access token
+ * (`guestAccessToken`): the browser keeps the raw token locally and sends it
+ * only via RPC arguments; the server stores only its SHA-256 hash and checks
+ * it in constant time so a UUID alone never grants access to an order.
+ *
  * Pure module: no DOM, storage or network access, so `node --test` covers it.
  */
 
@@ -14,8 +19,51 @@
 export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Minimum length for a cryptographically strong guest order access token. */
+export const GUEST_TOKEN_MIN_LENGTH = 32;
+
+const GUEST_TOKEN_PATTERN = /^[0-9a-f]{32,128}$/i;
+
 export function isUuid(value) {
   return typeof value === 'string' && UUID_PATTERN.test(value.trim());
+}
+
+/** Validates a guest order access token before sending it to the server. */
+export function isValidGuestToken(value) {
+  return typeof value === 'string' && GUEST_TOKEN_PATTERN.test(value.trim());
+}
+
+/**
+ * Generates a 256-bit cryptographically secure random hex token using Web Crypto.
+ * Never falls back to `Math.random()`.
+ */
+export function generateGuestAccessToken() {
+  const cryptoApi = globalThis?.crypto;
+  if (!cryptoApi || typeof cryptoApi.getRandomValues !== 'function') {
+    throw new Error('Secure random generator is unavailable');
+  }
+  const bytes = new Uint8Array(32);
+  cryptoApi.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Ensures a guest order carries one persistent high-entropy access token. */
+export function ensureGuestAccessToken(record, createToken = generateGuestAccessToken) {
+  if (!record || typeof record !== 'object') {
+    throw new TypeError('record must be an object');
+  }
+  if (isValidGuestToken(record.guestAccessToken)) {
+    return { record, token: record.guestAccessToken.trim(), created: false };
+  }
+  if (typeof createToken !== 'function') {
+    throw new TypeError('createToken must return a guest access token');
+  }
+  const token = createToken();
+  if (!isValidGuestToken(token)) {
+    throw new TypeError('createToken must return a valid guest access token');
+  }
+  const cleanToken = token.trim();
+  return { record: { ...record, guestAccessToken: cleanToken }, token: cleanToken, created: true };
 }
 
 /**
@@ -64,7 +112,7 @@ function canonicalPhone(value) {
   let digits = String(value ?? '').replace(/\D/g, '');
   if (digits.startsWith('00')) digits = digits.slice(2);
   if (digits.length === 10 && digits.startsWith('05')) return `966${digits.slice(1)}`;
-  if (digits.length === 12 && digits.startsWith('966')) return digits;
+  if (digits.length === 12 && digits.startsWith('9665')) return digits;
   if (digits.length === 9 && digits.startsWith('5')) return `966${digits}`;
   return digits;
 }

@@ -185,15 +185,30 @@ export default function About() {
               </Link>
             </div>
 
-            <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-hairline pt-6">
+            <dl className="mt-8 grid grid-cols-2 items-start gap-x-4 gap-y-3 border-t border-hairline pt-6 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
               {boutiqueStats.map((stat) => (
-                <div key={stat.id}>
+                <div
+                  key={stat.id}
+                  className={
+                    stat.value
+                      ? 'min-w-0'
+                      : 'order-last col-span-2 min-w-0 border-t border-hairline pt-3 sm:order-none sm:col-span-1 sm:border-e sm:border-s sm:border-t-0 sm:px-5 sm:pt-0'
+                  }
+                >
                   <dt className="sr-only">{L(stat.label)}</dt>
                   <dd>
-                    <span className="block text-[22px] font-bold leading-none tabular-nums text-emerald sm:text-[24px]">
-                      {stat.value}
-                    </span>
-                    <span className="mt-1.5 block text-[10.5px] leading-snug text-stone">{L(stat.label)}</span>
+                    {stat.value ? (
+                      <>
+                        <span className="block text-[22px] font-bold leading-none tabular-nums text-emerald sm:text-[24px]">
+                          {stat.value}
+                        </span>
+                        <span className="mt-1.5 block text-[10.5px] leading-snug text-stone">{L(stat.label)}</span>
+                      </>
+                    ) : (
+                      <span className="block text-balance text-[12px] font-semibold leading-relaxed text-emerald sm:text-center">
+                        {L(stat.label)}
+                      </span>
+                    )}
                   </dd>
                 </div>
               ))}

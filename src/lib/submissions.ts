@@ -12,9 +12,14 @@
  * the browser comes back online or the next submission succeeds.
  */
 import type { FollowUpRequest, Inquiry, StoredOrder } from '../types';
-import { databaseBundleLines, databaseOrderLines } from './orderWorkflow.mjs';
+import {
+  databaseBundleLines,
+  databaseOrderLines,
+  isValidSaudiPhone as isCanonicalSaudiPhone,
+  normalisePhone as normaliseSaudiPhone,
+} from './orderWorkflow.mjs';
 import { STORAGE_KEYS, driver } from './persistence';
-import { recordDatabaseId } from './orderIdentity.mjs';
+import { isValidGuestToken, recordDatabaseId } from './orderIdentity.mjs';
 import { isSupabaseConfigured, supabase } from './supabase';
 import {
   DETAIL_SYNC_TIMEOUT_MS,
@@ -85,15 +90,12 @@ let config: SubmissionConfig = {
  * Validation — mirrored by the database checks and the Edge Function
  * ------------------------------------------------------------------ */
 
-const SAUDI_MOBILE = /^(?:\+?9665|05)\d{8}$/;
-
 export function normalisePhone(phone: string): string {
-  const digits = phone.replace(/[^\d+]/g, '');
-  return digits.startsWith('+') ? `+${digits.replace(/\D/g, '')}` : digits;
+  return normaliseSaudiPhone(phone);
 }
 
 export function isValidSaudiPhone(phone: string): boolean {
-  return SAUDI_MOBILE.test(normalisePhone(phone));
+  return isCanonicalSaudiPhone(phone);
 }
 
 export function isValidEmail(email: string): boolean {
@@ -508,11 +510,29 @@ export async function submitOrderDraft(order: StoredOrder): Promise<SubmissionRe
       retryable: false,
     };
   }
+  const guestToken = typeof order.guestAccessToken === 'string' ? order.guestAccessToken.trim() : '';
   if (supabase && isSupabaseConfigured) {
+    if (!isValidGuestToken(guestToken)) {
+      return {
+        transport: 'supabase',
+        ok: false,
+        error: 'invalid_token',
+        code: 'invalid_token',
+        status: 'rejected',
+        errorKind: 'client',
+        retryable: false,
+      };
+    }
     const row = payloadFor('order_draft', order);
     try {
       const call = await callWithTimeout(
-        Promise.resolve(supabase.rpc('order_draft_submit', { p_id: databaseId, p_payload: row })),
+        Promise.resolve(
+          supabase.rpc('order_draft_submit', {
+            p_id: databaseId,
+            p_payload: row,
+            p_guest_token: guestToken,
+          }),
+        ),
         ORDER_SAVE_TIMEOUT_MS,
       );
       if (call.status === 'timeout') {
@@ -595,6 +615,17 @@ export async function submitOrderDraft(order: StoredOrder): Promise<SubmissionRe
           retryable: false,
         };
       }
+      if (result.code === 'unauthorized' || result.code === 'invalid_token' || result.outcome === 'forbidden') {
+        return {
+          transport: 'supabase',
+          ok: false,
+          error: 'unauthorized',
+          code: result.code ?? 'unauthorized',
+          status: 'rejected',
+          errorKind: 'server',
+          retryable: false,
+        };
+      }
       return {
         transport: 'supabase',
         ok: false,
@@ -626,7 +657,9 @@ export async function submitOrderDraft(order: StoredOrder): Promise<SubmissionRe
  */
 export async function reconcileOrderDraft(order: StoredOrder): Promise<ReconcileResult> {
   const databaseId = recordDatabaseId(order);
-  if (!databaseId || !order.customer?.phone) {
+  const phone = normalisePhone(order.customer?.phone ?? '');
+  const guestToken = typeof order.guestAccessToken === 'string' ? order.guestAccessToken.trim() : '';
+  if (!databaseId || !isValidSaudiPhone(phone) || !isValidGuestToken(guestToken)) {
     return { ok: false, found: false, reason: 'invalid' };
   }
   if (!supabase || !isSupabaseConfigured) {
@@ -635,7 +668,11 @@ export async function reconcileOrderDraft(order: StoredOrder): Promise<Reconcile
   try {
     const call = await callWithTimeout(
       Promise.resolve(
-        supabase.rpc('order_draft_reconcile', { p_id: databaseId, p_phone: order.customer.phone }),
+        supabase.rpc('order_draft_reconcile', {
+          p_id: databaseId,
+          p_phone: phone,
+          p_guest_token: guestToken,
+        }),
       ),
       DETAIL_SYNC_TIMEOUT_MS,
     );
@@ -661,12 +698,18 @@ export async function syncOrderDetails(order: StoredOrder): Promise<DetailSyncRe
   if (!supabase || !isSupabaseConfigured) {
     return { ok: false, outcome: 'unavailable', reason: 'unavailable' };
   }
+  const phone = normalisePhone(order.customer?.phone ?? '');
+  const guestToken = typeof order.guestAccessToken === 'string' ? order.guestAccessToken.trim() : '';
+  if (!isValidSaudiPhone(phone) || !isValidGuestToken(guestToken)) {
+    return { ok: false, outcome: 'rejected', reason: 'invalid_token' };
+  }
   try {
     const call = await callWithTimeout(
       Promise.resolve(
         supabase.rpc('update_order_details', {
           p_reference: order.reference,
-          p_phone: order.customer.phone,
+          p_phone: phone,
+          p_guest_token: guestToken,
           p_payload: {
             customer_name: clean(order.customer.fullName, 120),
             notes: order.customer.notes ? clean(order.customer.notes) : null,

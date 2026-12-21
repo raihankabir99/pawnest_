@@ -5,6 +5,23 @@
 @layer base {
   :root {
     color-scheme: light;
+    /* Shared corner spacing tokens so WhatsApp, Book a Visit, and Bird Bot
+       stay stacked in the active reading-direction corner without overlap. */
+    --floating-corner-inset: 1rem;
+    --floating-corner-inset-narrow: 0.75rem;
+    --floating-corner-inset-desktop: 1.5rem;
+    --floating-whatsapp-size: 3rem;
+    --floating-stack-gap: 0.75rem;
+    --birdbot-mobile-bottom: calc(
+      max(var(--floating-corner-inset), env(safe-area-inset-bottom, 0px))
+      + var(--floating-whatsapp-size)
+      + var(--floating-stack-gap)
+    );
+    --birdbot-desktop-bottom: calc(
+      max(var(--floating-corner-inset), env(safe-area-inset-bottom, 0px))
+      + var(--floating-whatsapp-size)
+      + 1.5rem
+    );
   }
 
   * {
@@ -890,10 +907,10 @@ input[type='range'].range-gold::-moz-range-thumb {
    can render into its canvas; it stays invisible until the model is ready. */
 .birdbot-launcher {
   position: fixed;
-  inset-inline-end: 1rem;
+  inset-inline-end: var(--floating-corner-inset);
   bottom: max(
-    calc(6.75rem + env(safe-area-inset-bottom, 0px)),
-    calc(var(--visit-bar-height, 0px) + 0.75rem)
+    var(--birdbot-mobile-bottom),
+    calc(var(--visit-bar-height, 0px) + var(--floating-stack-gap))
   );
   z-index: 42;
   width: 84px;
@@ -950,7 +967,6 @@ input[type='range'].range-gold::-moz-range-thumb {
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
-  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1068,8 +1084,11 @@ input[type='range'].range-gold::-moz-range-thumb {
 
 @media (min-width: 640px) {
   .birdbot-launcher {
-    inset-inline-end: 1.5rem;
-    bottom: max(1.5rem, calc(var(--visit-bar-height, 0px) + 0.75rem));
+    inset-inline-end: var(--floating-corner-inset-desktop);
+    bottom: max(
+      var(--birdbot-desktop-bottom),
+      calc(var(--visit-bar-height, 0px) + var(--floating-stack-gap))
+    );
     width: 96px;
     height: 96px;
   }
@@ -1077,7 +1096,7 @@ input[type='range'].range-gold::-moz-range-thumb {
 
 @media (max-width: 380px) {
   .birdbot-launcher {
-    inset-inline-end: 0.75rem;
+    inset-inline-end: var(--floating-corner-inset-narrow);
     width: 76px;
     height: 76px;
   }

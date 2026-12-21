@@ -7,6 +7,7 @@
  */
 import { SHOWROOM } from './showroom';
 import { readStoreSettings } from './storeSettings';
+import { isValidSaudiPhone, normalisePhone } from './orderWorkflow.mjs';
 
 export const WHATSAPP_NUMBER = SHOWROOM.whatsapp.number;
 export const WHATSAPP_DISPLAY = SHOWROOM.whatsapp.display;
@@ -25,9 +26,11 @@ export function waLink(message: string): string {
  * who left it. `05X…`, `+9665…` and `9665…` all resolve to the same digits.
  */
 export function toWhatsAppNumber(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('966')) return digits;
-  if (digits.startsWith('0')) return `966${digits.slice(1)}`;
+  const canonical = normalisePhone(phone);
+  if (isValidSaudiPhone(canonical)) return canonical.slice(1);
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (digits.startsWith('9665') && digits.length === 12) return digits;
+  if (digits.startsWith('05') && digits.length === 10) return `966${digits.slice(1)}`;
   if (digits.startsWith('5') && digits.length === 9) return `966${digits}`;
   return digits;
 }

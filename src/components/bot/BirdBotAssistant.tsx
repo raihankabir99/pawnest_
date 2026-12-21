@@ -54,9 +54,12 @@ import {
 } from '../../lib/birdbot-placement.mjs';
 import {
   birdBlockedReason,
+  homePointForCorner,
   holdUntil,
   intensityDelay,
   isDoubleTap,
+  isMobileViewport,
+  mobileHomeCornerPoint,
   nextMoveDelay,
   pointerGesture,
   resolveBirdPolicy,
@@ -514,6 +517,30 @@ export default function BirdBotAssistant() {
     };
     const currentPolicy = () => resolveBirdPolicy(settingsRef.current, companionEnv());
     const activeCorner = (): ReturnType<typeof resolveBirdPolicy>['corner'] => currentPolicy().corner;
+    const layoutViewportWidth = (): number => document.documentElement.clientWidth || window.innerWidth;
+    const isMobileCornerAnchored = (): boolean => isMobileViewport(window.innerWidth);
+    const mobileAnchorPoint = (bird = baseBirdSize()): Point => mobileHomeCornerPoint({
+      corner: activeCorner(),
+      viewportWidth: layoutViewportWidth(),
+      viewportHeight: window.innerHeight,
+      birdSize: bird,
+      insets,
+    });
+    const desktopCornerAnchorPoint = (bird = baseBirdSize()): Point => homePointForCorner({
+      corner: activeCorner(),
+      viewportWidth: layoutViewportWidth(),
+      viewportHeight: window.innerHeight,
+      birdSize: bird,
+      insets,
+      horizontalPadding: 22,
+      bottomPadding: 88,
+    });
+    const isPointInActiveCornerBand = (point: Point, bird: number, vw: number, corner: ReturnType<typeof activeCorner>): boolean => (
+      corner === 'bottom-left' ? point.x + bird <= vw * 0.45 : point.x >= vw * 0.55
+    );
+    const isControlClear = (point: Point, bird = size()): boolean => (
+      !rectsOverlap(point, bird, visibleControlRects(), LANDING_CLEARANCE.control)
+    );
     /** Why a new autonomous move must wait, or null when it may start. */
     const blockedNow = (now: number): string | null => {
       const policy = currentPolicy();
@@ -597,12 +624,23 @@ export default function BirdBotAssistant() {
     const perchAtHome = (): { point: Point; hidden: boolean } => {
       const policy = resolveBirdPolicy(settingsRef.current, companionEnv());
       const bird = baseBirdSize();
+      // On mobile viewports the bird stays strictly anchored to its active
+      // reading-direction corner above WhatsApp and must never vanish because
+      // page cards or floating controls share a narrow viewport.
+      if (isMobileCornerAnchored()) {
+        const point = mobileAnchorPoint(bird);
+        el.style.width = '';
+        el.style.height = '';
+        setPerchHidden(false);
+        return { point, hidden: false };
+      }
+      const vw = layoutViewportWidth();
       const margins = safeMargins();
       // A page-declared perch always wins over the generic corner, but never
       // over the rule that a product card is not a landing pad.
       const preferred = perchPointsFrom(rectsFor(PERCH_SELECTOR), bird, policy.corner);
       const options = {
-        viewportWidth: window.innerWidth,
+        viewportWidth: vw,
         viewportHeight: window.innerHeight,
         birdSize: bird,
         margins,
@@ -615,6 +653,16 @@ export default function BirdBotAssistant() {
       let perch;
       if (policy.defaultCorner) {
         perch = findPerch({ ...options, scales: [1] });
+        // Never let a decorative Hero image push the desktop bird horizontally
+        // into the middle of the page: keep it in its active corner band above
+        // WhatsApp whenever that corner is clear of interactive controls.
+        const driftedToMiddle = !isPointInActiveCornerBand(perch.point, bird, vw, policy.corner);
+        if (perch.hidden || driftedToMiddle) {
+          const cornerAnchor = desktopCornerAnchorPoint(bird);
+          if (isControlClear(cornerAnchor, bird)) {
+            perch = { point: cornerAnchor, scale: 1, birdSize: bird, hidden: false };
+          }
+        }
       } else {
         // Without a preferred home, the bird settles wherever it already is
         // and only moves if that spot has become illegal.
@@ -947,7 +995,7 @@ export default function BirdBotAssistant() {
         flyTo(landing(), 1300);
       } else if (!isScrolling && now >= nextHopAt) {
         const policy = currentPolicy();
-        if (perchHidden || blockedNow(now) || !policy.travel) {
+        if (perchHidden || blockedNow(now) || !policy.travel || isMobileCornerAnchored()) {
           // A hold, an overlay, a form, a hidden tab or "autonomous off" all
           // pause new flights without tearing down the placement.
           nextHopAt = now + 2500;
@@ -1087,6 +1135,14 @@ export default function BirdBotAssistant() {
         x = target.x;
         y = target.y;
         place();
+      } else if (isMobileCornerAnchored()) {
+        // Never hide the mobile bird on a failed drop; return to the extreme
+        // corner perch cleanly above WhatsApp.
+        const fallback = mobileAnchorPoint(bird);
+        x = fallback.x;
+        y = fallback.y;
+        setPerchHidden(false);
+        place();
       } else {
         // Dropped somewhere with no legal pixel nearby: hide rather than leave
         // the bird resting on a card.
@@ -1173,12 +1229,23 @@ export default function BirdBotAssistant() {
     x = first.point.x;
     y = first.point.y;
     place();
+    setBubbleSide(activeCorner() === 'bottom-left' ? 'right' : 'left');
     // The reveal is a short fade in the home perch itself, not an entrance
     // flight: a fully loaded bird simply appears where it will stay.
     // There is deliberately no "park at home anyway" path: if the page leaves
     // no legal perch at any pose, the bird hides (perchAtHome hides it) rather
     // than resting on a card or a control.
     const relocateOffContent = (): void => {
+      if (isMobileCornerAnchored()) {
+        const anchor = mobileAnchorPoint();
+        setPerchHidden(false);
+        if (Math.hypot(anchor.x - x, anchor.y - y) >= 2) {
+          x = anchor.x;
+          y = anchor.y;
+          place();
+        }
+        return;
+      }
       const target = perchAtHome();
       if (target.hidden) {
         if (flight) {
@@ -1188,7 +1255,7 @@ export default function BirdBotAssistant() {
         }
         return;
       }
-      if (Math.hypot(target.point.x - x, target.point.y - y) >= 40 && landingClear(target.point)) {
+      if (Math.hypot(target.point.x - x, target.point.y - y) >= 40 && isControlClear(target.point)) {
         flyTo(target.point, 1100);
       }
     };
@@ -1196,10 +1263,12 @@ export default function BirdBotAssistant() {
     // settled, move off anything that appeared underneath the bird.
     const settleCheck = window.setTimeout(() => {
       if (disposed || chatOpenRef.current) return;
+      if (isMobileCornerAnchored()) return;
       // `flight` is the authoritative "a travel owns the position" flag; the
       // per-clip refs can lag behind a cancelled takeoff.
       if (flight) return;
       if (landingClear({ x, y })) return;
+      if (isPointInActiveCornerBand({ x, y }, size(), layoutViewportWidth(), activeCorner()) && isControlClear({ x, y })) return;
       relocateOffContent();
     }, 2600);
     // Layout keeps shifting afterwards: lazy product images, filters, a cart
@@ -1225,9 +1294,24 @@ export default function BirdBotAssistant() {
         }
         return;
       }
+      if (isMobileCornerAnchored()) {
+        // Keep the mobile bird visible and anchored to its home corner once any
+        // manual drag hold expires.
+        if (now < manualHoldUntilRef.current) return;
+        const anchor = mobileAnchorPoint();
+        if (perchHidden || Math.hypot(anchor.x - x, anchor.y - y) >= 2) {
+          x = anchor.x;
+          y = anchor.y;
+          setPerchHidden(false);
+          place();
+        }
+        return;
+      }
       // Strict clearance: no transparent-padding grace. Any touch of a card or
       // control is enough to move, and if nothing legal exists the bird hides.
+      // Keep a clean, control-free corner-band perch from sliding to the page center.
       if (landingClear({ x, y })) return;
+      if (isPointInActiveCornerBand({ x, y }, size(), layoutViewportWidth(), activeCorner()) && isControlClear({ x, y })) return;
       if (now - guardAt < 5000) return;
       guardAt = now;
       relocateOffContent();

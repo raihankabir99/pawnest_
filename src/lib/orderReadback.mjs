@@ -310,6 +310,10 @@ function mergeOneOrder(existing, remote) {
     merged.paidAt = existing.paidAt;
     merged.paidBy = existing.paidBy;
   }
+  // Preserve client-only guest ownership token when merging minimized guest server rows.
+  if (!merged.guestAccessToken && existing.guestAccessToken) {
+    merged.guestAccessToken = existing.guestAccessToken;
+  }
   return merged;
 }
 
@@ -366,6 +370,7 @@ export function authoritativeOrderFromRow(localOrder, row) {
     ...merged,
     id: current.id ?? merged.id,
     ...(current.databaseId ? { databaseId: current.databaseId } : {}),
+    ...(current.guestAccessToken ? { guestAccessToken: current.guestAccessToken } : {}),
     remoteId: merged.remoteId ?? current.databaseId ?? current.remoteId,
     syncState: 'server_persisted',
   };

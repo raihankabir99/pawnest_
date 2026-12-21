@@ -127,6 +127,55 @@ export function homePointForCorner(input) {
 }
 
 /**
+ * Extreme safe home corner for mobile viewports (<= 640px), stacked cleanly
+ * above the floating WhatsApp control so the bird stays anchored in the active
+ * reading-direction corner without overlapping WhatsApp or disappearing.
+ * @param {{
+ *   corner?: 'bottom-right' | 'bottom-left',
+ *   viewportWidth: number,
+ *   viewportHeight: number,
+ *   birdSize?: number,
+ *   insets?: { top?: number, right?: number, bottom?: number, left?: number },
+ *   sideInset?: number,
+ *   whatsappBottom?: number,
+ *   whatsappSize?: number,
+ *   stackGap?: number,
+ * }} input
+ * @returns {{x: number, y: number}}
+ */
+export function mobileHomeCornerPoint(input) {
+  const {
+    corner = 'bottom-right',
+    viewportWidth = 0,
+    viewportHeight = 0,
+    birdSize = 76,
+    insets = {},
+    sideInset,
+    whatsappBottom = 16,
+    whatsappSize = 48,
+    stackGap = 12,
+  } = input || {};
+  const left = corner === 'bottom-left';
+  const width = Math.max(0, finite(viewportWidth, 0));
+  const height = Math.max(0, finite(viewportHeight, 0));
+  const bird = Math.max(0, finite(birdSize, 0));
+  const resolvedSide = Number.isFinite(sideInset)
+    ? Math.max(0, sideInset)
+    : (width <= 380 ? 12 : 16);
+  const safeSide = Math.max(0, finite(left ? insets.left : insets.right, 0));
+  const safeBottom = Math.max(0, finite(insets.bottom, 0));
+  const bottomOffset = Math.max(whatsappBottom, safeBottom) + whatsappSize + stackGap;
+  const x = left
+    ? resolvedSide + safeSide
+    : width - bird - resolvedSide - safeSide;
+  const y = height - bird - bottomOffset;
+  return {
+    x: Math.round(clamp(x, 0, Math.max(0, width - bird))),
+    y: Math.round(clamp(y, 0, Math.max(0, height - bird))),
+  };
+}
+
+/**
  * Scale a delay by the animation-intensity level without letting it go negative.
  * @param {number} baseMs
  * @param {'calm' | 'normal' | 'lively' | string} level

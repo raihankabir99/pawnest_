@@ -22,6 +22,7 @@ import { STORAGE_KEYS, driver } from './persistence';
 import { mergeOrderRecords } from './orderReadback.mjs';
 import { authoritativeOrderFromRow } from './orderReadback.mjs';
 import {
+  normalisePhone,
   orderStatusPatch,
   paymentPatch,
   nextOrderReference as nextReference,
@@ -38,7 +39,7 @@ import {
   orderSyncUncertain,
 } from './orderSync';
 import { track } from './analytics';
-import { ensureDatabaseId } from './orderIdentity.mjs';
+import { ensureDatabaseId, ensureGuestAccessToken, generateGuestAccessToken } from './orderIdentity.mjs';
 import { uuid } from './ids';
 import { hasPromoReservation, repointPromoReservation } from './promoCodes';
 import { syncDraftWithRetries } from './draftSync.mjs';
@@ -155,6 +156,12 @@ export async function syncOrderDraft(order: StoredOrder): Promise<DraftSyncOutco
   let prepared = order;
   if (ensured.created || order.databaseId !== ensured.id) {
     prepared = updateOrder(order.id, { databaseId: ensured.id }) ?? ensured.record;
+  }
+  // Ensure every guest draft owns a persistent high-entropy access token
+  // before any submit or reconcile call leaves the browser.
+  const tokenEnsured = ensureGuestAccessToken(prepared, generateGuestAccessToken);
+  if (tokenEnsured.created || prepared.guestAccessToken !== tokenEnsured.token) {
+    prepared = updateOrder(order.id, { guestAccessToken: tokenEnsured.token }) ?? tokenEnsured.record;
   }
   // A previous attempt that ended uncertain (timeout / lost answer) or was left
   // pending by a closed tab must reconcile by UUID before any insert.
@@ -283,6 +290,7 @@ export function saveOrderDraft(input: DraftInput): StoredOrder {
   const order: StoredOrder = {
     id: `order-${Date.now()}`,
     databaseId: uuid(),
+    guestAccessToken: generateGuestAccessToken(),
     reference,
     ...(input.commercialHash ? { commercialHash: input.commercialHash } : {}),
     syncState: 'draft_local',
@@ -316,7 +324,7 @@ export function saveOrderDraft(input: DraftInput): StoredOrder {
     events: [{ status: input.status ?? 'draft', at: new Date().toISOString() }],
     customer: {
       fullName: input.customer.fullName.trim(),
-      phone: input.customer.phone.trim(),
+      phone: normalisePhone(input.customer.phone),
       city: (input.customer.city ?? '').trim(),
       ...(input.customer.notes ? { notes: input.customer.notes.trim() } : {}),
     },

@@ -1,3 +1,5 @@
+import { isValidSaudiPhone } from './orderWorkflow.mjs';
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -9,9 +11,7 @@ export function localDateYmd(date = new Date()) {
 }
 
 export function isValidSaudiMobile(phone) {
-  const digits = String(phone ?? '').replace(/[^\d+]/g, '');
-  const normalized = digits.startsWith('+') ? `+${digits.replace(/\D/g, '')}` : digits;
-  return /^(?:\+?9665|05)\d{8}$/.test(normalized);
+  return isValidSaudiPhone(phone);
 }
 
 export function validateVisitFormValues(

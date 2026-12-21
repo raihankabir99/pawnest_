@@ -430,7 +430,7 @@ export const contentAr: Record<string, string> = {
 
   /* ---------- stats & searches ---------- */
   'rare species under care': 'أنواع نادرة تحت العناية',
-  'clients across the Kingdom': 'عميل في أنحاء المملكة',
+  'Proudly Serving Clients Across Al Hofuf & Al Ahsa': 'نفخر بخدمة عملائنا في الهفوف والأحساء',
   'years in Al Ahsa': 'عامًا في الأحساء',
   Cage: 'قفص',
   Nutrition: 'تغذية',

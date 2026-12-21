@@ -309,15 +309,28 @@ export function firstLineForProduct(cart, productId) {
  * Checkout validation
  * ------------------------------------------------------------------ */
 
-const SAUDI_MOBILE = /^(?:\+?9665|05)\d{8}$/;
+const SAUDI_MOBILE_CANONICAL = /^\+9665\d{8}$/;
 
+/**
+ * Normalizes valid Saudi mobile numbers (`05XXXXXXXX`, `9665XXXXXXXX`,
+ * `+9665XXXXXXXX`) into the canonical E.164 representation `+9665XXXXXXXX`.
+ * Malformed inputs (including double country codes like `9669665...` or
+ * `+96605...` or stray internal `+` signs) are rejected by `isValidSaudiPhone`.
+ */
 export function normalisePhone(phone) {
-  const digits = String(phone ?? '').replace(/[^\d+]/g, '');
-  return digits.startsWith('+') ? `+${digits.replace(/\D/g, '')}` : digits;
+  const raw = String(phone ?? '').trim();
+  if (!raw) return '';
+  if (/\+/.test(raw.slice(1))) return '';
+  const stripped = raw.replace(/[\s\-().]/g, '');
+  if (!/^\+?\d+$/.test(stripped)) return stripped;
+  if (/^05\d{8}$/.test(stripped)) return `+966${stripped.slice(1)}`;
+  if (/^9665\d{8}$/.test(stripped)) return `+${stripped}`;
+  if (/^\+9665\d{8}$/.test(stripped)) return stripped;
+  return stripped;
 }
 
 export function isValidSaudiPhone(phone) {
-  return SAUDI_MOBILE.test(normalisePhone(phone));
+  return SAUDI_MOBILE_CANONICAL.test(normalisePhone(phone));
 }
 
 export function isPastDate(value, today = new Date()) {
@@ -497,7 +510,10 @@ export function buildOrderMessage(order, lang = 'en', money = defaultMoney) {
   lines.push('');
   lines.push(`${copy.reference}: ${order.reference ?? '—'}`);
   if (order.customer?.name) lines.push(`${copy.name}: ${order.customer.name}`);
-  if (order.customer?.phone) lines.push(`${copy.phone}: ${order.customer.phone}`);
+  if (order.customer?.phone) {
+    const formattedPhone = isValidSaudiPhone(order.customer.phone) ? normalisePhone(order.customer.phone) : order.customer.phone;
+    lines.push(`${copy.phone}: ${formattedPhone}`);
+  }
   lines.push('');
   lines.push(`${copy.fulfilment}: ${order.fulfilment === 'pickup' ? copy.pickup : copy.delivery}`);
 
@@ -535,7 +551,7 @@ export function buildOrderMessage(order, lang = 'en', money = defaultMoney) {
   if (order.discount > 0) {
     lines.push(`${copy.discount}${order.promoCode ? ` (${order.promoCode})` : ''}: -${money(order.discount)}`);
   }
-  if (order.fulfilment === 'pickup') {
+  if (order.fulfilment === 'pickup' || order.deliveryFee === 0) {
     lines.push(`${copy.deliveryFee}: ${copy.free}`);
   } else if (order.deliveryFee > 0) {
     lines.push(`${copy.deliveryFee}: ${money(order.deliveryFee)}`);

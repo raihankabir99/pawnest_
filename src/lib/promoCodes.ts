@@ -12,6 +12,7 @@ import { STORAGE_KEYS, driver } from './persistence';
 import { normalizeCode, validatePromoDraft } from './promoRules.mjs';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { PROMO_RELEASE_TIMEOUT_MS, PROMO_RPC_TIMEOUT_MS, callWithTimeout, withTimeout } from './checkoutHandoff.mjs';
+import { normalisePhone } from './orderWorkflow.mjs';
 
 const EVENT = 'pawnest:promoCodes';
 
@@ -398,7 +399,7 @@ export async function reservePromo(
         quantity: line.quantity,
         is_bundle: Boolean(line.isBundle),
       })),
-      p_phone: phone ?? null,
+      p_phone: phone ? normalisePhone(phone) : null,
     });
     const call = await callWithTimeout(Promise.resolve(request), PROMO_RPC_TIMEOUT_MS);
     if (call.status === 'timeout') {

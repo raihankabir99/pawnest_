@@ -125,7 +125,7 @@ const dict: Record<string, Leaf> = {
     specStatus: { en: 'Available for private inquiry' },
     since: { en: 'Since 2014' },
     statBirds: { en: 'rare species' },
-    statClients: { en: 'clients in KSA' },
+    statClients: { en: 'Proudly Serving Clients Across Al Hofuf & Al Ahsa' },
     statYears: { en: 'years in Al Ahsa' },
   },
   lighting: {

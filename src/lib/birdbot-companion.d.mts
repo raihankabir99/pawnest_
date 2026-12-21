@@ -25,6 +25,18 @@ export function homePointForCorner(input: {
   bottomPadding?: number;
 }): { x: number; y: number };
 
+export function mobileHomeCornerPoint(input: {
+  corner?: HomeCorner;
+  viewportWidth: number;
+  viewportHeight: number;
+  birdSize?: number;
+  insets?: { top?: number; right?: number; bottom?: number; left?: number };
+  sideInset?: number;
+  whatsappBottom?: number;
+  whatsappSize?: number;
+  stackGap?: number;
+}): { x: number; y: number };
+
 export function intensityDelay(
   baseMs: number,
   level: AnimationIntensity | string,

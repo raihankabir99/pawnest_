@@ -409,7 +409,7 @@ test('B1B-07 source: migration adds version, audit events, optimistic RPC and re
   assert.match(migration, /new\.version := coalesce\(old\.version, 0\) \+ 1/);
   assert.match(migration, /drop policy if exists order_drafts_staff_update/);
   assert.match(migration, /create table if not exists public\.order_events/);
-  assert.match(migration, /unique \(order_id, mutation_id\)/);
+  assert.match(migration, /unique \(order_id, mutation_id, action\)/);
   assert.match(migration, /grant select on public\.order_events to authenticated/);
   assert.doesNotMatch(migration, /grant (insert|update|delete)[^;]*on public\.order_events/i);
   assert.match(migration, /create or replace function public\.staff_order_apply/);
@@ -605,8 +605,8 @@ test('B1B-11 source: guest submit uses idempotent RPC, read-only reconcile and e
   const submissions = read('src/lib/submissions.ts');
   assert.match(submissions, /supabase\.rpc\('order_draft_submit'/);
   assert.match(submissions, /supabase\.rpc\('order_draft_reconcile'/);
-  assert.match(submissions, /p_id: databaseId, p_payload: row/);
-  assert.match(submissions, /p_id: databaseId, p_phone: order\.customer\.phone/);
+  assert.match(submissions, /p_id: databaseId,\s*p_payload: row,\s*p_guest_token: guestToken/);
+  assert.match(submissions, /p_id: databaseId,\s*p_phone: phone,\s*p_guest_token: guestToken/);
   assert.match(submissions, /authoritativeRow: result\.order/);
   assert.match(submissions, /status: 'timeout'/);
   assert.match(submissions, /errorKind: 'timeout'/);

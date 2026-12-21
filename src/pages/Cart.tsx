@@ -462,10 +462,15 @@ export default function Cart() {
             const inspected = await reconcileOrderDraft(existing);
             if (!inspected.ok) {
               setFormError(
-                L({
-                  en: 'The shop could not confirm the earlier order attempt. Check your connection and try again before starting a new order.',
-                  ar: 'تعذّر على المتجر تأكيد محاولة الطلب السابقة. تحقق من اتصالك وحاول مرة أخرى قبل بدء طلب جديد.',
-                }),
+                inspected.reason === 'invalid'
+                  ? L({
+                      en: 'This earlier order draft predates secure guest verification and cannot be checked automatically. Please confirm it with the shop on WhatsApp before placing a new order.',
+                      ar: 'مسودة الطلب السابقة هذه أقدم من نظام التحقق الآمن ولا يمكن التحقق منها تلقائياً. يرجى تأكيدها مع المتجر عبر واتساب قبل إنشاء طلب جديد.',
+                    })
+                  : L({
+                      en: 'The shop could not confirm the earlier order attempt. Check your connection and try again before starting a new order.',
+                      ar: 'تعذّر على المتجر تأكيد محاولة الطلب السابقة. تحقق من اتصالك وحاول مرة أخرى قبل بدء طلب جديد.',
+                    }),
               );
               return;
             }
