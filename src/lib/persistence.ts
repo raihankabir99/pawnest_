@@ -45,6 +45,8 @@ export const STORAGE_KEYS = {
   storeSettings: 'pawnest.storeSettings.v1',
   deliveryZones: 'pawnest.deliveryZones.v1',
   activityLog: 'pawnest.activityLog.v1',
+  legalPolicies: 'pawnest.legalPolicies.v1',
+  legalRevisions: 'pawnest.legalRevisions.v1',
   /** Bag signature → order reference, so the same bag is never sent twice. */
   handoff: 'pawnest.handoff.v1',
 } as const;

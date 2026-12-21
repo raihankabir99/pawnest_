@@ -27,6 +27,7 @@ import { pullProductDiscounts } from './lib/productDiscounts';
 import { ensureCatalogLoaded } from './lib/catalog';
 import { pullStoreSettings } from './lib/storeSettings';
 import { pullDeliveryZones } from './lib/deliveryZones';
+import { pullPublishedLegalPolicies } from './lib/legalStore';
 
 // Route-level code splitting: each page ships its own chunk, so the first
 // paint only carries the shell, the hero and the shared UI.
@@ -44,6 +45,7 @@ const Gallery = lazyWithRetry(() => import('./pages/Gallery'), 'gallery');
 const CareArticle = lazyWithRetry(() => import('./pages/CareArticle'), 'care-article');
 const Admin = lazyWithRetry(() => import('./pages/Admin'), 'admin');
 const Unsubscribe = lazyWithRetry(() => import('./pages/Unsubscribe'), 'unsubscribe');
+const LegalPolicyPage = lazyWithRetry(() => import('./pages/LegalPolicyPage'), 'legal-policy');
 const NotFound = lazyWithRetry(() => import('./pages/NotFound'), 'not-found');
 
 function ScrollToTop() {
@@ -75,6 +77,8 @@ export default function App() {
     void pullStoreSettings();
     // Delivery zones come from the shared table; cache and fallback are labelled.
     void pullDeliveryZones();
+    // Only published, placeholder-free legal policies are ever pulled publicly.
+    void pullPublishedLegalPolicies();
   }, []);
 
   // One delegated listener covers every WhatsApp / phone link in the shop.
@@ -115,6 +119,11 @@ export default function App() {
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/admin/*" element={<Admin />} />
+              <Route path="/privacy" element={<LegalPolicyPage slug="privacy" />} />
+              <Route path="/terms" element={<LegalPolicyPage slug="terms" />} />
+              <Route path="/shipping-delivery" element={<LegalPolicyPage slug="shipping-delivery" />} />
+              <Route path="/returns-refunds" element={<LegalPolicyPage slug="returns-refunds" />} />
+              <Route path="/complaints" element={<LegalPolicyPage slug="complaints" />} />
               <Route path="/unsubscribe" element={<Unsubscribe />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -79,6 +79,7 @@ import Overview from '../components/admin/Overview';
 import NewsletterPanel from '../components/admin/NewsletterPanel';
 import InvoiceDialog from '../components/admin/InvoiceDialog';
 import ContentStudio from '../components/admin/ContentStudio';
+import LegalPoliciesPanel from '../components/admin/LegalPoliciesPanel';
 import StoreSettingsPanel from '../components/admin/StoreSettingsPanel';
 import DeliveryZonesPanel from '../components/admin/DeliveryZonesPanel';
 import AnalyticsPanel from '../components/admin/AnalyticsPanel';
@@ -88,6 +89,7 @@ import { pullCmsArticles, pullFaqs, pullSiteContent } from '../lib/contentCms';
 import { pullStoreSettings } from '../lib/storeSettings';
 import { pullDeliveryZones } from '../lib/deliveryZones';
 import { pullActivity, recordActivity } from '../lib/activityLog';
+import { pullAdminLegalPolicies } from '../lib/legalStore';
 import { supabase } from '../lib/supabase';
 import type { Inquiry, OrderStatus, PaymentStatus, StoredOrder } from '../types';
 
@@ -244,6 +246,7 @@ export default function Admin() {
         pullStoreSettings(),
         pullDeliveryZones(),
         pullActivity(),
+        pullAdminLegalPolicies(),
       ]);
       if (!snapshot) {
         setSyncError(t('admin.syncError'));
@@ -814,6 +817,12 @@ export default function Admin() {
       {section === 'content' && isOwner && (
         <div className="mt-6">
           <ContentStudio />
+        </div>
+      )}
+
+      {section === 'legal' && isOwner && (
+        <div className="mt-6">
+          <LegalPoliciesPanel actorLabel={staffLabel || 'Store Owner'} />
         </div>
       )}
 

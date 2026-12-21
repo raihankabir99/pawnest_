@@ -84,9 +84,9 @@ export async function loadModuleWithRetry<T>(
   }
 }
 
-export function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
-  loader: () => Promise<{ default: T }>,
+export function lazyWithRetry<P extends object = Record<string, never>>(
+  loader: () => Promise<{ default: ComponentType<P> }>,
   routeKey: string,
-): LazyExoticComponent<T> {
+): LazyExoticComponent<ComponentType<P>> {
   return lazy(() => loadModuleWithRetry(loader, routeKey));
 }

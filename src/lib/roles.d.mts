@@ -12,6 +12,7 @@ export function canDeleteRecords(role: unknown): boolean;
 export function canManageStoreSettings(role: unknown): boolean;
 export function canManageStaff(role: unknown): boolean;
 export function canManageDeliveryZones(role: unknown): boolean;
+export function canManageLegalPolicies(role: unknown): boolean;
 export function visibleAdminTabs(role: unknown): string[];
 export function canOpenTab(role: unknown, tab: string): boolean;
 export function canReadCustomerEnquiries(role: unknown): boolean;

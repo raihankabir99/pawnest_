@@ -60,6 +60,11 @@ export function canManageDeliveryZones(role) {
   return isAdminRole(role);
 }
 
+/** Legal policy editing, publishing and version restoration are owner-only. */
+export function canManageLegalPolicies(role) {
+  return isAdminRole(role);
+}
+
 const STAFF_TABS = ['desk', 'orders'];
 const ADMIN_TABS = [
   'desk',
@@ -71,6 +76,7 @@ const ADMIN_TABS = [
   'moderation',
   'storefront',
   'content',
+  'legal',
   'staff',
   'settings',
   'analytics',

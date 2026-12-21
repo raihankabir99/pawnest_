@@ -10,6 +10,7 @@ import {
   DatabaseBackup,
   LayoutDashboard,
   LayoutTemplate,
+  Scale,
   LogOut,
   MailPlus,
   Package,
@@ -36,6 +37,7 @@ export type AdminSection =
   | 'moderation'
   | 'storefront'
   | 'content'
+  | 'legal'
   | 'bot'
   | 'mascot'
   | 'staff'
@@ -54,6 +56,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   'moderation',
   'storefront',
   'content',
+  'legal',
   'bot',
   'mascot',
   'staff',
@@ -161,6 +164,13 @@ const GROUPS: NavGroup[] = [
         icon: BookOpen,
         ownerOnly: true,
         label: { en: 'Journal, About & FAQ', ar: 'المجلة ومن نحن والأسئلة' },
+      },
+      {
+        id: 'legal',
+        path: '/admin/legal',
+        icon: Scale,
+        ownerOnly: true,
+        label: { en: 'Legal & Policies', ar: 'السياسات القانونية' },
       },
     ],
   },
