@@ -153,7 +153,7 @@ test('public catalogue reads only active products and approved Gallery images', 
   assert.match(gallery, /source === 'supabase' \? gallery : buildGalleryItems\(products\)/);
   assert.match(gallery, /Approved Gallery images will appear here/);
   assert.match(catalog, /firstError/);
-  assert.match(catalog, /fallbackReason: 'empty'/);
+  assert.match(catalog, /products: \[\],[\s\S]*?source: 'supabase',[\s\S]*?fallbackReason: null,[\s\S]*?error: null/);
   assert.match(catalog, /fallbackReason: 'mapping'/);
   assert.match(catalog, /fallbackReason: 'error'/);
   const app = read('src/App.tsx');
