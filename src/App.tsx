@@ -44,6 +44,7 @@ const CareJournal = lazyWithRetry(() => import('./pages/CareJournal'), 'care-jou
 const Gallery = lazyWithRetry(() => import('./pages/Gallery'), 'gallery');
 const CareArticle = lazyWithRetry(() => import('./pages/CareArticle'), 'care-article');
 const Admin = lazyWithRetry(() => import('./pages/Admin'), 'admin');
+const AdminPasswordRecovery = lazyWithRetry(() => import('./pages/AdminPasswordRecovery'), 'admin-password-recovery');
 const Unsubscribe = lazyWithRetry(() => import('./pages/Unsubscribe'), 'unsubscribe');
 const LegalPolicyPage = lazyWithRetry(() => import('./pages/LegalPolicyPage'), 'legal-policy');
 const NotFound = lazyWithRetry(() => import('./pages/NotFound'), 'not-found');
@@ -118,6 +119,8 @@ export default function App() {
               <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/admin/forgot-password" element={<AdminPasswordRecovery mode="request" />} />
+              <Route path="/admin/update-password" element={<AdminPasswordRecovery mode="update" />} />
               <Route path="/admin/*" element={<Admin />} />
               <Route path="/privacy" element={<LegalPolicyPage slug="privacy" />} />
               <Route path="/terms" element={<LegalPolicyPage slug="terms" />} />
