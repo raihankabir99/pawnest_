@@ -4,10 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   homeCornerFor,
-  homePointForCorner,
   isMobileViewport,
   mobileHomeCornerPoint,
 } from './birdbot-companion.mjs';
+import {
+  DEFAULT_BIRD_VISUAL_ANCHOR,
+  birdVisualRect,
+  perchedHomePoint,
+} from './birdbot-perch.mjs';
 
 const ROOT_DIR = process.cwd();
 
@@ -60,11 +64,22 @@ test('CSS defines shared floating-control tokens and removes conflicting touch-a
   assert.match(css, /--floating-corner-inset:\s*1rem;/);
   assert.match(css, /--birdbot-mobile-bottom:/);
   assert.match(css, /--birdbot-desktop-bottom:/);
+  assert.match(css, /--birdbot-size:\s*84px;/);
+  assert.match(css, /--birdbot-visual-feet-fraction:\s*0\.111532;/);
+  assert.match(css, /--birdbot-visual-center-x-fraction:\s*0\.0098945;/);
+  assert.match(css, /:root\[dir='rtl'\]\s*\{\s*--birdbot-visual-center-x-fraction:\s*-0\.0098945;/);
+  // CSS fallback matches the runtime 1px feet contact overlap.
+  assert.match(css, /--birdbot-mobile-bottom:[\s\S]*?\+ var\(--floating-whatsapp-size\)\s*- var\(--birdbot-foot-inset\)\s*- 1px/);
+  assert.match(css, /--birdbot-desktop-bottom:[\s\S]*?\+ var\(--floating-whatsapp-size\)\s*- var\(--birdbot-foot-inset\)\s*- 1px/);
+  const launcherRule = css.match(/(?:^|\n)\.birdbot-launcher\s*\{[\s\S]*?\}/);
+  assert.ok(launcherRule, '.birdbot-launcher rule must exist');
+  assert.match(launcherRule[0], /\+ var\(--birdbot-size\) \* var\(--birdbot-visual-center-x-fraction\)/);
 
   const buttonMatch = css.match(/(?:^|\n)\.birdbot-button\s*\{[\s\S]*?\}/);
   assert.ok(buttonMatch, '.birdbot-button rule must exist');
   assert.match(buttonMatch[0], /touch-action:\s*none;/);
   assert.doesNotMatch(buttonMatch[0], /touch-action:\s*manipulation;/);
+  assert.match(buttonMatch[0], /clip-path:\s*inset\(0 0 calc\(var\(--birdbot-foot-inset, 0px\) - 1px\) 0\);/);
 
   // Desktop launcher must clear WhatsApp even before JS runs or in static reduced motion.
   const desktopMedia = css.match(/@media \(min-width: 640px\)\s*\{[\s\S]*?\.birdbot-launcher\s*\{[\s\S]*?\}/);
@@ -73,9 +88,20 @@ test('CSS defines shared floating-control tokens and removes conflicting touch-a
   assert.doesNotMatch(desktopMedia[0], /bottom:\s*max\(1\.5rem/);
 });
 
-test('BirdBotAssistant anchors mobile to extreme home corner, never hides on mobile, and preserves GLB/interactions', () => {
+test('BirdBotAssistant perches on WhatsApp, faces the viewer at rest, and preserves GLB/interactions', () => {
   const src = fs.readFileSync(path.join(ROOT_DIR, 'src/components/bot/BirdBotAssistant.tsx'), 'utf8');
   assert.match(src, /mobileHomeCornerPoint/);
+  assert.match(src, /perchedHomePoint/);
+  assert.match(src, /const declared = preferred/);
+  assert.match(src, /if \(regular\.hidden\)/);
+  assert.match(src, /isControlClear\(home, bird\)/);
+  assert.match(src, /visualAnchorFromNdc/);
+  assert.match(src, /measureVisualAnchor/);
+  assert.match(src, /whatsappRect/);
+  assert.match(src, /--birdbot-foot-inset/);
+  assert.match(src, /model\.rotation\.set\(0, 0, 0\)/);
+  assert.match(src, /if \(reducedMotionRef\.current\)[\s\S]*?idleAction\.setEffectiveWeight\(1\);\s*mixer\.update\(0\);/);
+  assert.match(src, /travelling\s*\?\s*getBirdFacingYaw\(facingRef\.current, gazeTargetRef\.current\.x\)\s*:\s*gazeTargetRef\.current\.x \* 0\.18/);
   assert.match(src, /isMobileCornerAnchored/);
   assert.match(src, /if \(isMobileCornerAnchored\(\)\)\s*\{[\s\S]*?setPerchHidden\(false\)/);
   assert.match(src, /perchHidden \|\| blockedNow\(now\) \|\| !policy\.travel \|\| isMobileCornerAnchored\(\)/);
@@ -91,53 +117,51 @@ test('BirdBotAssistant anchors mobile to extreme home corner, never hides on mob
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'public/models/birdbot.glb')), 'public/models/birdbot.glb must exist');
 });
 
-test('mobileHomeCornerPoint anchors cleanly above WhatsApp with mirrored RTL coordinates and safe-area insets', () => {
+test('the bird perches directly on WhatsApp with centered feet touching the top edge in LTR and RTL', () => {
   for (const vp of REQUIRED_VIEWPORTS) {
     assert.equal(isMobileViewport(vp.width), vp.mobile, vp.name);
 
     for (const dir of ['ltr', 'rtl']) {
       const corner = homeCornerFor(dir);
-      const point = vp.mobile
-        ? mobileHomeCornerPoint({
-            corner,
-            viewportWidth: vp.width,
-            viewportHeight: vp.height,
-            birdSize: vp.birdSize,
-          })
-        : homePointForCorner({
-            corner,
-            viewportWidth: vp.width,
-            viewportHeight: vp.height,
-            birdSize: vp.birdSize,
-          });
-      const birdBox = {
-        left: point.x,
-        top: point.y,
-        right: point.x + vp.birdSize,
-        bottom: point.y + vp.birdSize,
+      const input = {
+        corner,
+        viewportWidth: vp.width,
+        viewportHeight: vp.height,
+        birdSize: vp.birdSize,
+        visual: DEFAULT_BIRD_VISUAL_ANCHOR,
       };
+      const point = vp.mobile ? mobileHomeCornerPoint(input) : perchedHomePoint(input);
+      const visual = birdVisualRect(point, vp.birdSize, DEFAULT_BIRD_VISUAL_ANCHOR);
       const wa = whatsappBox(vp.width, vp.height, dir);
+      const waCenter = (wa.left + wa.right) / 2;
 
-      // Inside viewport bounds.
-      assert.ok(birdBox.left >= 0, `${vp.name} ${dir} left`);
-      assert.ok(birdBox.top >= 0, `${vp.name} ${dir} top`);
-      assert.ok(birdBox.right <= vp.width, `${vp.name} ${dir} right`);
-      assert.ok(birdBox.bottom <= vp.height, `${vp.name} ${dir} bottom`);
+      // Visible silhouette stays inside the viewport (canvas transparency may extend).
+      assert.ok(visual.left >= 0, `${vp.name} ${dir} left clipping`);
+      assert.ok(visual.top >= 0, `${vp.name} ${dir} top clipping`);
+      assert.ok(visual.right <= vp.width, `${vp.name} ${dir} right clipping`);
+      assert.ok(visual.bottom <= vp.height, `${vp.name} ${dir} bottom clipping`);
 
       // Correct corner half.
-      if (dir === 'ltr') {
-        assert.ok(birdBox.left > vp.width / 2, `${vp.name} LTR bird must be in right half`);
-      } else {
-        assert.ok(birdBox.right < vp.width / 2, `${vp.name} RTL bird must be in left half`);
-      }
+      if (dir === 'ltr') assert.ok(visual.centerX > vp.width / 2, `${vp.name} LTR bird must be in right half`);
+      else assert.ok(visual.centerX < vp.width / 2, `${vp.name} RTL bird must be in left half`);
 
-      // Strictly above WhatsApp with zero overlap.
-      assert.equal(boxesOverlap(birdBox, wa), false, `${vp.name} ${dir} must not overlap WhatsApp`);
-      assert.ok(birdBox.bottom <= wa.top - 12, `${vp.name} ${dir} must leave >= 12px gap above WhatsApp`);
+      // Centered horizontally over the button.
+      assert.ok(Math.abs(visual.centerX - waCenter) <= 0.02, `${vp.name} ${dir} centre alignment`);
+      // Feet touch the upper border: one pixel of contact overlap, no gap.
+      assert.ok(Math.abs(visual.bottom - (wa.top + 1)) <= 0.02, `${vp.name} ${dir} feet contact`);
+      assert.ok(visual.bottom >= wa.top, `${vp.name} ${dir} must not float above WhatsApp`);
+      // The visible bird does not cover the WhatsApp icon (20px at the centre).
+      const icon = { left: wa.left + 14, top: wa.top + 14, right: wa.right - 14, bottom: wa.bottom - 14 };
+      assert.equal(boxesOverlap(visual, icon), false, `${vp.name} ${dir} must not overlap the WhatsApp icon`);
+      // Canvas box still covers the silhouette.
+      const canvasBox = { left: point.x, top: point.y, right: point.x + vp.birdSize, bottom: point.y + vp.birdSize };
+      assert.ok(canvasBox.left <= visual.left && canvasBox.right >= visual.right);
+      assert.ok(canvasBox.top <= visual.top && canvasBox.bottom >= visual.bottom);
     }
   }
 
-  // Safe-area inset shifts bird inward and upward without clipping.
+  // Safe-area bottom inset lifts the button and the bird together; the bird
+  // stays centered and attached.
   const insetEn = mobileHomeCornerPoint({
     corner: 'bottom-right',
     viewportWidth: 390,
@@ -152,8 +176,10 @@ test('mobileHomeCornerPoint anchors cleanly above WhatsApp with mirrored RTL coo
     birdSize: 84,
     insets: { left: 18, bottom: 34 },
   });
-  assert.equal(insetEn.x, 390 - 84 - 16 - 18);
-  assert.equal(insetAr.x, 16 + 18);
+  const insetVisual = birdVisualRect(insetEn, 84);
+  assert.ok(Math.abs(insetVisual.bottom - (844 - 34 - 48 + 1)) <= 0.02);
   assert.equal(insetEn.y, insetAr.y);
-  assert.equal(insetEn.y, 844 - 84 - (34 + 48 + 12));
+  const centerOffset = DEFAULT_BIRD_VISUAL_ANCHOR.centerX * 84;
+  assert.ok(Math.abs(insetEn.x - ((390 - 16 - 24) - centerOffset)) <= 0.05);
+  assert.ok(Math.abs(insetAr.x - ((16 + 24) - centerOffset)) <= 0.05);
 });

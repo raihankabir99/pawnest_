@@ -7,6 +7,8 @@
  * states, RTL home, wording-free scheduling — are covered by `node --test`.
  */
 
+import { perchedHomePoint } from './birdbot-perch.mjs';
+
 /** Sane defaults for the settings a living bird needs beyond the old model. */
 export const COMPANION_DEFAULTS = Object.freeze({
   defaultCorner: true,
@@ -127,9 +129,9 @@ export function homePointForCorner(input) {
 }
 
 /**
- * Extreme safe home corner for mobile viewports (<= 640px), stacked cleanly
- * above the floating WhatsApp control so the bird stays anchored in the active
- * reading-direction corner without overlapping WhatsApp or disappearing.
+ * Home perch for mobile viewports (<= 640px): the visible bird sits directly
+ * on top of the floating WhatsApp control, centred on it with its feet
+ * touching the button's upper edge, mirrored for RTL and safe-area insets.
  * @param {{
  *   corner?: 'bottom-right' | 'bottom-left',
  *   viewportWidth: number,
@@ -139,7 +141,9 @@ export function homePointForCorner(input) {
  *   sideInset?: number,
  *   whatsappBottom?: number,
  *   whatsappSize?: number,
- *   stackGap?: number,
+ *   touchOverlap?: number,
+ *   visual?: import('./birdbot-perch.mjs').BirdVisualAnchor,
+ *   whatsappRect?: import('./birdbot-perch.mjs').BirdWhatsAppRect | null,
  * }} input
  * @returns {{x: number, y: number}}
  */
@@ -153,26 +157,30 @@ export function mobileHomeCornerPoint(input) {
     sideInset,
     whatsappBottom = 16,
     whatsappSize = 48,
-    stackGap = 12,
+    touchOverlap = 1,
+    visual,
+    whatsappRect,
   } = input || {};
-  const left = corner === 'bottom-left';
-  const width = Math.max(0, finite(viewportWidth, 0));
-  const height = Math.max(0, finite(viewportHeight, 0));
-  const bird = Math.max(0, finite(birdSize, 0));
-  const resolvedSide = Number.isFinite(sideInset)
-    ? Math.max(0, sideInset)
-    : (width <= 380 ? 12 : 16);
-  const safeSide = Math.max(0, finite(left ? insets.left : insets.right, 0));
-  const safeBottom = Math.max(0, finite(insets.bottom, 0));
-  const bottomOffset = Math.max(whatsappBottom, safeBottom) + whatsappSize + stackGap;
-  const x = left
-    ? resolvedSide + safeSide
-    : width - bird - resolvedSide - safeSide;
-  const y = height - bird - bottomOffset;
-  return {
-    x: Math.round(clamp(x, 0, Math.max(0, width - bird))),
-    y: Math.round(clamp(y, 0, Math.max(0, height - bird))),
-  };
+  const rect = whatsappRect ?? (Number.isFinite(sideInset)
+    ? {
+        left: corner === 'bottom-left' ? sideInset : viewportWidth - sideInset - whatsappSize,
+        top: viewportHeight - Math.max(whatsappBottom, finite(insets.bottom, 0)) - whatsappSize,
+        width: whatsappSize,
+        height: whatsappSize,
+      }
+    : undefined);
+  return perchedHomePoint({
+    corner,
+    viewportWidth,
+    viewportHeight,
+    birdSize,
+    insets,
+    visual,
+    whatsappRect: rect,
+    whatsappSize,
+    whatsappBottom,
+    touchOverlap,
+  });
 }
 
 /**

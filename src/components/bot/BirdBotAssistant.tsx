@@ -53,8 +53,12 @@ import {
   shouldReplaceBubble,
 } from '../../lib/birdbot-placement.mjs';
 import {
+  DEFAULT_BIRD_VISUAL_ANCHOR,
+  perchedHomePoint,
+  visualAnchorFromNdc,
+} from '../../lib/birdbot-perch.mjs';
+import {
   birdBlockedReason,
-  homePointForCorner,
   holdUntil,
   intensityDelay,
   isDoubleTap,
@@ -131,6 +135,9 @@ export default function BirdBotAssistant() {
   const previousPathRef = useRef(pathname);
   const gazeTargetRef = useRef({ x: 0, y: 0 });
   const facingRef = useRef(1);
+  // Visible resting silhouette of the model inside its square canvas. Filled
+  // from the loaded GLB; the default matches the shipped asset before load.
+  const visualAnchorRef = useRef(DEFAULT_BIRD_VISUAL_ANCHOR);
   const isFlyingRef = useRef(false);
   // True only for the short anticipation beat before the shell leaves the
   // perch, when the bird is still grounded but already committed to a flight.
@@ -428,7 +435,11 @@ export default function BirdBotAssistant() {
     let y = Math.max(70, window.innerHeight - 196);
     let flight: Flight | null = null;
     let raf = 0;
-    let nextHopAt = performance.now() + 900;
+    // Let the perched default stay calm before autonomous roaming starts.
+    let nextHopAt = performance.now() + Math.max(
+      12000,
+      resolveBirdPolicy(settingsRef.current, companionEnv()).moveIntervalMs,
+    );
     let peekReturnAt = 0;
     let peekActive = false;
     let facing = -1;
@@ -486,7 +497,13 @@ export default function BirdBotAssistant() {
       const rect = element.getBoundingClientRect();
       if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0 || rect.width === 0 || rect.height === 0) return [];
       if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) return [];
-      return [{ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }];
+      return [{
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+        visitBar: Boolean(element.closest('[data-floating-visit="true"]')),
+      }];
     });
     // One measurement per layout change instead of a full getComputedStyle sweep
     // on every flight candidate and every two-second guard tick.
@@ -519,27 +536,56 @@ export default function BirdBotAssistant() {
     const activeCorner = (): ReturnType<typeof resolveBirdPolicy>['corner'] => currentPolicy().corner;
     const layoutViewportWidth = (): number => document.documentElement.clientWidth || window.innerWidth;
     const isMobileCornerAnchored = (): boolean => isMobileViewport(window.innerWidth);
+    // The live WhatsApp button rectangle carries the real RTL, safe-area and
+    // responsive placement; no hardcoded screen-size offsets are needed.
+    const whatsappRect = () => {
+      const button = document.querySelector<HTMLElement>('[data-floating-visit="true"] a[href*="wa.me"]');
+      if (!button) return undefined;
+      const rect = button.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return undefined;
+      return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    };
+    const visualAnchor = () => visualAnchorRef.current ?? DEFAULT_BIRD_VISUAL_ANCHOR;
+    // The floating visit bar (WhatsApp button and the Book a Visit pill that
+    // expands beside it) sits under the bird's transparent foot band, so it is
+    // the designated perch and does not block resting checks. A departing path
+    // ignores only visit-bar controls already under its starting canvas.
+    const pathObstaclesFrom = (from: Point) => visibleControlRects().filter((rect) => (
+      !rect.visitBar || !rectsOverlap(from, size(), [rect], LANDING_CLEARANCE.control)
+    ));
+    // Content already under the resting bird (the hero image behind the home
+    // perch) cannot be avoided by a hop from there; everything else still is.
+    const contentRectsFrom = (from: Point) => visibleContentRects().filter(
+      (rect) => !rectsOverlap(from, size(), [rect], LANDING_CLEARANCE.content),
+    );
     const mobileAnchorPoint = (bird = baseBirdSize()): Point => mobileHomeCornerPoint({
       corner: activeCorner(),
       viewportWidth: layoutViewportWidth(),
       viewportHeight: window.innerHeight,
       birdSize: bird,
       insets,
+      visual: visualAnchor(),
+      whatsappRect: whatsappRect(),
     });
-    const desktopCornerAnchorPoint = (bird = baseBirdSize()): Point => homePointForCorner({
+    const desktopCornerAnchorPoint = (bird = baseBirdSize()): Point => perchedHomePoint({
       corner: activeCorner(),
       viewportWidth: layoutViewportWidth(),
       viewportHeight: window.innerHeight,
       birdSize: bird,
       insets,
-      horizontalPadding: 22,
-      bottomPadding: 88,
+      visual: visualAnchor(),
+      whatsappRect: whatsappRect(),
     });
     const isPointInActiveCornerBand = (point: Point, bird: number, vw: number, corner: ReturnType<typeof activeCorner>): boolean => (
       corner === 'bottom-left' ? point.x + bird <= vw * 0.45 : point.x >= vw * 0.55
     );
     const isControlClear = (point: Point, bird = size()): boolean => (
-      !rectsOverlap(point, bird, visibleControlRects(), LANDING_CLEARANCE.control)
+      !rectsOverlap(
+        point,
+        bird,
+        visibleControlRects().filter((rect) => !rect.visitBar),
+        LANDING_CLEARANCE.control,
+      )
     );
     /** Why a new autonomous move must wait, or null when it may start. */
     const blockedNow = (now: number): string | null => {
@@ -565,11 +611,11 @@ export default function BirdBotAssistant() {
      * off "avoid content" only relaxes the graze margin; a card still blocks a
      * landing, because covering one is never allowed.
      */
-    const landingClear = (point: Point): boolean => {
+    const landingClear = (point: Point, contentRects = visibleContentRects()): boolean => {
       const bird = size();
       const contentClearance = settingsRef.current.avoidContent === false ? 0 : LANDING_CLEARANCE.content;
       return !rectsOverlap(point, bird, visibleControlRects(), LANDING_CLEARANCE.control)
-        && !rectsOverlap(point, bird, visibleContentRects(), contentClearance);
+        && !rectsOverlap(point, bird, contentRects, contentClearance);
     };
     /**
      * Closest clear point on a coarse grid. The search is a pure, unit-tested
@@ -578,13 +624,14 @@ export default function BirdBotAssistant() {
     const nearestClearPoint = (
       requested: Point,
       margins: ReturnType<typeof safeMargins>,
+      contentRects = visibleContentRects(),
     ): Point | null => findNearestClearPoint(requested, {
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
       birdSize: size(),
       margins,
       controlRects: visibleControlRects(),
-      contentRects: visibleContentRects(),
+      contentRects,
     });
     // The CSS size the shell would have at this viewport, before any dense-page
     // pose shrink is applied. Clearing the inline size lets the media queries
@@ -652,15 +699,27 @@ export default function BirdBotAssistant() {
       };
       let perch;
       if (policy.defaultCorner) {
-        perch = findPerch({ ...options, scales: [1] });
-        // Never let a decorative Hero image push the desktop bird horizontally
-        // into the middle of the page: keep it in its active corner band above
-        // WhatsApp whenever that corner is clear of interactive controls.
-        const driftedToMiddle = !isPointInActiveCornerBand(perch.point, bird, vw, policy.corner);
-        if (perch.hidden || driftedToMiddle) {
-          const cornerAnchor = desktopCornerAnchorPoint(bird);
-          if (isControlClear(cornerAnchor, bird)) {
-            perch = { point: cornerAnchor, scale: 1, birdSize: bird, hidden: false };
+        // A legal page-declared perch always wins over the default corner.
+        const declared = preferred
+          .map((candidate) => clampBirdPoint(
+            candidate, vw, window.innerHeight, bird, margins.horizontal, margins.top, margins.bottom,
+          ))
+          .find((candidate) => isLandingClear(candidate, bird, options.controlRects, options.contentRects));
+        if (declared) {
+          perch = { point: declared, scale: 1, birdSize: bird, hidden: false };
+        } else {
+          const regular = findPerch({ ...options, scales: [1] });
+          if (regular.hidden) {
+            // Dense page: no legal spot anywhere, so hide instead of resting on a card.
+            perch = regular;
+          } else {
+            const home = desktopCornerAnchorPoint(bird);
+            // The default home is the exact WhatsApp perch: the visible feet
+            // touch the button's top edge. Another control over that corner
+            // falls back to the legal spot found above.
+            perch = isControlClear(home, bird)
+              ? { point: home, scale: 1, birdSize: bird, hidden: false }
+              : regular;
           }
         }
       } else {
@@ -714,8 +773,8 @@ export default function BirdBotAssistant() {
         if (!candidates.some((candidate) => Math.hypot(candidate.x - point.x, candidate.y - point.y) < 1)) candidates.push(point);
       }
 
-      const obstacles = visibleControlRects();
-      const content = visibleContentRects();
+      const obstacles = pathObstaclesFrom(from);
+      const content = contentRectsFrom(from);
       for (const to of candidates) {
         const dy = to.y - from.y;
         if (verticalDirection && (verticalDirection === 'up' ? dy >= -24 : dy <= 24)) continue;
@@ -735,7 +794,7 @@ export default function BirdBotAssistant() {
       }
       // Nothing tidy worked: find the nearest genuinely empty spot and accept a
       // flight that passes over content (never lands on it).
-      const gridRaw = nearestClearPoint(requested, margins);
+      const gridRaw = nearestClearPoint(requested, margins, content);
       const grid = gridRaw ? clampToCornerZone(gridRaw, activeCorner(), width, height, bird, margins) : null;
       // `nearestClearPoint` may return a least-overlap fallback on a packed
       // page; that is acceptable for a flight path, never for a landing.
@@ -767,6 +826,12 @@ export default function BirdBotAssistant() {
       el.style.left = String(x) + 'px';
       el.style.top = String(y) + 'px';
       el.style.transform = 'translate3d(0, 0, 0)';
+      // Transparent canvas below the feet must not intercept clicks meant for
+      // the WhatsApp button that sits directly below it.
+      const footInset = `${(visualAnchor().feetInset * size()).toFixed(2)}px`;
+      if (el.style.getPropertyValue('--birdbot-foot-inset') !== footInset) {
+        el.style.setProperty('--birdbot-foot-inset', footInset);
+      }
       positionRef.current = { x, y };
     };
     const flyTo = (
@@ -788,8 +853,9 @@ export default function BirdBotAssistant() {
       };
       control = clampToCornerZone(control, activeCorner(), window.innerWidth, window.innerHeight, size(), safeMargins());
       // Never route the bird through a control the visitor may be about to press.
-      const obstacles = visibleControlRects();
-      if (!landingClear(to) || !isBirdPathClear(from, to, control, size(), obstacles, 12)) {
+      const obstacles = pathObstaclesFrom(from);
+      const content = contentRectsFrom(from);
+      if (!landingClear(to, content) || !isBirdPathClear(from, to, control, size(), obstacles, 12)) {
         const safePath = safeFlightTo(from, to, safeMargins());
         if (!safePath) {
           nextHopAt = performance.now() + 2500;
@@ -864,7 +930,7 @@ export default function BirdBotAssistant() {
       const dy = to.y - y;
       const distance = Math.hypot(dx, dy);
       const midpoint = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-      if (distance < 24 || !isBirdPathClear(from, to, midpoint, size(), visibleControlRects(), 12)) {
+      if (distance < 24 || !isBirdPathClear(from, to, midpoint, size(), pathObstaclesFrom(from), 12)) {
         nextHopAt = performance.now() + 2500;
         return;
       }
@@ -1121,17 +1187,18 @@ export default function BirdBotAssistant() {
       // Snap the manual drop to the nearest clear perch: the visitor chooses
       // the area, the safety rules choose the exact pixel.
       const margins = safeMargins();
+      const dropContent = contentRectsFrom({ x: session.birdX, y: session.birdY });
       const targetRaw = findNearestClearPoint({ x, y }, {
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
         birdSize: bird,
         margins,
         controlRects: visibleControlRects(),
-        contentRects: visibleContentRects(),
+        contentRects: dropContent,
         step: Math.max(16, Math.round(bird * 0.2)),
       });
       const target = targetRaw ? clampToCornerZone(targetRaw, activeCorner(), window.innerWidth, window.innerHeight, bird, margins) : null;
-      if (target && isLandingClear(target, bird, visibleControlRects(), visibleContentRects())) {
+      if (target && isLandingClear(target, bird, visibleControlRects(), dropContent)) {
         x = target.x;
         y = target.y;
         place();
@@ -1368,6 +1435,7 @@ export default function BirdBotAssistant() {
       el.style.height = '';
       el.style.transform = '';
       el.style.removeProperty('--bird-facing');
+      el.style.removeProperty('--birdbot-foot-inset');
     };
   }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, chatOpen, showBubble, lang, threeReady, threeFailed]);
 
@@ -1478,13 +1546,74 @@ export default function BirdBotAssistant() {
           const fitScale = 1.72 / maxDimension;
           model.scale.setScalar(fitScale);
           model.position.set(-center.x * fitScale, -center.y * fitScale - 0.03, -center.z * fitScale);
-          model.rotation.y = -0.12;
+          // The GLB's beak and eyes sit on +Z, so zero yaw faces the camera.
+          model.rotation.set(0, 0, 0);
           scene.add(model);
 
           mixer = new THREE.AnimationMixer(model);
           const actions = new Map<string, AnimationAction>();
           for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
           idleAction = actions.get('Idle') ?? actions.values().next().value ?? null;
+          // Measure the visible resting silhouette from the real skinned mesh
+          // and project it through the scene camera. Perch placement uses these
+          // canvas fractions so the feet touch the button at every breakpoint.
+          const measureVisualAnchor = () => {
+            const union = new THREE.Box3();
+            let sampled = false;
+            for (const name of ['Idle', 'FoldedIdle']) {
+              const action = actions.get(name);
+              if (!action) continue;
+              action.reset();
+              action.setEffectiveWeight(1);
+              action.play();
+              const duration = action.getClip().duration || 1;
+              const samples = 8;
+              for (let index = 0; index < samples; index += 1) {
+                mixer?.setTime((duration * index) / samples);
+                model?.updateMatrixWorld(true);
+                model?.traverse((object) => {
+                  const skinned = object as typeof object & {
+                    isSkinnedMesh?: boolean;
+                    skeleton?: { update: () => void };
+                    boundingBox?: unknown;
+                  };
+                  if (!skinned.isSkinnedMesh) return;
+                  skinned.skeleton?.update();
+                  skinned.boundingBox = null;
+                });
+                if (!model) continue;
+                const box = new THREE.Box3().setFromObject(model, true);
+                if (!box.isEmpty()) {
+                  union.union(box);
+                  sampled = true;
+                }
+              }
+              action.stop();
+            }
+            mixer?.stopAllAction();
+            mixer?.setTime(0);
+            if (!sampled || !model) return DEFAULT_BIRD_VISUAL_ANCHOR;
+            model.updateMatrixWorld(true);
+            camera.updateMatrixWorld(true);
+            const corner = new THREE.Vector3();
+            let minX = Number.POSITIVE_INFINITY;
+            let maxX = Number.NEGATIVE_INFINITY;
+            let minY = Number.POSITIVE_INFINITY;
+            let maxY = Number.NEGATIVE_INFINITY;
+            for (const px of [union.min.x, union.max.x]) {
+              for (const py of [union.min.y, union.max.y]) {
+                for (const pz of [union.min.z, union.max.z]) {
+                  corner.set(px, py, pz).project(camera);
+                  if (corner.x < minX) minX = corner.x;
+                  if (corner.x > maxX) maxX = corner.x;
+                  if (corner.y < minY) minY = corner.y;
+                  if (corner.y > maxY) maxY = corner.y;
+                }
+              }
+            }
+            return visualAnchorFromNdc({ minX, maxX, minY, maxY });
+          };
+          visualAnchorRef.current = measureVisualAnchor();
           // Use embedded folded-rest tracks when available; keep the additive
           // offset for older models without a FoldedIdle clip.
           const hasEmbeddedRestFold = actions.has('FoldedIdle');
@@ -1613,11 +1742,18 @@ export default function BirdBotAssistant() {
           };
           requestTrickRef.current = startTrickDemo;
 
-          if (idleAction && !reducedMotionRef.current) {
+          if (idleAction) {
             idleAction.reset();
-            idleAction.setLoop(THREE.LoopRepeat, Infinity);
-            idleAction.clampWhenFinished = false;
             idleAction.play();
+            if (reducedMotionRef.current) {
+              // Static reduced motion freezes the Idle resting pose at frame 0
+              // so the rendered silhouette matches the measured perch anchor.
+              idleAction.setEffectiveWeight(1);
+              mixer.update(0);
+            } else {
+              idleAction.setLoop(THREE.LoopRepeat, Infinity);
+              idleAction.clampWhenFinished = false;
+            }
             activeAction = idleAction;
             activeClipName = 'Idle';
           }
@@ -1736,7 +1872,12 @@ export default function BirdBotAssistant() {
             mixer.update(delta);
             applyWingFold(delta);
             if (model) {
-              const targetY = getBirdFacingYaw(facingRef.current, gazeTargetRef.current.x);
+              // Travel turns follow the flight path; at rest the bird faces the
+              // viewer directly and only glances slightly toward the cursor.
+              const travelling = isFlyingRef.current || isTakingOffRef.current || walkingRef.current;
+              const targetY = travelling
+                ? getBirdFacingYaw(facingRef.current, gazeTargetRef.current.x)
+                : gazeTargetRef.current.x * 0.18;
               const targetX = gazeTargetRef.current.y * 0.14;
               model.rotation.y += (targetY - model.rotation.y) * Math.min(1, delta * 3.2);
               model.rotation.x += (targetX - model.rotation.x) * Math.min(1, delta * 3.2);

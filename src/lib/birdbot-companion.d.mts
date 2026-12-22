@@ -34,7 +34,9 @@ export function mobileHomeCornerPoint(input: {
   sideInset?: number;
   whatsappBottom?: number;
   whatsappSize?: number;
-  stackGap?: number;
+  touchOverlap?: number;
+  visual?: import('./birdbot-perch.mjs').BirdVisualAnchor;
+  whatsappRect?: import('./birdbot-perch.mjs').BirdWhatsAppRect | null;
 }): { x: number; y: number };
 
 export function intensityDelay(

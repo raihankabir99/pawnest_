@@ -1,0 +1,1292 @@
+{
+  "batchId": "pawnest-image-import-2026-12-22",
+  "generatedAt": "2026-12-22T08:14:58.765Z",
+  "sourceFolder": "import-work/pawnest (extracted from pawnest.zip)",
+  "supabaseProjectRef": "cwpiebaodpgyixpgxxpg",
+  "adminOperator": {
+    "email": "rkinfinity.official@gmail.com",
+    "id": "dc6341ee-3077-49ed-9bdd-d93665456934",
+    "role": "admin"
+  },
+  "summary": {
+    "totalSourceImageFiles": 24,
+    "filesInManifest": 24,
+    "uniqueSourceImages": 24,
+    "exactByteDuplicateGroups": [],
+    "productsPlanned": 11,
+    "productsCreatedByThisImport": 11,
+    "productsCreatedThisRun": 0,
+    "productsResumedThisRun": 11,
+    "productsResumed": 11,
+    "productsSkippedAsExistingConflicts": 0,
+    "productsWithImagesComplete": 11,
+    "productImagesUploadedToStorage": 17,
+    "plannedProductImages": 17,
+    "liveAnimalImagesExcluded": 7,
+    "failures": [],
+    "cleanupEvents": []
+  },
+  "categories": {
+    "seededByThisImport": [
+      {
+        "id": "cages-habitats",
+        "name_en": "Cages & Habitats"
+      },
+      {
+        "id": "food-nutrition",
+        "name_en": "Food & Nutrition"
+      },
+      {
+        "id": "toys-enrichment",
+        "name_en": "Toys & Enrichment"
+      },
+      {
+        "id": "accessories",
+        "name_en": "Pet Accessories"
+      }
+    ],
+    "existingStorefrontCategoriesSeededBecauseDbWasEmpty": [
+      {
+        "id": "cages-habitats",
+        "name_en": "Cages & Habitats"
+      },
+      {
+        "id": "food-nutrition",
+        "name_en": "Food & Nutrition"
+      },
+      {
+        "id": "toys-enrichment",
+        "name_en": "Toys & Enrichment"
+      },
+      {
+        "id": "accessories",
+        "name_en": "Pet Accessories"
+      }
+    ],
+    "alreadyExistingSkipped": [
+      {
+        "id": "cages-habitats",
+        "name_en": "Cages & Habitats"
+      },
+      {
+        "id": "food-nutrition",
+        "name_en": "Food & Nutrition"
+      },
+      {
+        "id": "toys-enrichment",
+        "name_en": "Toys & Enrichment"
+      },
+      {
+        "id": "accessories",
+        "name_en": "Pet Accessories"
+      }
+    ],
+    "seededThisRun": [],
+    "note": "The Supabase categories table was empty before this import. Only the four existing PawNest storefront categories needed by these products were inserted through the Admin session on the initial run; later runs found them already present."
+  },
+  "products": {
+    "colourful-bird-seed-cereal-mix": {
+      "id": "colourful-bird-seed-cereal-mix",
+      "sku": "PN-SEED-COLOUR-01",
+      "nameEn": "Colourful Bird Seed & Cereal Mix",
+      "nameAr": "خلطة بذور وحبوب ملونة للطيور",
+      "categoryId": "food-nutrition",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "only_keep_one_product_pack_23f2c12c.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "537b14c3-b6e7-4b44-a170-003e08e4e735",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-bird-seed-cereal-mix/a404cd18-c3ad-4417-b660-770c721e4b25.jpg",
+          "storage_path": "products/colourful-bird-seed-cereal-mix/a404cd18-c3ad-4417-b660-770c721e4b25.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        },
+        {
+          "file": "Create_plain_political_packet_24053201.jpg",
+          "role": "gallery",
+          "status": "already-present",
+          "imageId": "c1066ace-c8dc-4a37-90a7-0916f5c76f8a",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-bird-seed-cereal-mix/8794d810-7756-45a2-ab23-7016ac3045df.jpg",
+          "storage_path": "products/colourful-bird-seed-cereal-mix/8794d810-7756-45a2-ab23-7016ac3045df.jpg",
+          "sort_order": 1,
+          "is_primary": false
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Net weight and full ingredients list",
+        "Origin/manufacturer and any claims to verify",
+        "Photo #1 also shows the plain seed mix; it is used once in this gallery to avoid a duplicate upload"
+      ],
+      "productRowId": "colourful-bird-seed-cereal-mix",
+      "priceSaved": 0
+    },
+    "classic-bird-seed-sunflower-mix": {
+      "id": "classic-bird-seed-sunflower-mix",
+      "sku": "PN-SEED-PLAIN-01",
+      "nameEn": "Classic Bird Seed & Sunflower Mix",
+      "nameAr": "خلطة بذور وعباد الشمس الكلاسيكية للطيور",
+      "categoryId": "food-nutrition",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Keep_right_side_product_pack_7324ee8e.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "3a7675a5-8964-4c2d-9ad9-c39274ccae6a",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/classic-bird-seed-sunflower-mix/f4f5c2de-6fc2-474a-b478-29e62ff0b9dd.jpg",
+          "storage_path": "products/classic-bird-seed-sunflower-mix/f4f5c2de-6fc2-474a-b478-29e62ff0b9dd.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Net weight and full ingredients list",
+        "Origin/manufacturer and any claims to verify"
+      ],
+      "productRowId": "classic-bird-seed-sunflower-mix",
+      "priceSaved": 0
+    },
+    "teal-metal-bird-cage-wood-perches": {
+      "id": "teal-metal-bird-cage-wood-perches",
+      "sku": "PN-CAGE-TEAL-01",
+      "nameEn": "Teal Metal Bird Cage with Wooden Perches",
+      "nameAr": "قفص طيور معدني باللون الأزرق المخضر مع مجاثم خشبية",
+      "categoryId": "cages-habitats",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_bird_cage_f…_3c0d8e94.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "9d051be3-241a-4ef8-94a1-5f81bfea6495",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/teal-metal-bird-cage-wood-perches/63410231-7085-47f8-b953-4e50e6ee8998.jpg",
+          "storage_path": "products/teal-metal-bird-cage-wood-perches/63410231-7085-47f8-b953-4e50e6ee8998.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        },
+        {
+          "file": "Photographing_luxury_bird_cage_f…_814413d0.jpg",
+          "role": "gallery",
+          "status": "already-present",
+          "imageId": "8aebab58-121b-44f9-88a5-55e7a2e2ed40",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/teal-metal-bird-cage-wood-perches/30af269c-f7e5-4da8-9edd-257225b6944a.jpg",
+          "storage_path": "products/teal-metal-bird-cage-wood-perches/30af269c-f7e5-4da8-9edd-257225b6944a.jpg",
+          "sort_order": 1,
+          "is_primary": false
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Confirm whether metal cups or clear feeders are supplied; photos differ",
+        "Dimensions, exact frame material/finish, bar spacing and origin",
+        "Confirm whether the two photos are the same sellable model"
+      ],
+      "productRowId": "teal-metal-bird-cage-wood-perches",
+      "priceSaved": 0
+    },
+    "gold-hooded-bird-cage-water-bottle": {
+      "id": "gold-hooded-bird-cage-water-bottle",
+      "sku": "PN-CAGE-GOLD-HOOD-01",
+      "nameEn": "Gold Bird Cage with White Top Hood & Water Bottle",
+      "nameAr": "قفص طيور ذهبي مع غطاء علوي أبيض وزجاجة ماء",
+      "categoryId": "cages-habitats",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_pet_product_93e165a8.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "1d005bd7-d53f-4dd1-b0a2-dc4700030add",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/gold-hooded-bird-cage-water-bottle/a380b57b-a2de-4ea3-82f6-2d61f5b33e0f.jpg",
+          "storage_path": "products/gold-hooded-bird-cage-water-bottle/a380b57b-a2de-4ea3-82f6-2d61f5b33e0f.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        },
+        {
+          "file": "Photographing_luxury_pet_product_a1c749dc.jpg",
+          "role": "gallery",
+          "status": "already-present",
+          "imageId": "fb97f89c-bf84-4e27-9e6a-e33aa68ae988",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/gold-hooded-bird-cage-water-bottle/24841dc7-fe46-47e9-93ea-28d8f35f1be2.jpg",
+          "storage_path": "products/gold-hooded-bird-cage-water-bottle/24841dc7-fe46-47e9-93ea-28d8f35f1be2.jpg",
+          "sort_order": 1,
+          "is_primary": false
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Confirm whether photos #6 and #8 are the same model (proportions/feeders differ)",
+        "Dimensions, exact frame material/finish and origin",
+        "Confirm function/details of the white top hood"
+      ],
+      "productRowId": "gold-hooded-bird-cage-water-bottle",
+      "priceSaved": 0
+    },
+    "large-dark-grey-play-top-bird-cage": {
+      "id": "large-dark-grey-play-top-bird-cage",
+      "sku": "PN-CAGE-PLAYTOP-01",
+      "nameEn": "Large Dark Grey Play-Top Bird Cage",
+      "nameAr": "قفص طيور كبير داكن مع منطقة لعب علوية",
+      "categoryId": "cages-habitats",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_pet_products_d1edb243.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "9d2dfc29-92cc-4daf-be1f-5f32f0e184f7",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/large-dark-grey-play-top-bird-cage/859a05b8-ccca-4a25-afe5-c3cb3ad3f743.jpg",
+          "storage_path": "products/large-dark-grey-play-top-bird-cage/859a05b8-ccca-4a25-afe5-c3cb3ad3f743.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "External dimensions, bar spacing, exact frame material/finish and origin",
+        "Confirm all included accessories and suitable bird sizes"
+      ],
+      "productRowId": "large-dark-grey-play-top-bird-cage",
+      "priceSaved": 0
+    },
+    "gold-square-bird-cage-wood-perch": {
+      "id": "gold-square-bird-cage-wood-perch",
+      "sku": "PN-CAGE-GOLD-SQ-01",
+      "nameEn": "Gold Square Bird Cage with Wooden Perch",
+      "nameAr": "قفص طيور مربع ذهبي مع مجثم خشبي",
+      "categoryId": "cages-habitats",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "remove_water_from_cage_a2065ba4.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "fad41ebe-28b5-4c06-b128-b69d96463757",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/gold-square-bird-cage-wood-perch/6e7abc3e-0e9e-481f-b598-3e644f3fb543.jpg",
+          "storage_path": "products/gold-square-bird-cage-wood-perch/6e7abc3e-0e9e-481f-b598-3e644f3fb543.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "External dimensions, bar spacing, exact frame material/finish and origin",
+        "Confirm whether this is a separate model from the gold hooded cage"
+      ],
+      "productRowId": "gold-square-bird-cage-wood-perch",
+      "priceSaved": 0
+    },
+    "colourful-wooden-block-hanging-bird-toy": {
+      "id": "colourful-wooden-block-hanging-bird-toy",
+      "sku": "PN-TOY-BLOCK-01",
+      "nameEn": "Colourful Wooden Block Hanging Bird Toy with Bells",
+      "nameAr": "لعبة طيور معلقة من مكعبات خشبية ملونة مع أجراس",
+      "categoryId": "toys-enrichment",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_pet_product…_73845068.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "2550ab4c-3d44-44da-8a82-00620ec079e5",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-wooden-block-hanging-bird-toy/4aaf1fd2-f80a-4a27-9773-1d7ec9a88b05.jpg",
+          "storage_path": "products/colourful-wooden-block-hanging-bird-toy/4aaf1fd2-f80a-4a27-9773-1d7ec9a88b05.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        },
+        {
+          "file": "Photographing_luxury_pet_product…_fd2aca68.jpg",
+          "role": "gallery",
+          "status": "already-present",
+          "imageId": "587c2345-b0f5-4e79-9a48-8c1ad23bb537",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-wooden-block-hanging-bird-toy/fdaea3af-cf29-499c-bbcc-7429b7e254ac.jpg",
+          "storage_path": "products/colourful-wooden-block-hanging-bird-toy/fdaea3af-cf29-499c-bbcc-7429b7e254ac.jpg",
+          "sort_order": 1,
+          "is_primary": false
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Confirm whether photos #16 and #19 show one supplied design, assorted styles, or two separate products",
+        "Dimensions, exact wood type, dye/finish safety and origin"
+      ],
+      "productRowId": "colourful-wooden-block-hanging-bird-toy",
+      "priceSaved": 0
+    },
+    "rectangular-tray-parrot-play-stand": {
+      "id": "rectangular-tray-parrot-play-stand",
+      "sku": "PN-STAND-RECT-01",
+      "nameEn": "Parrot Play Stand with Rectangular Tray & Coconut Toys",
+      "nameAr": "منصة لعب للببغاوات بصينية مستطيلة وألعاب جوز الهند",
+      "categoryId": "cages-habitats",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_pet_product…_a2d43493.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "ef50f2ae-a2aa-4d4b-8cde-eaaa6fa2c070",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/rectangular-tray-parrot-play-stand/6b15257e-8060-43c5-8350-2b7efd85c19f.jpg",
+          "storage_path": "products/rectangular-tray-parrot-play-stand/6b15257e-8060-43c5-8350-2b7efd85c19f.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Confirm the live macaw is not included in the sale",
+        "Dimensions, wood type, finish safety and origin",
+        "Confirm included accessories and whether stand is for indoor use"
+      ],
+      "productRowId": "rectangular-tray-parrot-play-stand",
+      "priceSaved": 0
+    },
+    "round-tray-parrot-play-stand": {
+      "id": "round-tray-parrot-play-stand",
+      "sku": "PN-STAND-ROUND-01",
+      "nameEn": "Parrot Play Stand with Round Tray & Two Bowls",
+      "nameAr": "منصة لعب للببغاوات بصينية دائرية وأوعية اثنتين",
+      "categoryId": "cages-habitats",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_pet_product…_d2082505.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "2f3b88c5-d99e-4540-8b8e-525c314a66d1",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/round-tray-parrot-play-stand/6e31e5c2-f0aa-4263-a853-032443ba53c6.jpg",
+          "storage_path": "products/round-tray-parrot-play-stand/6e31e5c2-f0aa-4263-a853-032443ba53c6.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Confirm the live macaw is not included in the sale",
+        "Dimensions, wood type, finish safety and origin",
+        "Confirm included accessories and whether stand is for indoor use"
+      ],
+      "productRowId": "round-tray-parrot-play-stand",
+      "priceSaved": 0
+    },
+    "engraved-metal-bird-leg-bands": {
+      "id": "engraved-metal-bird-leg-bands",
+      "sku": "PN-BAND-ENGRAVED-01",
+      "nameEn": "Engraved Metal Bird Leg Bands (Custom Numbered)",
+      "nameAr": "حلقات أرجل طيور معدنية محفورة (مرقمة حسب الطلب)",
+      "categoryId": "accessories",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_pet_product_fad0a672.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "b4d8264b-c10d-4d68-b32e-0195b75d6b26",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/engraved-metal-bird-leg-bands/703c063c-b823-4fa4-8e49-8b30b343f18b.jpg",
+          "storage_path": "products/engraved-metal-bird-leg-bands/703c063c-b823-4fa4-8e49-8b30b343f18b.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        },
+        {
+          "file": "Photographing_luxury_pet_product_bbf5b484.jpg",
+          "role": "gallery",
+          "status": "already-present",
+          "imageId": "cee8ca45-6879-46ba-aa9a-d6b5c48d6719",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/engraved-metal-bird-leg-bands/e60d721d-d3e5-4d99-8038-aff935c75cc4.jpg",
+          "storage_path": "products/engraved-metal-bird-leg-bands/e60d721d-d3e5-4d99-8038-aff935c75cc4.jpg",
+          "sort_order": 1,
+          "is_primary": false
+        },
+        {
+          "file": "Product_photographer_editing_pet…_74fc72a4.jpg",
+          "role": "gallery",
+          "status": "already-present",
+          "imageId": "00862bdf-c5a6-4c5b-a44a-00c622a20302",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/engraved-metal-bird-leg-bands/b8626e83-b299-4fcf-bb0f-e1db96fd589c.jpg",
+          "storage_path": "products/engraved-metal-bird-leg-bands/b8626e83-b299-4fcf-bb0f-e1db96fd589c.jpg",
+          "sort_order": 2,
+          "is_primary": false
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Pack quantity (single ring or set)",
+        "Available diameters/sizes and species fit",
+        "Exact material, engraving options, origin/manufacturer",
+        "Confirm the Arabic wording is correct for your business and whether custom text is offered"
+      ],
+      "productRowId": "engraved-metal-bird-leg-bands",
+      "priceSaved": 0
+    },
+    "royal-canin-kitten-dry-food-4kg": {
+      "id": "royal-canin-kitten-dry-food-4kg",
+      "sku": "PN-FOOD-RC-KITTEN-4KG",
+      "nameEn": "Royal Canin Kitten Dry Food 4 kg",
+      "nameAr": "طعام جاف للقطط الصغيرة رويال كانين 4 كجم",
+      "categoryId": "food-nutrition",
+      "status": "draft",
+      "result": "draft-ready-for-owner-review",
+      "createdThisRun": false,
+      "warnings": [],
+      "failures": [],
+      "images": [
+        {
+          "file": "Photographing_luxury_pet_product_9734c0a1.jpg",
+          "role": "primary",
+          "status": "already-present",
+          "imageId": "eb291575-fd0b-4b4d-802f-75d1db997a4f",
+          "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/royal-canin-kitten-dry-food-4kg/3a65346f-a761-4ab4-80c5-da9590293695.jpg",
+          "storage_path": "products/royal-canin-kitten-dry-food-4kg/3a65346f-a761-4ab4-80c5-da9590293695.jpg",
+          "sort_order": 0,
+          "is_primary": true
+        }
+      ],
+      "ownerInput": [
+        "Actual price (saved as 0 in Draft)",
+        "Actual stock quantity",
+        "Confirm product authenticity, importer/supplier, batch details and expiry",
+        "Confirm all pack/label claims and nutrition information from the physical pack",
+        "Confirm this cat product belongs in the PawNest catalogue and its species filters"
+      ],
+      "productRowId": "royal-canin-kitten-dry-food-4kg",
+      "priceSaved": 0
+    }
+  },
+  "files": [
+    {
+      "filename": "only_keep_one_product_pack_23f2c12c.jpg",
+      "sha256": "b816ebf9e81acbc355365991ea7f3e8e9fbe93e14eeb8b3fd936585617c4c869",
+      "bytes": 651005,
+      "assignedProductId": "colourful-bird-seed-cereal-mix",
+      "plannedProductId": "colourful-bird-seed-cereal-mix",
+      "assignedProductName": "Colourful Bird Seed & Cereal Mix",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "537b14c3-b6e7-4b44-a170-003e08e4e735",
+      "storagePath": "products/colourful-bird-seed-cereal-mix/a404cd18-c3ad-4417-b660-770c721e4b25.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-bird-seed-cereal-mix/a404cd18-c3ad-4417-b660-770c721e4b25.jpg",
+      "error": null
+    },
+    {
+      "filename": "Create_plain_political_packet_24053201.jpg",
+      "sha256": "4153852bc5c9b0e93cb1ae37b6e2dfa6e1481e70485e0270ce048cff3cd09c0e",
+      "bytes": 697994,
+      "assignedProductId": "colourful-bird-seed-cereal-mix",
+      "plannedProductId": "colourful-bird-seed-cereal-mix",
+      "assignedProductName": "Colourful Bird Seed & Cereal Mix",
+      "role": "gallery",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "c1066ace-c8dc-4a37-90a7-0916f5c76f8a",
+      "storagePath": "products/colourful-bird-seed-cereal-mix/8794d810-7756-45a2-ab23-7016ac3045df.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-bird-seed-cereal-mix/8794d810-7756-45a2-ab23-7016ac3045df.jpg",
+      "error": null
+    },
+    {
+      "filename": "Keep_right_side_product_pack_7324ee8e.jpg",
+      "sha256": "79118f1a52092d0d69d8fae48f0f47d6389cd518dcdf2498110882dfe3eb8ee7",
+      "bytes": 634048,
+      "assignedProductId": "classic-bird-seed-sunflower-mix",
+      "plannedProductId": "classic-bird-seed-sunflower-mix",
+      "assignedProductName": "Classic Bird Seed & Sunflower Mix",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "3a7675a5-8964-4c2d-9ad9-c39274ccae6a",
+      "storagePath": "products/classic-bird-seed-sunflower-mix/f4f5c2de-6fc2-474a-b478-29e62ff0b9dd.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/classic-bird-seed-sunflower-mix/f4f5c2de-6fc2-474a-b478-29e62ff0b9dd.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_bird_cage_f…_3c0d8e94.jpg",
+      "sha256": "e4348d117fa4a38b76552f9d4c4ac8dc09e104c9a002fc302d685317e16461e9",
+      "bytes": 673694,
+      "assignedProductId": "teal-metal-bird-cage-wood-perches",
+      "plannedProductId": "teal-metal-bird-cage-wood-perches",
+      "assignedProductName": "Teal Metal Bird Cage with Wooden Perches",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "9d051be3-241a-4ef8-94a1-5f81bfea6495",
+      "storagePath": "products/teal-metal-bird-cage-wood-perches/63410231-7085-47f8-b953-4e50e6ee8998.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/teal-metal-bird-cage-wood-perches/63410231-7085-47f8-b953-4e50e6ee8998.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_bird_cage_f…_814413d0.jpg",
+      "sha256": "feda830e3addb3f933cac240bbf0f74380f8a6177526ab12beab80c7deadeb89",
+      "bytes": 657139,
+      "assignedProductId": "teal-metal-bird-cage-wood-perches",
+      "plannedProductId": "teal-metal-bird-cage-wood-perches",
+      "assignedProductName": "Teal Metal Bird Cage with Wooden Perches",
+      "role": "gallery",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "8aebab58-121b-44f9-88a5-55e7a2e2ed40",
+      "storagePath": "products/teal-metal-bird-cage-wood-perches/30af269c-f7e5-4da8-9edd-257225b6944a.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/teal-metal-bird-cage-wood-perches/30af269c-f7e5-4da8-9edd-257225b6944a.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_93e165a8.jpg",
+      "sha256": "7b3b12fa7e0179affc8286c2aadbe5f73fb62209d66a945e0e0aa3a7ac3b5055",
+      "bytes": 487015,
+      "assignedProductId": "gold-hooded-bird-cage-water-bottle",
+      "plannedProductId": "gold-hooded-bird-cage-water-bottle",
+      "assignedProductName": "Gold Bird Cage with White Top Hood & Water Bottle",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "1d005bd7-d53f-4dd1-b0a2-dc4700030add",
+      "storagePath": "products/gold-hooded-bird-cage-water-bottle/a380b57b-a2de-4ea3-82f6-2d61f5b33e0f.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/gold-hooded-bird-cage-water-bottle/a380b57b-a2de-4ea3-82f6-2d61f5b33e0f.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_a1c749dc.jpg",
+      "sha256": "dde5a4d297faf5b18631f9d7c1b6cc0b5d190afc6b036d35350ba370d741834e",
+      "bytes": 504698,
+      "assignedProductId": "gold-hooded-bird-cage-water-bottle",
+      "plannedProductId": "gold-hooded-bird-cage-water-bottle",
+      "assignedProductName": "Gold Bird Cage with White Top Hood & Water Bottle",
+      "role": "gallery",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "fb97f89c-bf84-4e27-9e6a-e33aa68ae988",
+      "storagePath": "products/gold-hooded-bird-cage-water-bottle/24841dc7-fe46-47e9-93ea-28d8f35f1be2.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/gold-hooded-bird-cage-water-bottle/24841dc7-fe46-47e9-93ea-28d8f35f1be2.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_products_d1edb243.jpg",
+      "sha256": "96bd69977ecb0282743fcfa8aee8ab6ae46137157458646768133aa417e933f2",
+      "bytes": 690634,
+      "assignedProductId": "large-dark-grey-play-top-bird-cage",
+      "plannedProductId": "large-dark-grey-play-top-bird-cage",
+      "assignedProductName": "Large Dark Grey Play-Top Bird Cage",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "9d2dfc29-92cc-4daf-be1f-5f32f0e184f7",
+      "storagePath": "products/large-dark-grey-play-top-bird-cage/859a05b8-ccca-4a25-afe5-c3cb3ad3f743.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/large-dark-grey-play-top-bird-cage/859a05b8-ccca-4a25-afe5-c3cb3ad3f743.jpg",
+      "error": null
+    },
+    {
+      "filename": "remove_water_from_cage_a2065ba4.jpg",
+      "sha256": "42bea132e5951dde152bc2ecd515d59a2a46ff10b0b6b938a15695ef3256fca2",
+      "bytes": 567274,
+      "assignedProductId": "gold-square-bird-cage-wood-perch",
+      "plannedProductId": "gold-square-bird-cage-wood-perch",
+      "assignedProductName": "Gold Square Bird Cage with Wooden Perch",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "fad41ebe-28b5-4c06-b128-b69d96463757",
+      "storagePath": "products/gold-square-bird-cage-wood-perch/6e7abc3e-0e9e-481f-b598-3e644f3fb543.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/gold-square-bird-cage-wood-perch/6e7abc3e-0e9e-481f-b598-3e644f3fb543.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product…_73845068.jpg",
+      "sha256": "79ae8cbf869b0f98146e529fa29c150f9ed0bee9fefa0a0c7b193ed5e69a2500",
+      "bytes": 512512,
+      "assignedProductId": "colourful-wooden-block-hanging-bird-toy",
+      "plannedProductId": "colourful-wooden-block-hanging-bird-toy",
+      "assignedProductName": "Colourful Wooden Block Hanging Bird Toy with Bells",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "2550ab4c-3d44-44da-8a82-00620ec079e5",
+      "storagePath": "products/colourful-wooden-block-hanging-bird-toy/4aaf1fd2-f80a-4a27-9773-1d7ec9a88b05.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-wooden-block-hanging-bird-toy/4aaf1fd2-f80a-4a27-9773-1d7ec9a88b05.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product…_fd2aca68.jpg",
+      "sha256": "c2577394aa261e72df876609cfb74d70f398d502f0892aedcc88ff2405c68e43",
+      "bytes": 511498,
+      "assignedProductId": "colourful-wooden-block-hanging-bird-toy",
+      "plannedProductId": "colourful-wooden-block-hanging-bird-toy",
+      "assignedProductName": "Colourful Wooden Block Hanging Bird Toy with Bells",
+      "role": "gallery",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "587c2345-b0f5-4e79-9a48-8c1ad23bb537",
+      "storagePath": "products/colourful-wooden-block-hanging-bird-toy/fdaea3af-cf29-499c-bbcc-7429b7e254ac.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/colourful-wooden-block-hanging-bird-toy/fdaea3af-cf29-499c-bbcc-7429b7e254ac.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product…_a2d43493.jpg",
+      "sha256": "419a6a378abdc7fc6ed3697926e7fec2408718f0744f70a0af0768378a44c527",
+      "bytes": 559021,
+      "assignedProductId": "rectangular-tray-parrot-play-stand",
+      "plannedProductId": "rectangular-tray-parrot-play-stand",
+      "assignedProductName": "Parrot Play Stand with Rectangular Tray & Coconut Toys",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "ef50f2ae-a2aa-4d4b-8cde-eaaa6fa2c070",
+      "storagePath": "products/rectangular-tray-parrot-play-stand/6b15257e-8060-43c5-8350-2b7efd85c19f.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/rectangular-tray-parrot-play-stand/6b15257e-8060-43c5-8350-2b7efd85c19f.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product…_d2082505.jpg",
+      "sha256": "ad96073c9373e5cad7f8232b88652a24d28fff3d33527a7c44d3d0fe99ead01d",
+      "bytes": 605870,
+      "assignedProductId": "round-tray-parrot-play-stand",
+      "plannedProductId": "round-tray-parrot-play-stand",
+      "assignedProductName": "Parrot Play Stand with Round Tray & Two Bowls",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "2f3b88c5-d99e-4540-8b8e-525c314a66d1",
+      "storagePath": "products/round-tray-parrot-play-stand/6e31e5c2-f0aa-4263-a853-032443ba53c6.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/round-tray-parrot-play-stand/6e31e5c2-f0aa-4263-a853-032443ba53c6.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_fad0a672.jpg",
+      "sha256": "5a2fdc950cfe3c479ab41c45ebebb6fab0a70f12852492097fa74cfbc4ac7698",
+      "bytes": 368897,
+      "assignedProductId": "engraved-metal-bird-leg-bands",
+      "plannedProductId": "engraved-metal-bird-leg-bands",
+      "assignedProductName": "Engraved Metal Bird Leg Bands (Custom Numbered)",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "b4d8264b-c10d-4d68-b32e-0195b75d6b26",
+      "storagePath": "products/engraved-metal-bird-leg-bands/703c063c-b823-4fa4-8e49-8b30b343f18b.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/engraved-metal-bird-leg-bands/703c063c-b823-4fa4-8e49-8b30b343f18b.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_bbf5b484.jpg",
+      "sha256": "134cd374bd334cb11a4172260ebcd2b42f18a6dfaed274f7306b6eddce77b25f",
+      "bytes": 374822,
+      "assignedProductId": "engraved-metal-bird-leg-bands",
+      "plannedProductId": "engraved-metal-bird-leg-bands",
+      "assignedProductName": "Engraved Metal Bird Leg Bands (Custom Numbered)",
+      "role": "gallery",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "cee8ca45-6879-46ba-aa9a-d6b5c48d6719",
+      "storagePath": "products/engraved-metal-bird-leg-bands/e60d721d-d3e5-4d99-8038-aff935c75cc4.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/engraved-metal-bird-leg-bands/e60d721d-d3e5-4d99-8038-aff935c75cc4.jpg",
+      "error": null
+    },
+    {
+      "filename": "Product_photographer_editing_pet…_74fc72a4.jpg",
+      "sha256": "c63b42c2552c9aafd51fbc6f57ad72e4106353b16a8f6228a36609a2df01c7eb",
+      "bytes": 588182,
+      "assignedProductId": "engraved-metal-bird-leg-bands",
+      "plannedProductId": "engraved-metal-bird-leg-bands",
+      "assignedProductName": "Engraved Metal Bird Leg Bands (Custom Numbered)",
+      "role": "gallery",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "00862bdf-c5a6-4c5b-a44a-00c622a20302",
+      "storagePath": "products/engraved-metal-bird-leg-bands/b8626e83-b299-4fcf-bb0f-e1db96fd589c.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/engraved-metal-bird-leg-bands/b8626e83-b299-4fcf-bb0f-e1db96fd589c.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_9734c0a1.jpg",
+      "sha256": "7a56ec36f47e5f7ca5c3ae14be1e2c20423385eaad902d7c52127bdd8ec18bb3",
+      "bytes": 513096,
+      "assignedProductId": "royal-canin-kitten-dry-food-4kg",
+      "plannedProductId": "royal-canin-kitten-dry-food-4kg",
+      "assignedProductName": "Royal Canin Kitten Dry Food 4 kg",
+      "role": "primary",
+      "status": "uploaded",
+      "presentBeforeThisRun": true,
+      "productImageId": "eb291575-fd0b-4b4d-802f-75d1db997a4f",
+      "storagePath": "products/royal-canin-kitten-dry-food-4kg/3a65346f-a761-4ab4-80c5-da9590293695.jpg",
+      "url": "https://cwpiebaodpgyixpgxxpg.supabase.co/storage/v1/object/public/catalog-images/products/royal-canin-kitten-dry-food-4kg/3a65346f-a761-4ab4-80c5-da9590293695.jpg",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_09b06a97.jpg",
+      "sha256": "823983c0e124b8fb671d124c77b3413cb3594b1df86f81e023d992509491eb6a",
+      "bytes": 496183,
+      "assignedProductId": null,
+      "plannedProductId": null,
+      "assignedProductName": null,
+      "role": "excluded",
+      "status": "excluded-owner-confirmation",
+      "productImageId": null,
+      "storagePath": null,
+      "url": null,
+      "observed": "Live African grey parrot on a branch (three photos of the same bird type)",
+      "note": "Live animal; not created as a product. Owner must confirm whether sale of live birds is offered and provide any required permits/health documentation.",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_c9ce3bb0.jpg",
+      "sha256": "6f04efaf8b86b1375b04db04eb9c364452119054fa8c56c8965cac81fdb7e0c3",
+      "bytes": 562624,
+      "assignedProductId": null,
+      "plannedProductId": null,
+      "assignedProductName": null,
+      "role": "excluded",
+      "status": "excluded-owner-confirmation",
+      "productImageId": null,
+      "storagePath": null,
+      "url": null,
+      "observed": "Live African grey parrot on a branch (three photos of the same bird type)",
+      "note": "Live animal; not created as a product. Owner must confirm whether sale of live birds is offered and provide any required permits/health documentation.",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_products_aa76aa6f.jpg",
+      "sha256": "7e428f7f2103eb634a095dd873d650f1e37500cc3621f9bf2bb3593bf6b5b98d",
+      "bytes": 544356,
+      "assignedProductId": null,
+      "plannedProductId": null,
+      "assignedProductName": null,
+      "role": "excluded",
+      "status": "excluded-owner-confirmation",
+      "productImageId": null,
+      "storagePath": null,
+      "url": null,
+      "observed": "Live African grey parrot on a branch (three photos of the same bird type)",
+      "note": "Live animal; not created as a product. Owner must confirm whether sale of live birds is offered and provide any required permits/health documentation.",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_product_e634e245.jpg",
+      "sha256": "16fcc815f4c5f935ff3b3acf0aa6857c25f96ba8bf274d86c524806907c0c93f",
+      "bytes": 497120,
+      "assignedProductId": null,
+      "plannedProductId": null,
+      "assignedProductName": null,
+      "role": "excluded",
+      "status": "excluded-owner-confirmation",
+      "productImageId": null,
+      "storagePath": null,
+      "url": null,
+      "observed": "Live yellow canary on a branch",
+      "note": "Live animal; not created as a product. Owner confirmation required.",
+      "error": null
+    },
+    {
+      "filename": "Photographing_luxury_pet_products_59d7aebb.jpg",
+      "sha256": "c7153bbc7c2893b8f3cf5d13c9137e27212fda14c5bc6fc24c27f930497f9450",
+      "bytes": 528870,
+      "assignedProductId": null,
+      "plannedProductId": null,
+      "assignedProductName": null,
+      "role": "excluded",
+      "status": "excluded-owner-confirmation",
+      "productImageId": null,
+      "storagePath": null,
+      "url": null,
+      "observed": "Live white cockatoo with pale yellow crest on a branch",
+      "note": "Live animal; exact species and sale intent need owner confirmation.",
+      "error": null
+    },
+    {
+      "filename": "Product_photographer_editing_pet…_db3ba598.jpg",
+      "sha256": "12a5416fb49ff937d26e1a03a6a69328ad028e7dba02e2db5727fa516df384bb",
+      "bytes": 505795,
+      "assignedProductId": null,
+      "plannedProductId": null,
+      "assignedProductName": null,
+      "role": "excluded",
+      "status": "excluded-owner-confirmation",
+      "productImageId": null,
+      "storagePath": null,
+      "url": null,
+      "observed": "Live green parrot with blue and yellow markings on a branch",
+      "note": "Live animal; exact species and sale intent need owner confirmation.",
+      "error": null
+    },
+    {
+      "filename": "Product_photography_retouching_i…_9bb8a72f.jpg",
+      "sha256": "84572637ddad520a29b980267af3a1ea9ad25319f861d57eaaf41cb1031e9def",
+      "bytes": 556267,
+      "assignedProductId": null,
+      "plannedProductId": null,
+      "assignedProductName": null,
+      "role": "excluded",
+      "status": "excluded-owner-confirmation",
+      "productImageId": null,
+      "storagePath": null,
+      "url": null,
+      "observed": "Live green parakeet with red beak on a branch",
+      "note": "Live animal; exact species and sale intent need owner confirmation.",
+      "error": null
+    }
+  ],
+  "liveAnimalReview": [
+    {
+      "files": [
+        "Photographing_luxury_pet_product_09b06a97.jpg",
+        "Photographing_luxury_pet_product_c9ce3bb0.jpg",
+        "Photographing_luxury_pet_products_aa76aa6f.jpg"
+      ],
+      "observed": "Live African grey parrot on a branch (three photos of the same bird type)",
+      "status": "excluded-owner-confirmation",
+      "reason": "Live animal; not created as a product. Owner must confirm whether sale of live birds is offered and provide any required permits/health documentation."
+    },
+    {
+      "files": [
+        "Photographing_luxury_pet_product_e634e245.jpg"
+      ],
+      "observed": "Live yellow canary on a branch",
+      "status": "excluded-owner-confirmation",
+      "reason": "Live animal; not created as a product. Owner confirmation required."
+    },
+    {
+      "files": [
+        "Photographing_luxury_pet_products_59d7aebb.jpg"
+      ],
+      "observed": "Live white cockatoo with pale yellow crest on a branch",
+      "status": "excluded-owner-confirmation",
+      "reason": "Live animal; exact species and sale intent need owner confirmation."
+    },
+    {
+      "files": [
+        "Product_photographer_editing_pet…_db3ba598.jpg"
+      ],
+      "observed": "Live green parrot with blue and yellow markings on a branch",
+      "status": "excluded-owner-confirmation",
+      "reason": "Live animal; exact species and sale intent need owner confirmation."
+    },
+    {
+      "files": [
+        "Product_photography_retouching_i…_9bb8a72f.jpg"
+      ],
+      "observed": "Live green parakeet with red beak on a branch",
+      "status": "excluded-owner-confirmation",
+      "reason": "Live animal; exact species and sale intent need owner confirmation."
+    }
+  ],
+  "verification": {
+    "checkedAt": "2026-12-22T08:14:58.740Z",
+    "productsInPlan": 11,
+    "productsInDb": 11,
+    "allProductsDraft": true,
+    "allPricesZeroPlaceholder": true,
+    "noActiveProductsFromBatch": true,
+    "productImagesInDb": 17,
+    "expectedProductImages": 17,
+    "allImagesPublicReachable": true,
+    "publicHeadFailures": [],
+    "primaryCategoryLinks": 11,
+    "allCategoriesLinkedPrimary": true,
+    "imagesVisibleInGalleryFalse": true,
+    "inventoryRowsForImportedProducts": 0,
+    "productChecks": [
+      {
+        "id": "colourful-bird-seed-cereal-mix",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "food-nutrition",
+        "imageCount": 2,
+        "expectedImageCount": 2,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 4,
+        "imageStorage": [
+          {
+            "id": "537b14c3-b6e7-4b44-a170-003e08e4e735",
+            "storage_path": "products/colourful-bird-seed-cereal-mix/a404cd18-c3ad-4417-b660-770c721e4b25.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          },
+          {
+            "id": "c1066ace-c8dc-4a37-90a7-0916f5c76f8a",
+            "storage_path": "products/colourful-bird-seed-cereal-mix/8794d810-7756-45a2-ab23-7016ac3045df.jpg",
+            "is_primary": false,
+            "sort_order": 1
+          }
+        ]
+      },
+      {
+        "id": "classic-bird-seed-sunflower-mix",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "food-nutrition",
+        "imageCount": 1,
+        "expectedImageCount": 1,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 4,
+        "imageStorage": [
+          {
+            "id": "3a7675a5-8964-4c2d-9ad9-c39274ccae6a",
+            "storage_path": "products/classic-bird-seed-sunflower-mix/f4f5c2de-6fc2-474a-b478-29e62ff0b9dd.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          }
+        ]
+      },
+      {
+        "id": "teal-metal-bird-cage-wood-perches",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "cages-habitats",
+        "imageCount": 2,
+        "expectedImageCount": 2,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 5,
+        "imageStorage": [
+          {
+            "id": "9d051be3-241a-4ef8-94a1-5f81bfea6495",
+            "storage_path": "products/teal-metal-bird-cage-wood-perches/63410231-7085-47f8-b953-4e50e6ee8998.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          },
+          {
+            "id": "8aebab58-121b-44f9-88a5-55e7a2e2ed40",
+            "storage_path": "products/teal-metal-bird-cage-wood-perches/30af269c-f7e5-4da8-9edd-257225b6944a.jpg",
+            "is_primary": false,
+            "sort_order": 1
+          }
+        ]
+      },
+      {
+        "id": "gold-hooded-bird-cage-water-bottle",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "cages-habitats",
+        "imageCount": 2,
+        "expectedImageCount": 2,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 5,
+        "imageStorage": [
+          {
+            "id": "1d005bd7-d53f-4dd1-b0a2-dc4700030add",
+            "storage_path": "products/gold-hooded-bird-cage-water-bottle/a380b57b-a2de-4ea3-82f6-2d61f5b33e0f.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          },
+          {
+            "id": "fb97f89c-bf84-4e27-9e6a-e33aa68ae988",
+            "storage_path": "products/gold-hooded-bird-cage-water-bottle/24841dc7-fe46-47e9-93ea-28d8f35f1be2.jpg",
+            "is_primary": false,
+            "sort_order": 1
+          }
+        ]
+      },
+      {
+        "id": "large-dark-grey-play-top-bird-cage",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "cages-habitats",
+        "imageCount": 1,
+        "expectedImageCount": 1,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 5,
+        "imageStorage": [
+          {
+            "id": "9d2dfc29-92cc-4daf-be1f-5f32f0e184f7",
+            "storage_path": "products/large-dark-grey-play-top-bird-cage/859a05b8-ccca-4a25-afe5-c3cb3ad3f743.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          }
+        ]
+      },
+      {
+        "id": "gold-square-bird-cage-wood-perch",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "cages-habitats",
+        "imageCount": 1,
+        "expectedImageCount": 1,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 5,
+        "imageStorage": [
+          {
+            "id": "fad41ebe-28b5-4c06-b128-b69d96463757",
+            "storage_path": "products/gold-square-bird-cage-wood-perch/6e7abc3e-0e9e-481f-b598-3e644f3fb543.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          }
+        ]
+      },
+      {
+        "id": "colourful-wooden-block-hanging-bird-toy",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "toys-enrichment",
+        "imageCount": 2,
+        "expectedImageCount": 2,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 4,
+        "imageStorage": [
+          {
+            "id": "2550ab4c-3d44-44da-8a82-00620ec079e5",
+            "storage_path": "products/colourful-wooden-block-hanging-bird-toy/4aaf1fd2-f80a-4a27-9773-1d7ec9a88b05.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          },
+          {
+            "id": "587c2345-b0f5-4e79-9a48-8c1ad23bb537",
+            "storage_path": "products/colourful-wooden-block-hanging-bird-toy/fdaea3af-cf29-499c-bbcc-7429b7e254ac.jpg",
+            "is_primary": false,
+            "sort_order": 1
+          }
+        ]
+      },
+      {
+        "id": "rectangular-tray-parrot-play-stand",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "cages-habitats",
+        "imageCount": 1,
+        "expectedImageCount": 1,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 5,
+        "imageStorage": [
+          {
+            "id": "ef50f2ae-a2aa-4d4b-8cde-eaaa6fa2c070",
+            "storage_path": "products/rectangular-tray-parrot-play-stand/6b15257e-8060-43c5-8350-2b7efd85c19f.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          }
+        ]
+      },
+      {
+        "id": "round-tray-parrot-play-stand",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "cages-habitats",
+        "imageCount": 1,
+        "expectedImageCount": 1,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 5,
+        "imageStorage": [
+          {
+            "id": "2f3b88c5-d99e-4540-8b8e-525c314a66d1",
+            "storage_path": "products/round-tray-parrot-play-stand/6e31e5c2-f0aa-4263-a853-032443ba53c6.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          }
+        ]
+      },
+      {
+        "id": "engraved-metal-bird-leg-bands",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "accessories",
+        "imageCount": 3,
+        "expectedImageCount": 3,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 6,
+        "imageStorage": [
+          {
+            "id": "b4d8264b-c10d-4d68-b32e-0195b75d6b26",
+            "storage_path": "products/engraved-metal-bird-leg-bands/703c063c-b823-4fa4-8e49-8b30b343f18b.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          },
+          {
+            "id": "cee8ca45-6879-46ba-aa9a-d6b5c48d6719",
+            "storage_path": "products/engraved-metal-bird-leg-bands/e60d721d-d3e5-4d99-8038-aff935c75cc4.jpg",
+            "is_primary": false,
+            "sort_order": 1
+          },
+          {
+            "id": "00862bdf-c5a6-4c5b-a44a-00c622a20302",
+            "storage_path": "products/engraved-metal-bird-leg-bands/b8626e83-b299-4fcf-bb0f-e1db96fd589c.jpg",
+            "is_primary": false,
+            "sort_order": 2
+          }
+        ]
+      },
+      {
+        "id": "royal-canin-kitten-dry-food-4kg",
+        "exists": true,
+        "status": "draft",
+        "regularPrice": 0,
+        "isDraft": true,
+        "priceIsZeroPlaceholder": true,
+        "categoryLinked": true,
+        "primaryCategory": "food-nutrition",
+        "imageCount": 1,
+        "expectedImageCount": 1,
+        "primaryImageCount": 1,
+        "allImagesVisibleInGalleryFalse": true,
+        "seoTitleEnSet": true,
+        "seoTitleArSet": true,
+        "seoDescEnSet": true,
+        "seoDescArSet": true,
+        "specsCount": 6,
+        "imageStorage": [
+          {
+            "id": "eb291575-fd0b-4b4d-802f-75d1db997a4f",
+            "storage_path": "products/royal-canin-kitten-dry-food-4kg/3a65346f-a761-4ab4-80c5-da9590293695.jpg",
+            "is_primary": true,
+            "sort_order": 0
+          }
+        ]
+      }
+    ],
+    "seededCategories": [],
+    "skippedCategories": [
+      {
+        "id": "cages-habitats",
+        "name_en": "Cages & Habitats"
+      },
+      {
+        "id": "food-nutrition",
+        "name_en": "Food & Nutrition"
+      },
+      {
+        "id": "toys-enrichment",
+        "name_en": "Toys & Enrichment"
+      },
+      {
+        "id": "accessories",
+        "name_en": "Pet Accessories"
+      }
+    ]
+  }
+}

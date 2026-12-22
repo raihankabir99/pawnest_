@@ -12,16 +12,34 @@
     --floating-corner-inset-desktop: 1.5rem;
     --floating-whatsapp-size: 3rem;
     --floating-stack-gap: 0.75rem;
+    /* Launcher canvas size and the visual silhouette fractions measured from
+       the GLB (see src/lib/birdbot-perch.mjs). Runtime overrides the exact
+       pixels; these tokens keep first paint and static reduced-motion exact. */
+    --birdbot-size: 84px;
+    --birdbot-visual-feet-fraction: 0.111532;
+    /* The visible silhouette sits slightly right of the canvas centre. In LTR
+       that shifts the canvas end inset outward; RTL mirrors the sign below. */
+    --birdbot-visual-center-x-fraction: 0.0098945;
+    --birdbot-foot-inset: calc(var(--birdbot-size) * var(--birdbot-visual-feet-fraction));
+    /* Canvas bottom sits at the WhatsApp top plus the transparent foot strip
+       minus the same 1px contact overlap the runtime perch uses, so the feet
+       touch the button's upper edge with no gap in fallback and static mode. */
     --birdbot-mobile-bottom: calc(
       max(var(--floating-corner-inset), env(safe-area-inset-bottom, 0px))
       + var(--floating-whatsapp-size)
-      + var(--floating-stack-gap)
+      - var(--birdbot-foot-inset)
+      - 1px
     );
     --birdbot-desktop-bottom: calc(
       max(var(--floating-corner-inset), env(safe-area-inset-bottom, 0px))
       + var(--floating-whatsapp-size)
-      + 1.5rem
+      - var(--birdbot-foot-inset)
+      - 1px
     );
+  }
+
+  :root[dir='rtl'] {
+    --birdbot-visual-center-x-fraction: -0.0098945;
   }
 
   * {
@@ -907,14 +925,19 @@ input[type='range'].range-gold::-moz-range-thumb {
    can render into its canvas; it stays invisible until the model is ready. */
 .birdbot-launcher {
   position: fixed;
-  inset-inline-end: var(--floating-corner-inset);
+  /* Centre the visible silhouette on the WhatsApp button's centre. */
+  inset-inline-end: calc(
+    var(--floating-corner-inset)
+    + (var(--floating-whatsapp-size) - var(--birdbot-size)) / 2
+    + var(--birdbot-size) * var(--birdbot-visual-center-x-fraction)
+  );
   bottom: max(
     var(--birdbot-mobile-bottom),
     calc(var(--visit-bar-height, 0px) + var(--floating-stack-gap))
   );
   z-index: 42;
-  width: 84px;
-  height: 84px;
+  width: var(--birdbot-size);
+  height: var(--birdbot-size);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -956,6 +979,9 @@ input[type='range'].range-gold::-moz-range-thumb {
   /* The shell is a drag handle: a touch that starts on it moves the bird, not
      the page. Clicks and the long-press trick still work. */
   touch-action: none;
+  /* Transparent pixels below the feet sit over the WhatsApp button; clip them
+     from hit testing so the button underneath stays clickable. */
+  clip-path: inset(0 0 calc(var(--birdbot-foot-inset, 0px) - 1px) 0);
   -webkit-user-select: none;
   user-select: none;
   display: block;
@@ -994,7 +1020,7 @@ input[type='range'].range-gold::-moz-range-thumb {
 .birdbot-shadow {
   position: absolute;
   inset-inline-start: 27%;
-  bottom: 0;
+  bottom: var(--birdbot-foot-inset, 0px);
   z-index: 0;
   width: 46%;
   height: 7px;
@@ -1083,22 +1109,20 @@ input[type='range'].range-gold::-moz-range-thumb {
 }
 
 @media (min-width: 640px) {
+  :root {
+    --birdbot-size: 96px;
+  }
   .birdbot-launcher {
-    inset-inline-end: var(--floating-corner-inset-desktop);
     bottom: max(
       var(--birdbot-desktop-bottom),
       calc(var(--visit-bar-height, 0px) + var(--floating-stack-gap))
     );
-    width: 96px;
-    height: 96px;
   }
 }
 
 @media (max-width: 380px) {
-  .birdbot-launcher {
-    inset-inline-end: var(--floating-corner-inset-narrow);
-    width: 76px;
-    height: 76px;
+  :root {
+    --birdbot-size: 76px;
   }
 }
 
