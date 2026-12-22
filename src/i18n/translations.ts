@@ -368,7 +368,7 @@ const dict: Record<string, Leaf> = {
     materials: { en: 'Materials & care' },
     sizesTitle: { en: 'Bird size fit' },
     addToCart: { en: 'Add to Cart' },
-    orderWhatsapp: { en: 'Order via WhatsApp' },
+    orderWhatsapp: { en: 'Order by WhatsApp' },
     whatsappOpenNote: {
       en: 'WhatsApp opens in a new tab or app. Review the pre-filled message, then send it to our care team.',
     },
@@ -451,7 +451,7 @@ const dict: Record<string, Leaf> = {
     estimate: { en: 'Estimate delivery' },
     selectZone: { en: 'Select a zone to estimate delivery' },
     freeDelivery: { en: 'Free delivery for this zone' },
-    checkoutWhatsapp: { en: 'Complete order via WhatsApp' },
+    checkoutWhatsapp: { en: 'Order by WhatsApp' },
     checkoutNote: {
       en: 'Your order summary is sent to a care advisor on WhatsApp to confirm the order, delivery and payment method.',
     },
@@ -896,8 +896,8 @@ const dict: Record<string, Leaf> = {
     stockNote: { en: 'Stock and delivery are confirmed by the desk before handover.' },
     missingCustomer: { en: 'Name and phone were not captured on this draft.' },
     statusHint: { en: 'Status and notes save locally first, then sync to Supabase when you are signed in.' },
-    signInTitle: { en: 'Staff sign-in' },
-    signInBody: { en: 'Sign in with the staff account to read the shared inbox and update records.' },
+    signInTitle: { en: 'Desk sign-in' },
+    signInBody: { en: 'Sign in with your Admin or Staff account to access the PawNest desk.' },
     email: { en: 'Email' },
     password: { en: 'Password' },
     signIn: { en: 'Sign in' },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, RotateCcw, Sparkles } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
@@ -25,7 +25,11 @@ const OPTIONS: Record<StepKey, string[]> = {
  * carries the reasons that fired, so the suggestion is explainable rather than
  * a black box.
  */
-export default function BirdMatcher() {
+interface BirdMatcherProps {
+  secondaryAction?: ReactNode;
+}
+
+export default function BirdMatcher({ secondaryAction }: BirdMatcherProps) {
   const { t, L, lang } = useLocale();
   const [started, setStarted] = useState(false);
   const [step, setStep] = useState(0);
@@ -68,11 +72,12 @@ export default function BirdMatcher() {
 
         <div className="mx-auto mt-7 max-w-3xl">
           {!started ? (
-            <div className="flex justify-center">
-              <button type="button" onClick={() => setStarted(true)} className="btn-primary">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+              <button type="button" onClick={() => setStarted(true)} className="btn-primary px-5 sm:px-6">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 {t('matcher.start')}
               </button>
+              {secondaryAction}
             </div>
           ) : finished ? (
             <div>
@@ -206,6 +211,9 @@ export default function BirdMatcher() {
                 </button>
               )}
             </div>
+          )}
+          {started && secondaryAction && (
+            <div className="mt-5 flex justify-center">{secondaryAction}</div>
           )}
         </div>
       </div>

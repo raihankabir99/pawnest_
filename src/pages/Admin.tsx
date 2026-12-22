@@ -492,8 +492,8 @@ export default function Admin() {
           </h1>
           <p className="mt-1 text-[11.5px] leading-relaxed text-stone">
             {L({
-              en: 'Staff sign-in is online only. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then reload this page.',
-              ar: 'دخول الفريق يعمل عبر الإنترنت فقط. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد تحميل الصفحة.',
+              en: 'Desk sign-in is online only. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then reload this page.',
+              ar: 'تسجيل الدخول إلى المكتب عبر الإنترنت فقط. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد تحميل الصفحة.',
             })}
           </p>
         </div>
@@ -534,6 +534,7 @@ export default function Admin() {
                 setEmail(event.target.value);
                 setSignInError('');
               }}
+              placeholder={L({ en: 'Enter your email', ar: 'أدخل بريدك الإلكتروني' })}
               className="input-field"
               required
             />
@@ -550,6 +551,7 @@ export default function Admin() {
                 setPassword(event.target.value);
                 setSignInError('');
               }}
+              placeholder={L({ en: 'Enter your password', ar: 'أدخل كلمة المرور' })}
               className="input-field"
               required
             />
@@ -576,8 +578,8 @@ export default function Admin() {
 
             <p className="mt-3 text-[10px] leading-relaxed text-stone">
               {L({
-                en: 'Admin and staff access needs an internet connection and a staff account. There is no local passcode.',
-                ar: 'يحتاج دخول الإدارة والفريق إلى اتصال بالإنترنت وحساب فريق. لا يوجد رمز محلي.',
+                en: 'Admin and Staff accounts require an internet connection. No local passcode.',
+                ar: 'يتطلب حسابا المسؤول والموظف اتصالاً بالإنترنت. لا يوجد رمز دخول محلي.',
               })}
             </p>
           </form>

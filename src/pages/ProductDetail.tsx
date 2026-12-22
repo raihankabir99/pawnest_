@@ -539,49 +539,6 @@ export default function ProductDetail() {
           <RecentlyViewedStrip type="product" excludeId={product.id} />
         </div>
       </div>
-
-      {/* Thumb-friendly sticky purchase bar for mobile */}
-      <div
-        data-birdbot-avoid="true"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden"
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-bold tabular-nums text-emerald">
-              {formatSAR(sale.finalPrice * quantity)}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (handleAdd()) {
-                openCart();
-              }
-            }}
-            disabled={outOfStock || justAdded}
-            aria-busy={justAdded}
-            className={`flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition ${
-              outOfStock
-                ? 'cursor-not-allowed border border-hairline bg-sand text-stone'
-                : 'bg-emerald text-ivory hover:bg-emerald-deep'
-            }`}
-          >
-            {justAdded ? (
-              <Check className="h-4 w-4" aria-hidden="true" />
-            ) : !outOfStock ? (
-              <Plus className="h-4 w-4" aria-hidden="true" />
-            ) : null}
-            {outOfStock
-              ? t('common.outOfStock')
-              : justAdded
-                ? t('common.added')
-                : t('product.addToCart')}
-          </button>
-          <span className="flex h-11 shrink-0 items-center rounded-full border border-hairline px-3 text-[11px] tabular-nums text-stone">
-            {t('common.qty')} {quantity}
-          </span>
-        </div>
-      </div>
     </>
   );
 }

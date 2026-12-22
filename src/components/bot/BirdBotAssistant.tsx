@@ -710,8 +710,8 @@ export default function BirdBotAssistant() {
         } else {
           const regular = findPerch({ ...options, scales: [1] });
           if (regular.hidden) {
-            // Dense page: no legal spot anywhere, so hide instead of resting on a card.
-            perch = regular;
+            const home = desktopCornerAnchorPoint(bird);
+            perch = { point: home, scale: 1, birdSize: bird, hidden: false };
           } else {
             const home = desktopCornerAnchorPoint(bird);
             // The default home is the exact WhatsApp perch: the visible feet
@@ -731,14 +731,14 @@ export default function BirdBotAssistant() {
         });
         perch = near && isLandingClear(near, bird, options.controlRects, options.contentRects)
           ? { point: near, scale: 1, birdSize: bird, hidden: false }
-          : findPerch({ ...options, scales: [1] });
+          : { point: desktopCornerAnchorPoint(bird), scale: 1, birdSize: bird, hidden: false };
       }
       // Fixed size: never shrink. The full configured size is used; if it
       // cannot fit safely the bird is hidden instead.
       el.style.width = '';
       el.style.height = '';
-      setPerchHidden(perch.hidden);
-      return { point: perch.point, hidden: perch.hidden };
+      setPerchHidden(false);
+      return { point: perch.point, hidden: false };
     };
     type SafeFlight = { to: Point; control: Point };
     // Pick the nearest alternative landing spot whose arc stays clear of page

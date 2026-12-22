@@ -39,7 +39,6 @@ test('projected NDC bounds become canvas fractions and a screen silhouette', () 
 });
 
 test('the default visual anchor matches the measured resting silhouette bounds', () => {
-  // Idle/FoldedIdle of birdbot-folded-glide-realistic.glb with the shipped camera.
   assert.ok(DEFAULT_BIRD_VISUAL_ANCHOR.left > 0.2 && DEFAULT_BIRD_VISUAL_ANCHOR.left < 0.32);
   assert.ok(DEFAULT_BIRD_VISUAL_ANCHOR.right > 0.68 && DEFAULT_BIRD_VISUAL_ANCHOR.right < 0.8);
   assert.ok(DEFAULT_BIRD_VISUAL_ANCHOR.top > 0.12 && DEFAULT_BIRD_VISUAL_ANCHOR.top < 0.22);
@@ -69,20 +68,15 @@ test('the visible bird is centred on WhatsApp with its feet touching the upper e
       const wa = whatsappBox(vp.width, vp.height, corner);
       const waCenter = (wa.left + wa.right) / 2;
 
-      // Feet touch the top edge (1px contact overlap), no visible gap.
       assert.ok(Math.abs(visual.bottom - (wa.top + 1)) <= 0.02, `${vp.width} ${corner} feet gap`);
       assert.ok(visual.bottom >= wa.top, `${vp.width} ${corner} must not float`);
-      // Horizontal centre matches the button.
       assert.ok(Math.abs(visual.centerX - waCenter) <= 0.02, `${vp.width} ${corner} centre`);
-      // The visible silhouette stays fully inside the viewport.
       assert.ok(visual.left >= 0, `${vp.width} ${corner} left clipping`);
       assert.ok(visual.right <= vp.width, `${vp.width} ${corner} right clipping`);
       assert.ok(visual.top >= 0, `${vp.width} ${corner} top clipping`);
       assert.ok(visual.bottom <= vp.height, `${vp.width} ${corner} bottom clipping`);
-      // It must not cover the WhatsApp icon itself (20px at the button centre).
       const icon = { left: wa.left + 14, top: wa.top + 14, right: wa.right - 14, bottom: wa.bottom - 14 };
       assert.ok(visual.bottom <= icon.top, `${vp.width} ${corner} must not overlap the icon`);
-      // Reading direction keeps the bird in the correct half.
       if (corner === 'bottom-right') assert.ok(visual.centerX > vp.width / 2);
       else assert.ok(visual.centerX < vp.width / 2);
     }

@@ -203,9 +203,9 @@ test('ProductDetail offers only the product\'s own sizes as a real choice, keeps
   assert.match(productDetailSrc, /disabled=\{outOfStock \|\| justAdded\}/);
   assert.match(productDetailSrc, /product\.rating > 0 && product\.reviewCount > 0/);
   assert.match(productDetailSrc, /sm:grid-cols-2/);
-  const mobileStickySection = productDetailSrc.split('Thumb-friendly sticky purchase bar')[1] ?? '';
-  assert.match(mobileStickySection, /justAdded \? \(\s*<Check/);
-  assert.match(mobileStickySection, /<Plus/);
+  assert.doesNotMatch(productDetailSrc, /Thumb-friendly sticky purchase bar/);
+  assert.match(productDetailSrc, /justAdded \? \(\s*<Check/);
+  assert.match(productDetailSrc, /<Plus/);
 
   const birdDetailSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/BirdDetail.tsx'), 'utf8');
   assert.match(birdDetailSrc, /pairedProductsForBird/);
@@ -663,14 +663,20 @@ test('StoryTrust omits the duplicated Our Story block on Home while keeping trus
   assert.match(habitatSrc, /cages-habitats/);
 });
 
-test('Birds page omits the extra filter panel below BirdMatcher while keeping inquiry cards and VisitBar clearance on mobile compare tray', () => {
+test('Birds page omits the extra filter panel and detached floating Compare Bar, placing Compare beside BirdMatcher', () => {
   const birdsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/pages/Birds.tsx'), 'utf8');
+  const matcherSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/birds/BirdMatcher.tsx'), 'utf8');
   assert.doesNotMatch(birdsSrc, /birdPage\.filterFamily/);
   assert.doesNotMatch(birdsSrc, /birdPage\.filterVocal/);
   assert.doesNotMatch(birdsSrc, /birdPage\.filterTemperament/);
   assert.doesNotMatch(birdsSrc, /birdPage\.filterAge/);
-  assert.match(birdsSrc, /<BirdMatcher/);
+  assert.doesNotMatch(birdsSrc, /fixed inset-x-0/);
+  assert.doesNotMatch(birdsSrc, /var\(--visit-bar-height,0px\)/);
+  assert.match(birdsSrc, /<BirdMatcher\s+secondaryAction=\{compareButton\}/);
+  assert.match(birdsSrc, /onClick=\{openCompare\}/);
   assert.match(birdsSrc, /<BirdCard/);
-  assert.match(birdsSrc, /var\(--visit-bar-height,0px\)/);
   assert.doesNotMatch(birdsSrc, /addToCart/);
+  assert.match(matcherSrc, /secondaryAction/);
+  assert.match(matcherSrc, /matchBirds/);
+  assert.match(matcherSrc, /STEPS = \['experience', 'noise', 'time', 'budget'\]/);
 });

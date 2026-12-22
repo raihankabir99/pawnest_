@@ -342,56 +342,6 @@ export default function BirdDetail() {
           <RecentlyViewedStrip type="bird" excludeId={bird.id} />
         </div>
       </div>
-
-      <div
-        data-birdbot-avoid="true"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-ivory/95 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg lg:hidden"
-      >
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[10px] text-stone">{L(familyLabels[bird.family])}</p>
-            <p className="truncate text-[12.5px] font-bold text-ink">{birdName}</p>
-          </div>
-          <a
-            href={waLink(birdWhatsappText)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B6E4F] px-3.5 text-[12px] font-semibold text-white"
-          >
-            <WhatsAppIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('common.whatsapp')}</span>
-          </a>
-          <a
-            href="#inquiry-form"
-            className="flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-hairline px-3 text-[11px] font-semibold text-emerald"
-          >
-            {t('nav.bookVisit')}
-          </a>
-        </div>
-      </div>
-
-      {lightbox && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('birdPage.galleryTitle')}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/92 p-4"
-        >
-          <button
-            type="button"
-            onClick={() => setLightbox(false)}
-            className="absolute end-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-ivory/25 text-ivory"
-            aria-label={t('common.close')}
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <img
-            src={bird.images[0]}
-            alt={`${birdName} — ${bird.latinName}`}
-            className="max-h-full max-w-full rounded-2xl object-contain"
-          />
-        </div>
-      )}
     </>
   );
 }
