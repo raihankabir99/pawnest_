@@ -55,6 +55,11 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
         return;
       }
 
+      const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') passwordRecoveryEventSeen = true;
+      });
+      let passwordRecoveryEventSeen = false;
+
       try {
         const result = callback.kind === 'pkce'
           ? await supabase.auth.exchangeCodeForSession(callback.code)
@@ -64,6 +69,9 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
             });
 
         if (result.error) throw result.error;
+        if (callback.kind === 'pkce' && !passwordRecoveryEventSeen) {
+          throw new Error('The authentication callback was not a password recovery event');
+        }
         const { data, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !data.session?.user) throw sessionError || new Error('Recovery session missing');
 
@@ -83,6 +91,8 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
           setError(t('admin.recoveryExpired'));
           setChecking(false);
         }
+      } finally {
+        authListener.subscription.unsubscribe();
       }
     };
 
