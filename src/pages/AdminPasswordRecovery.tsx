@@ -69,7 +69,8 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
             });
 
         if (result.error) throw result.error;
-        if (callback.kind === 'pkce' && !passwordRecoveryEventSeen) {
+        if (!passwordRecoveryEventSeen) {
+          await supabase.auth.signOut({ scope: 'local' });
           throw new Error('The authentication callback was not a password recovery event');
         }
         const { data, error: sessionError } = await supabase.auth.getSession();
