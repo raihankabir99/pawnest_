@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import {
   Download,
   Loader2,
@@ -570,6 +570,12 @@ export default function Admin() {
                 {signInError}
               </p>
             )}
+
+            <div className="mt-3 text-end">
+              <Link to="/admin/forgot-password" className="text-[11px] font-semibold text-emerald underline underline-offset-4">
+                {t('admin.forgotPassword')}
+              </Link>
+            </div>
 
             <button type="submit" disabled={signingIn} className="btn-primary mt-4 w-full">
               {signingIn ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
