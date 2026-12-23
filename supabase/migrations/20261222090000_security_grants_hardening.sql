@@ -413,11 +413,14 @@ create index if not exists newsletter_deliveries_campaign_status_email_idx
 do $$
 begin
   if exists (
-    select 1 from pg_tables t
-     where t.schemaname = 'public'
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public'
+       and c.relkind in ('r', 'p')
        and (
-         has_table_privilege('anon', format('public.%I', t.tablename), 'TRUNCATE')
-         or has_table_privilege('authenticated', format('public.%I', t.tablename), 'TRUNCATE')
+         has_table_privilege('anon', c.oid, 'TRUNCATE')
+         or has_table_privilege('authenticated', c.oid, 'TRUNCATE')
        )
   ) then
     raise exception 'security_grants_hardening: TRUNCATE privilege still granted on a public table';
