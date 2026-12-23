@@ -6,7 +6,7 @@
  * public reader asks `isArticleLive` (published + a real date) and the database
  * policy only exposes `status = 'published'`.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -39,6 +39,8 @@ import {
 import { recordActivity } from '../../lib/activityLog';
 import { formatDate } from '../../lib/format';
 import { EmptyState, Panel, Pill, Segmented } from './ui';
+import AdminImageUpload from './AdminImageUpload';
+import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
 
 type Tab = 'articles' | 'about' | 'faq';
 
@@ -117,9 +119,15 @@ export default function ContentStudio() {
         </p>
       )}
 
-      {tab === 'articles' && <ArticleStudio onReport={report} />}
-      {tab === 'about' && <AboutStudio onReport={report} onError={setError} />}
-      {tab === 'faq' && <FaqStudio onReport={report} onError={setError} />}
+      <div className={tab === 'articles' ? '' : 'hidden'}>
+        <ArticleStudio onReport={report} />
+      </div>
+      <div className={tab === 'about' ? '' : 'hidden'}>
+        <AboutStudio onReport={report} onError={setError} />
+      </div>
+      <div className={tab === 'faq' ? '' : 'hidden'}>
+        <FaqStudio onReport={report} onError={setError} />
+      </div>
     </div>
   );
 }
@@ -136,8 +144,24 @@ function ArticleStudio({
   const { L } = useLocale();
   const cms = useCmsArticles();
   const [editing, setEditing] = useState<Article | null>(null);
+  const [baseline, setBaseline] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  const savingRef = useRef(false);
+  const dirty = editing !== null && baseline !== JSON.stringify(editing);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
 
   const rows = useMemo(() => {
     const cmsSlugs = new Set(cms.map((article) => article.slug));
@@ -149,12 +173,59 @@ function ArticleStudio({
     ];
   }, [cms]);
 
-  const openSeedCopy = (article: Article) => {
-    setEditing({ ...article, id: `cms-${article.slug}`, status: 'draft' });
+  const openArticle = (next: Article) => {
+    if (dirty) {
+      setDialog({
+        title: { en: 'Discard unsaved changes?', ar: 'تجاهل التغييرات غير المحفوظة؟' },
+        body: {
+          en: 'The current article has changes that were not saved.',
+          ar: 'يحتوي المقال الحالي على تغييرات لم تُحفظ.',
+        },
+        confirm: { en: 'Discard changes', ar: 'تجاهل التغييرات' },
+        danger: true,
+        onConfirm: () => {
+          setEditing(next);
+          setBaseline(JSON.stringify(next));
+          setErrors([]);
+        },
+      });
+      return;
+    }
+    setEditing(next);
+    setBaseline(JSON.stringify(next));
     setErrors([]);
   };
 
+  const openSeedCopy = (article: Article) => {
+    openArticle({ ...article, id: `cms-${article.slug}`, status: 'draft' });
+  };
+
+  const closeEditor = () => {
+    if (saving || imageUploading) return;
+    if (!dirty) {
+      setEditing(null);
+      setBaseline('');
+      setErrors([]);
+      return;
+    }
+    setDialog({
+      title: { en: 'Discard unsaved changes?', ar: 'تجاهل التغييرات غير المحفوظة؟' },
+      body: {
+        en: 'Cancel will close the editor without saving your changes.',
+        ar: 'سيؤدي الإلغاء إلى إغلاق المحرّر دون حفظ تغييراتك.',
+      },
+      confirm: { en: 'Discard changes', ar: 'تجاهل التغييرات' },
+      danger: true,
+      onConfirm: () => {
+        setEditing(null);
+        setBaseline('');
+        setErrors([]);
+      },
+    });
+  };
+
   const save = async (draft: Article, status: 'draft' | 'published') => {
+    if (savingRef.current || imageUploading) return;
     const next: Article = {
       ...draft,
       status,
@@ -163,25 +234,67 @@ function ArticleStudio({
     const found = validateArticle(next);
     setErrors(found);
     if (found.length > 0) return;
+    savingRef.current = true;
     setSaving(true);
-    const result = await saveCmsArticle(next);
-    setSaving(false);
-    setEditing(next);
-    onReport(result, status === 'published' ? `${next.title.en} published` : `${next.title.en} saved as draft`);
-    void recordActivity({
-      action: status === 'published' ? 'article.publish' : 'article.save',
-      targetType: 'article',
-      targetId: next.slug,
-      detail: next.title.en,
-    });
+    try {
+      const result = await saveCmsArticle(next);
+      setEditing(next);
+      setBaseline(JSON.stringify(next));
+      onReport(result, status === 'published' ? `${next.title.en} published` : `${next.title.en} saved as draft`);
+      void recordActivity({
+        action: status === 'published' ? 'article.publish' : 'article.save',
+        targetType: 'article',
+        targetId: next.slug,
+        detail: next.title.en,
+      });
+    } catch (cause) {
+      setErrors([cause instanceof Error ? cause.message : 'The article could not be saved.']);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   const remove = async (article: Article) => {
-    if (!window.confirm(`Delete “${article.title.en}” from the CMS? The storefront will fall back to the shipped copy.`)) return;
-    const result = await deleteCmsArticle(article.id);
-    onReport(result, 'Article deleted');
-    if (editing?.id === article.id) setEditing(null);
-    void recordActivity({ action: 'article.delete', targetType: 'article', targetId: article.slug });
+    if (deletingId) return;
+    setDeletingId(article.id);
+    try {
+      const result = await deleteCmsArticle(article.id);
+      onReport(result, 'Article deleted');
+      if (editing?.id === article.id) {
+        setEditing(null);
+        setBaseline('');
+        setErrors([]);
+      }
+      void recordActivity({ action: 'article.delete', targetType: 'article', targetId: article.slug });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const requestDelete = (article: Article) => {
+    setDialog({
+      title: { en: `Delete “${article.title.en}”?`, ar: `حذف «${article.title.en}»؟` },
+      body: {
+        en: 'The article will be removed from the CMS. The storefront will fall back to the shipped copy if one exists.',
+        ar: 'سيُحذف المقال من إدارة المحتوى. سيعود المتجر إلى النسخة الأصلية إن وُجدت.',
+      },
+      confirm: { en: 'Delete article', ar: 'حذف المقال' },
+      danger: true,
+      onConfirm: () => void remove(article),
+    });
+  };
+
+  const requestUnpublish = (article: Article) => {
+    setDialog({
+      title: { en: `Unpublish “${article.title.en}”?`, ar: `إلغاء نشر «${article.title.en}»؟` },
+      body: {
+        en: 'The article stays saved as a draft and is hidden from /journal until published again.',
+        ar: 'يبقى المقال محفوظًا كمسودة ويُخفى من /journal حتى يُنشر مرة أخرى.',
+      },
+      confirm: { en: 'Unpublish', ar: 'إلغاء النشر' },
+      onConfirm: () => void save(article, 'draft'),
+    });
   };
 
   return (
@@ -195,10 +308,7 @@ function ArticleStudio({
         action={
           <button
             type="button"
-            onClick={() => {
-              setEditing(blankArticle());
-              setErrors([]);
-            }}
+            onClick={() => openArticle(blankArticle())}
             className="btn-primary px-3 py-1.5 text-[10.5px]"
           >
             <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -229,7 +339,7 @@ function ArticleStudio({
                     </Pill>
                     <button
                       type="button"
-                      onClick={() => (source === 'seed' ? openSeedCopy(article) : setEditing(article))}
+                      onClick={() => (source === 'seed' ? openSeedCopy(article) : openArticle(article))}
                       className="rounded-full border border-hairline px-2.5 py-1 text-[10px] font-semibold text-stone hover:border-emerald hover:text-emerald"
                     >
                       {source === 'seed' ? 'Edit a copy' : 'Edit'}
@@ -237,9 +347,10 @@ function ArticleStudio({
                     {source === 'cms' && (
                       <button
                         type="button"
-                        onClick={() => void remove(article)}
+                        disabled={deletingId === article.id}
+                        onClick={() => requestDelete(article)}
                         aria-label={`Delete ${article.title.en}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -265,6 +376,18 @@ function ArticleStudio({
           </div>
         ) : (
           <div className="space-y-3 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone={editing.status === 'published' ? 'emerald' : 'gold'}>
+                {editing.status === 'published'
+                  ? L({ en: 'Published', ar: 'منشور' })
+                  : L({ en: 'Draft', ar: 'مسودة' })}
+              </Pill>
+              {dirty && (
+                <span className="text-[10px] font-medium text-gold-ink">
+                  {L({ en: 'Unsaved changes', ar: 'تغييرات غير محفوظة' })}
+                </span>
+              )}
+            </div>
             {errors.length > 0 && (
               <ul role="alert" className="space-y-1 rounded-xl border border-terracotta/30 bg-terracotta/5 p-3 text-[10.5px] text-terracotta">
                 {errors.map((message) => (
@@ -333,27 +456,21 @@ function ArticleStudio({
                   className="input-field !py-1.5 text-[11.5px]"
                 />
               </Field>
-              <Field label="Hero image path">
-                <input
-                  dir="ltr"
-                  value={editing.hero}
-                  onChange={(event) => setEditing({ ...editing, hero: event.target.value })}
-                  className="input-field !py-1.5 text-[11.5px]"
-                />
-              </Field>
-              <Field label="Status">
-                <select
-                  value={editing.status ?? 'draft'}
-                  onChange={(event) =>
-                    setEditing({ ...editing, status: event.target.value as 'draft' | 'published' })
-                  }
-                  className="input-field !py-1.5 text-[11.5px]"
-                >
-                  <option value="draft">Draft</option>
-                  <option value="published">Published</option>
-                </select>
-              </Field>
             </div>
+
+            <AdminImageUpload
+              label={L({ en: 'Hero image', ar: 'صورة المقال' })}
+              value={editing.hero}
+              onChange={(url) => setEditing({ ...editing, hero: url })}
+              folder="content/articles"
+              alt={editing.title.en}
+              disabled={saving}
+              onBusyChange={setImageUploading}
+              hint={L({
+                en: 'Shown on the Care Journal card and article page.',
+                ar: 'تظهر في بطاقة المجلة وصفحة المقال.',
+              })}
+            />
 
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Field label="Excerpt (EN)">
@@ -475,39 +592,62 @@ function ArticleStudio({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {editing.status === 'published' ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving || imageUploading}
+                    onClick={() => editing && void save(editing, 'published')}
+                    className="btn-primary px-3 py-2 text-[11px]"
+                  >
+                    {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {L({ en: 'Save changes', ar: 'حفظ التغييرات' })}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving || imageUploading}
+                    onClick={() => editing && requestUnpublish(editing)}
+                    className="inline-flex items-center gap-1 rounded-full border border-gold/40 px-3 py-2 text-[10.5px] font-semibold text-gold-ink disabled:opacity-50"
+                  >
+                    <EyeOff className="h-3 w-3" aria-hidden="true" />
+                    {L({ en: 'Unpublish', ar: 'إلغاء النشر' })}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving || imageUploading}
+                    onClick={() => editing && void save(editing, 'draft')}
+                    className="btn-outline px-3 py-2 text-[11px]"
+                  >
+                    {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {L({ en: 'Save draft', ar: 'حفظ المسودة' })}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving || imageUploading}
+                    onClick={() => editing && void save(editing, 'published')}
+                    className="btn-primary px-3 py-2 text-[11px]"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {L({ en: 'Publish', ar: 'نشر' })}
+                  </button>
+                </>
+              )}
               <button
                 type="button"
-                disabled={saving}
-                onClick={() => editing && void save(editing, 'draft')}
+                disabled={saving || imageUploading}
+                onClick={closeEditor}
                 className="btn-outline px-3 py-2 text-[11px]"
               >
-                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
-                Save draft
+                {L({ en: 'Cancel', ar: 'إلغاء' })}
               </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => editing && void save(editing, 'published')}
-                className="btn-primary px-3 py-2 text-[11px]"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {editing.status === 'published' ? 'Update published article' : 'Publish'}
-              </button>
-              {editing.status === 'published' && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => editing && void save(editing, 'draft')}
-                  className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-gold-ink"
-                >
-                  <EyeOff className="h-3 w-3" aria-hidden="true" />
-                  Unpublish
-                </button>
-              )}
             </div>
           </div>
         )}
       </Panel>
+      <ConfirmDialog request={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }

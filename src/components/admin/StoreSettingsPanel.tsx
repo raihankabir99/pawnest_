@@ -2,7 +2,7 @@
  * Phase 5 store settings. The owner edits the shop's public facts here; the
  * shipped showroom table stays the default for any field left empty.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, RotateCcw, Save } from 'lucide-react';
 import type { StoreSettings } from '../../types/system';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../lib/storeSettings';
 import { recordActivity } from '../../lib/activityLog';
 import { Panel } from './ui';
+import AdminImageUpload from './AdminImageUpload';
 
 const textField = 'input-field !py-1.5 text-[11.5px]';
 
@@ -19,42 +20,83 @@ export default function StoreSettingsPanel() {
   const settings = useStoreSettings();
   const [draft, setDraft] = useState<StoreSettings>(settings);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const savingRef = useRef(false);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
 
   useEffect(() => setDraft(settings), [settings]);
 
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
   const save = async () => {
+    if (savingRef.current) return;
     setError('');
     setStatus('');
+    if (uploadingLogo) {
+      setError('Wait for the logo upload to finish before saving.');
+      return;
+    }
     if (!draft.phone.trim() || !draft.whatsapp.trim()) {
       setError('Phone and WhatsApp are required.');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
-    const result = await saveStoreSettings({
-      storeName: draft.storeName,
-      logoUrl: draft.logoUrl,
-      whatsapp: draft.whatsapp,
-      phone: draft.phone,
-      email: draft.email,
-      address: draft.address,
-      openingHours: draft.openingHours,
-      socialLinks: draft.socialLinks,
-      seoTitle: draft.seoTitle,
-      seoDescription: draft.seoDescription,
-    });
-    setSaving(false);
-    setStatus(result.synced ? 'Published to Supabase.' : result.error ?? 'Saved on this device only.');
-    void recordActivity({ action: 'settings.save', targetType: 'store_settings', targetId: 'global' });
+    try {
+      const result = await saveStoreSettings({
+        storeName: draft.storeName,
+        logoUrl: draft.logoUrl,
+        whatsapp: draft.whatsapp,
+        phone: draft.phone,
+        email: draft.email,
+        address: draft.address,
+        openingHours: draft.openingHours,
+        socialLinks: draft.socialLinks,
+        seoTitle: draft.seoTitle,
+        seoDescription: draft.seoDescription,
+      });
+      if (result.synced) {
+        setStatus('Published to Supabase.');
+      } else if (result.error) {
+        setError(result.error);
+      } else {
+        setStatus('Saved on this device only.');
+      }
+      void recordActivity({ action: 'settings.save', targetType: 'store_settings', targetId: 'global' });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The store settings could not be saved.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   const reset = () => {
+    if (saving || uploadingLogo) return;
     if (!window.confirm('Restore the shipped store defaults on this device? Publish again to apply them everywhere.')) return;
     const next = resetStoreSettingsLocal();
     setDraft(next);
+    setError('');
     setStatus('Shipped defaults restored on this device. Publish to apply them everywhere.');
     void recordActivity({ action: 'settings.reset', targetType: 'store_settings', targetId: 'global' });
+  };
+
+  const cancel = () => {
+    if (saving || uploadingLogo || !dirty) return;
+    if (!window.confirm('Discard unsaved store settings changes?')) return;
+    setDraft(settings);
+    setError('');
+    setStatus('Changes discarded. Nothing was saved.');
   };
 
   return (
@@ -66,17 +108,26 @@ export default function StoreSettingsPanel() {
             Store name, logo, contact details, hours and SEO copy. Delivery zones are managed in Delivery zones.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={reset} className="btn-outline px-4 py-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={saving || uploadingLogo} onClick={reset} className="btn-outline px-4 py-2 text-[11px] disabled:opacity-60">
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
           </button>
-          <button type="button" disabled={saving} onClick={() => void save()} className="btn-primary px-4 py-2 text-[11px]">
+          <button type="button" disabled={saving || uploadingLogo || !dirty} onClick={cancel} className="btn-outline px-4 py-2 text-[11px] disabled:opacity-60">
+            Cancel
+          </button>
+          <button type="button" disabled={saving || uploadingLogo} onClick={() => void save()} className="btn-primary px-4 py-2 text-[11px] disabled:opacity-60">
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
-            Save & publish
+            {saving ? 'Saving…' : uploadingLogo ? 'Uploading…' : 'Save & publish'}
           </button>
         </div>
       </div>
+
+      {dirty && (
+        <p className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-2 text-[11px] text-gold-ink">
+          Unsaved changes — use Save & publish to apply them or Cancel to discard them.
+        </p>
+      )}
 
       {status && (
         <p role="status" className="rounded-xl border border-emerald/25 bg-emerald-mist px-4 py-2.5 text-[11.5px] text-emerald">
@@ -99,16 +150,19 @@ export default function StoreSettingsPanel() {
               className={textField}
             />
           </label>
-          <label className="block">
-            <span className="field-label">Logo URL / path</span>
-            <input
-              dir="ltr"
+          <div className="sm:col-span-2">
+            <AdminImageUpload
+              label="Store logo"
               value={draft.logoUrl}
-              onChange={(event) => setDraft({ ...draft, logoUrl: event.target.value })}
-              placeholder="/images/logo.png"
-              className={textField}
+              onChange={(url) => setDraft({ ...draft, logoUrl: url })}
+              folder="site/brand"
+              fit="contain"
+              previewClassName="h-24 w-36"
+              disabled={saving}
+              onBusyChange={setUploadingLogo}
+              hint="Shown as the store's brand image. PNG, WebP or AVIF with a transparent background works best."
             />
-          </label>
+          </div>
           <label className="block">
             <span className="field-label">WhatsApp</span>
             <input

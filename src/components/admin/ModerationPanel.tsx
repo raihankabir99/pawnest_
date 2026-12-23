@@ -11,6 +11,7 @@ import {
 } from '../../lib/qaStore';
 import type { QuestionStatus, ReviewModerationStatus } from '../../types';
 import { EmptyState, Panel, Pill, Segmented } from './ui';
+import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
 
 export default function ModerationPanel() {
   const { reviews, setReviewStatus, setReviewVerified, removeReview } = useReviews();
@@ -20,6 +21,54 @@ export default function ModerationPanel() {
   const [reviewFilter, setReviewFilter] = useState<'all' | ReviewModerationStatus>('all');
   const [qaFilter, setQaFilter] = useState<'all' | QuestionStatus>('all');
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
+
+  const requestDeleteReview = (review: (typeof reviews)[number]) => {
+    setDialog({
+      title: { en: 'Delete this review?', ar: 'حذف هذا التقييم؟' },
+      body: {
+        en: `Review from ${review.name} (${review.rating}/5) will be removed from the storefront and Admin. Customer photos are not deleted from shared storage.`,
+        ar: `سيُحذف تقييم ${review.name} (${review.rating}/5) من المتجر ولوحة الإدارة. لا تُحذف صور العملاء من التخزين المشترك.`,
+      },
+      confirm: { en: 'Delete review', ar: 'حذف التقييم' },
+      danger: true,
+      onConfirm: () => {
+        if (deletingId) return;
+        setDeletingId(review.id);
+        try {
+          removeReview(review.id);
+          notify('Review deleted.');
+        } finally {
+          setDeletingId(null);
+        }
+      },
+    });
+  };
+
+  const requestDeleteQuestion = (qa: (typeof questions)[number]) => {
+    setDialog({
+      title: { en: 'Delete this question?', ar: 'حذف هذا السؤال؟' },
+      body: {
+        en: `Question from ${qa.authorName}: “${qa.question.slice(0, 120)}${qa.question.length > 120 ? '…' : ''}” will be removed.`,
+        ar: `سيُحذف سؤال ${qa.authorName}: «${qa.question.slice(0, 120)}${qa.question.length > 120 ? '…' : ''}».`,
+      },
+      confirm: { en: 'Delete question', ar: 'حذف السؤال' },
+      danger: true,
+      onConfirm: () => void deleteQuestion(qa.id),
+    });
+  };
+
+  const deleteQuestion = async (id: string) => {
+    if (deletingId) return;
+    setDeletingId(id);
+    try {
+      const ok = await deleteProductQuestion(id);
+      notify(ok ? 'Question deleted.' : 'Question deleted here; the cloud delete did not complete.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const visibleReviews =
     reviewFilter === 'all' ? reviews : reviews.filter((r) => r.status === reviewFilter);
@@ -135,9 +184,10 @@ export default function ModerationPanel() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => removeReview(review.id)}
+                    disabled={deletingId === review.id}
+                    onClick={() => requestDeleteReview(review)}
                     aria-label="Delete review"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -210,9 +260,10 @@ export default function ModerationPanel() {
                       )}
                       <button
                         type="button"
-                        onClick={() => void deleteProductQuestion(qa.id)}
+                        disabled={deletingId === qa.id}
+                        onClick={() => requestDeleteQuestion(qa)}
                         aria-label="Delete question"
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -249,6 +300,7 @@ export default function ModerationPanel() {
           </ul>
         )}
       </Panel>
+      <ConfirmDialog request={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }
