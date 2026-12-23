@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Save, Sparkles, Tag } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import {
@@ -8,6 +8,8 @@ import {
 } from '../../lib/storefrontConfig';
 import type { HeroSlide, PromoCodeRule, RoyalBundleConfig, ShopCategoryConfig } from '../../types';
 import { Panel, Pill } from './ui';
+import AdminImageUpload from './AdminImageUpload';
+import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
 
 function toLocalDateTimeInput(iso?: string | null): string {
   if (!iso) return '';
@@ -32,16 +34,57 @@ export default function StorefrontControls() {
   );
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [statusTone, setStatusTone] = useState<'success' | 'error'>('success');
+  const [uploadingSlides, setUploadingSlides] = useState<Record<string, boolean>>({});
+  const [baseline, setBaseline] = useState('');
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  const savingRef = useRef(false);
+  const anyUploading = Object.values(uploadingSlides).some(Boolean);
+  const currentSnapshot = JSON.stringify({
+    autoplay,
+    intervalMs,
+    slides,
+    shopCategories,
+    royalBundle,
+    promoCodes,
+    includesText,
+  });
+  const dirty = baseline !== '' && currentSnapshot !== baseline;
 
   useEffect(() => {
+    const includes = config.royalBundle.includes.map((item) => item.en).join('\n');
     setAutoplay(config.heroCarousel.autoplay);
     setIntervalMs(config.heroCarousel.intervalMs);
     setSlides(config.heroCarousel.slides);
     setShopCategories(config.shopCategories);
     setRoyalBundle(config.royalBundle);
     setPromoCodes(config.promoCodes);
-    setIncludesText(config.royalBundle.includes.map((item) => item.en).join('\n'));
+    setIncludesText(includes);
+    setBaseline(
+      JSON.stringify({
+        autoplay: config.heroCarousel.autoplay,
+        intervalMs: config.heroCarousel.intervalMs,
+        slides: config.heroCarousel.slides,
+        shopCategories: config.shopCategories,
+        royalBundle: config.royalBundle,
+        promoCodes: config.promoCodes,
+        includesText: includes,
+      }),
+    );
   }, [config]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
+  const setSlideUploading = (id: string, busy: boolean) =>
+    setUploadingSlides((prev) => ({ ...prev, [id]: busy }));
 
   const updateSlide = (index: number, patch: Partial<HeroSlide>) => {
     setSlides((prev) => prev.map((slide, idx) => (idx === index ? { ...slide, ...patch } : slide)));
@@ -56,6 +99,19 @@ export default function StorefrontControls() {
   };
 
   const handleSave = async () => {
+    if (savingRef.current || anyUploading) return;
+    const missingImage = slides.find((slide) => slide.visible && !slide.image.trim());
+    if (missingImage) {
+      setStatusTone('error');
+      setStatusMessage('Each visible hero slide needs an image. Upload one or hide the slide before saving.');
+      return;
+    }
+    if (royalBundle.enabled && !royalBundle.image.trim()) {
+      setStatusTone('error');
+      setStatusMessage('The enabled Royal Starter Bundle needs an image. Upload one or disable the bundle before saving.');
+      return;
+    }
+    savingRef.current = true;
     setSaving(true);
     setStatusMessage('');
     const nextIncludes = includesText
@@ -67,33 +123,82 @@ export default function StorefrontControls() {
         return existing ?? { en };
       });
 
-    const result = await saveStorefrontConfig({
-      heroCarousel: {
-        autoplay,
-        intervalMs: Math.max(2500, Math.min(15000, Number(intervalMs) || 5500)),
-        slides: [...slides].sort((a, b) => a.order - b.order),
-      },
-      shopCategories: [...shopCategories].sort((a, b) => a.order - b.order),
-      royalBundle: {
-        ...royalBundle,
-        includes: nextIncludes.length > 0 ? nextIncludes : config.royalBundle.includes,
-      },
-      promoCodes,
-    });
+    try {
+      const result = await saveStorefrontConfig({
+        heroCarousel: {
+          autoplay,
+          intervalMs: Math.max(2500, Math.min(15000, Number(intervalMs) || 5500)),
+          slides: [...slides].sort((a, b) => a.order - b.order),
+        },
+        shopCategories: [...shopCategories].sort((a, b) => a.order - b.order),
+        royalBundle: {
+          ...royalBundle,
+          includes: nextIncludes.length > 0 ? nextIncludes : config.royalBundle.includes,
+        },
+        promoCodes,
+      });
 
-    setSaving(false);
-    setStatusMessage(
-      result.synced
-        ? 'Published to Supabase & active storefront.'
-        : result.error ?? 'Saved locally on this device.',
-    );
-    notify(result.synced ? 'Storefront configuration published.' : 'Storefront configuration saved locally.');
+      setStatusTone(result.synced ? 'success' : 'error');
+      setStatusMessage(
+        result.synced
+          ? 'Published to Supabase & active storefront.'
+          : result.error ?? 'Saved locally on this device.',
+      );
+      notify(result.synced ? 'Storefront configuration published.' : 'Storefront configuration saved locally.');
+    } catch (cause) {
+      setStatusTone('error');
+      setStatusMessage(cause instanceof Error ? cause.message : 'The storefront settings could not be saved.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const discardChanges = () => {
+    setAutoplay(config.heroCarousel.autoplay);
+    setIntervalMs(config.heroCarousel.intervalMs);
+    setSlides(config.heroCarousel.slides);
+    setShopCategories(config.shopCategories);
+    setRoyalBundle(config.royalBundle);
+    setPromoCodes(config.promoCodes);
+    setIncludesText(config.royalBundle.includes.map((item) => item.en).join('\n'));
+    setStatusTone('success');
+    setStatusMessage('Changes discarded. Nothing was saved.');
+  };
+
+  const requestDiscard = () => {
+    if (saving || anyUploading || !dirty) return;
+    setDialog({
+      title: { en: 'Discard unsaved changes?', ar: 'تجاهل التغييرات غير المحفوظة؟' },
+      body: {
+        en: 'The homepage settings will return to the last saved version.',
+        ar: 'ستعود إعدادات الصفحة الرئيسية إلى آخر نسخة محفوظة.',
+      },
+      confirm: { en: 'Discard changes', ar: 'تجاهل التغييرات' },
+      danger: true,
+      onConfirm: discardChanges,
+    });
   };
 
   const handleReset = () => {
     resetStorefrontConfigLocal();
+    setStatusTone('success');
     setStatusMessage('Restored default storefront configuration locally.');
     notify('Storefront defaults restored.');
+  };
+
+  const requestReset = () => {
+    if (saving || anyUploading) return;
+    setDialog({
+      title: { en: 'Restore default homepage settings?', ar: 'استعادة إعدادات الصفحة الرئيسية الافتراضية؟' },
+      body: {
+        en: 'This device will use the shipped defaults. Nothing changes for visitors until you Save & Publish.',
+        ar: 'سيستخدم هذا الجهاز الإعدادات الافتراضية. لن يتغير شيء للزوار حتى تضغط حفظ ونشر.',
+      },
+      confirm: { en: 'Reset defaults', ar: 'استعادة الافتراضي' },
+      danger: true,
+      onConfirm: handleReset,
+    });
   };
 
   return (
@@ -106,24 +211,45 @@ export default function StorefrontControls() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={handleReset} className="btn-outline px-4 py-2 text-[11px]">
+          <button type="button" disabled={saving || anyUploading} onClick={requestReset} className="btn-outline px-4 py-2 text-[11px] disabled:opacity-60">
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset Defaults
           </button>
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || anyUploading || !dirty}
+            onClick={requestDiscard}
+            className="btn-outline px-4 py-2 text-[11px] disabled:opacity-60"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={saving || anyUploading}
             onClick={() => void handleSave()}
-            className="btn-primary px-4 py-2 text-[11px]"
+            className="btn-primary px-4 py-2 text-[11px] disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            {saving ? 'Saving…' : 'Save & Publish'}
+            {saving ? 'Saving…' : anyUploading ? 'Uploading…' : 'Save & Publish'}
           </button>
         </div>
       </div>
 
+      {dirty && (
+        <p className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-2 text-[11px] text-gold-ink">
+          Unsaved changes — use Save & Publish to apply them or Cancel to discard them.
+        </p>
+      )}
+
       {statusMessage && (
-        <p role="status" className="rounded-xl border border-emerald/25 bg-emerald-mist px-4 py-2.5 text-[11.5px] text-emerald">
+        <p
+          role={statusTone === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl border px-4 py-2.5 text-[11.5px] ${
+            statusTone === 'error'
+              ? 'border-terracotta/30 bg-terracotta/5 text-terracotta'
+              : 'border-emerald/25 bg-emerald-mist text-emerald'
+          }`}
+        >
           {statusMessage}
         </p>
       )}
@@ -162,11 +288,9 @@ export default function StorefrontControls() {
           {slides.map((slide, index) => (
             <div key={slide.id} className="grid gap-3 p-4 lg:grid-cols-[120px_1fr]">
               <div className="space-y-2">
-                <img
-                  src={slide.image}
-                  alt={slide.title.en}
-                  className="h-24 w-full rounded-xl border border-hairline object-cover"
-                />
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone">
+                  Slide {index + 1}
+                </p>
                 <div className="flex items-center justify-between gap-2 text-[10.5px]">
                   <label className="flex cursor-pointer items-center gap-1 font-medium text-ink">
                     <input
@@ -224,21 +348,35 @@ export default function StorefrontControls() {
                     className="input-field !py-1.5 text-[11.5px]"
                   />
                 </label>
-                <label className="block sm:col-span-2">
-                  <span className="field-label">Image URL / Path & Alt Text</span>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      dir="ltr"
-                      value={slide.image}
-                      onChange={(e) => updateSlide(index, { image: e.target.value })}
-                      className="input-field !py-1.5 text-[11.5px]"
-                    />
-                    <input
-                      value={slide.alt.en}
-                      onChange={(e) => updateSlide(index, { alt: { ...slide.alt, en: e.target.value } })}
-                      className="input-field !py-1.5 text-[11.5px]"
-                    />
-                  </div>
+                <div className="sm:col-span-2">
+                  <AdminImageUpload
+                    label="Hero slide image"
+                    value={slide.image}
+                    onChange={(url) => updateSlide(index, { image: url })}
+                    folder="storefront/hero"
+                    alt={slide.alt.en || slide.title.en}
+                    disabled={saving}
+                    onBusyChange={(busy) => setSlideUploading(slide.id, busy)}
+                    hint="Shown in the homepage hero carousel."
+                  />
+                </div>
+                <label className="block">
+                  <span className="field-label">Alt text (EN)</span>
+                  <input
+                    value={slide.alt.en}
+                    onChange={(e) => updateSlide(index, { alt: { ...slide.alt, en: e.target.value } })}
+                    placeholder="Describe the image for visitors"
+                    className="input-field !py-1.5 text-[11.5px]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="field-label">Alt text (AR)</span>
+                  <input
+                    dir="rtl"
+                    value={slide.alt.ar ?? ''}
+                    onChange={(e) => updateSlide(index, { alt: { ...slide.alt, ar: e.target.value } })}
+                    className="input-field !py-1.5 text-[11.5px]"
+                  />
                 </label>
               </div>
             </div>
@@ -308,6 +446,16 @@ export default function StorefrontControls() {
         }
       >
         <div className="space-y-5 p-4">
+          <AdminImageUpload
+            label="Bundle image"
+            value={royalBundle.image}
+            onChange={(url) => setRoyalBundle((prev) => ({ ...prev, image: url }))}
+            folder="storefront/bundle"
+            alt={royalBundle.title.en}
+            disabled={saving}
+            onBusyChange={(busy) => setSlideUploading('royal-bundle', busy)}
+            hint="Shown in the Royal Starter Bundle offer on the homepage."
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="field-label">Bundle Title (EN)</span>
@@ -493,6 +641,7 @@ export default function StorefrontControls() {
           </div>
         </div>
       </Panel>
+      <ConfirmDialog request={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }

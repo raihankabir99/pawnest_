@@ -313,7 +313,7 @@ export default function ProductManager() {
   };
 
   const imageUpload = async (file: File | null) => {
-    if (!file || !savedId || !snap) return;
+    if (!file || !savedId || !snap || imageBusy) return;
     setImageBusy(true);
     setError('');
     setNotice('');
@@ -338,14 +338,14 @@ export default function ProductManager() {
   };
 
   const replaceImage = async (image: AdminImageRow, file: File | null) => {
-    if (!file) return;
+    if (!file || imageBusy) return;
     setImageBusy(true);
     setError('');
     try {
       await replaceProductImage(image, file);
       await reload();
       await syncPublic();
-      setNotice('Image replaced and the old file removed.');
+      setNotice('Image replaced.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Image replacement failed.');
     } finally {
@@ -364,7 +364,13 @@ export default function ProductManager() {
   };
 
   const removeImage = async (image: AdminImageRow) => {
-    if (!window.confirm('Delete this image row and its Storage file?')) return;
+    if (imageBusy) return;
+    if (
+      !window.confirm(
+        'Remove this image from the product? If another product uses the same file, the file is kept.',
+      )
+    )
+      return;
     setImageBusy(true);
     setError('');
     setNotice('');
