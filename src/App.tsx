@@ -60,6 +60,9 @@ function ScrollToTop() {
 export default function App() {
   const { t } = useLocale();
   const { pathname } = useLocation();
+  // Admin and password recovery use their own header and layout. Public store
+  // chrome (announcement bar, navbar, footer, drawers, chat) is never mounted there.
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
 
   // The shipped mascot configuration is fetched once; the bird stays hidden
   // until it settles, so no visitor sees a flash of the wrong behaviour.
@@ -100,8 +103,12 @@ export default function App() {
       </a>
 
       <ScrollToTop />
-      <AnnouncementBar />
-      <Navbar />
+      {!isAdminRoute && (
+        <>
+          <AnnouncementBar />
+          <Navbar />
+        </>
+      )}
 
       <main id="main" className="flex-1">
         <RouteErrorBoundary resetKey={pathname}>
@@ -134,17 +141,24 @@ export default function App() {
         </RouteErrorBoundary>
       </main>
 
-      <Footer />
-      <NewsletterPopup />
-
-      <MobileMenu />
-      <CartDrawer />
-      <SearchDrawer />
-      <CompareDrawer />
+      {!isAdminRoute && (
+        <>
+          <Footer />
+          <NewsletterPopup />
+          <MobileMenu />
+          <CartDrawer />
+          <SearchDrawer />
+          <CompareDrawer />
+        </>
+      )}
       <Toast />
-      <VisitBar />
-      <BirdBotAssistant />
-      <ChatBot />
+      {!isAdminRoute && (
+        <>
+          <VisitBar />
+          <BirdBotAssistant />
+          <ChatBot />
+        </>
+      )}
     </div>
   );
 }
