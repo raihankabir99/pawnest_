@@ -40,6 +40,38 @@ export type UnifiedShopSpecies =
   | 'tortoises'
   | 'accessories';
 
+/** Unified catalogue item type stored in products.product_type. */
+export type CatalogueItemType =
+  | 'product'
+  | 'bird'
+  | 'tortoise'
+  | 'aquarium-fish'
+  | 'other-live-pet';
+
+/** Live-pet profile stored in products.metadata.live. Empty values are omitted from the UI. */
+export interface LivePetProfile {
+  species?: string;
+  family?: string | null;
+  latinName?: string;
+  ageLabel?: string;
+  size?: string | null;
+  sizeText?: string;
+  availability?: string;
+  vocal?: string | null;
+  temperament?: string | null;
+  lifespan?: string;
+  origin?: string;
+  temperamentNote?: string;
+  diet?: string;
+  care?: string;
+  health?: string;
+  minHabitat?: string;
+  tier?: string | null;
+  noiseLevel?: number | null;
+  talkLevel?: number | null;
+  traits?: string[];
+}
+
 export type AccessoryGroup = 'birds' | 'aquarium' | 'tortoises';
 
 export interface Spec {
@@ -52,6 +84,12 @@ export interface Product {
   sku: string;
   name: Bilingual;
   category: CategoryId;
+  /** Unified catalogue item type. Missing on legacy/static records = ordinary product. */
+  productType?: CatalogueItemType;
+  /** Publication or creation timestamp from the database (ISO string). */
+  createdAt?: string;
+  /** Live-pet profile for bird, tortoise, aquarium fish and other live pets. */
+  live?: LivePetProfile;
   /** Unified shop species tab and accessories cabinet shelf mapping. */
   speciesGroup?: Exclude<UnifiedShopSpecies, 'all'>;
   accessoryGroup?: AccessoryGroup;

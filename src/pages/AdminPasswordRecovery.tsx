@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, Mail, ShieldCheck } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
+import AdminAuthLayout from '../components/admin/AdminAuthLayout';
 import { useDocumentMeta } from '../lib/meta';
 import { supabase } from '../lib/supabase';
 import {
@@ -167,8 +168,8 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
     : t('admin.chooseNewPasswordBody');
 
   return (
-    <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
-      <section className="w-full max-w-sm rounded-[24px] border border-hairline bg-white p-6" aria-labelledby="recovery-title">
+    <AdminAuthLayout>
+      <section className="w-full rounded-[24px] border border-hairline bg-white p-6" aria-labelledby="recovery-title">
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
           {mode === 'request'
             ? <Mail className="h-5 w-5" aria-hidden="true" />
@@ -254,6 +255,6 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
 
         <Link to="/admin" className="mt-5 inline-flex text-[11px] font-semibold text-emerald underline underline-offset-4">{t('admin.backToSignIn')}</Link>
       </section>
-    </div>
+    </AdminAuthLayout>
   );
 }

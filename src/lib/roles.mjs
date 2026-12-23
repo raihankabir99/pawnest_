@@ -82,6 +82,8 @@ const ADMIN_TABS = [
   'analytics',
   'activity',
   'backup',
+  'bots',
+  // Legacy keys stay allowed so existing role checks and links keep working.
   'bot',
   'mascot',
 ];

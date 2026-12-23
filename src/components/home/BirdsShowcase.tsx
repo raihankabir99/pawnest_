@@ -2,10 +2,12 @@ import { Link } from 'react-router-dom';
 import { Info, ShieldCheck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { birds } from '../../data/birds';
+import { useCatalog } from '../../lib/catalog';
 import BirdCard from '../ui/BirdCard';
 import SectionHeading from '../ui/SectionHeading';
 
 export default function BirdsShowcase() {
+  useCatalog();
   const { t } = useLocale();
   const showcase = birds.filter((bird) => bird.featured).slice(0, 3);
 

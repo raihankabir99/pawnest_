@@ -418,7 +418,8 @@ export default function Shop() {
       if (!trimmed) return true;
       return birdMatchesQuery(bird, trimmed);
     });
-  }, [selectedSizes, query]);
+    // products changes when the shared catalogue loads, so the unified birds list refreshes too.
+  }, [selectedSizes, query, products]);
 
   const pickSuggestion = (term: string) => {
     setSearchInput(term);

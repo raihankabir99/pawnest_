@@ -4,7 +4,6 @@ import {
   Download,
   Loader2,
   Mail,
-  Menu,
   RefreshCw,
   ShieldAlert,
   Star,
@@ -57,9 +56,8 @@ import {
   visibleAdminTabs,
   type DeskRole,
 } from '../lib/roles.mjs';
-import BotView from '../components/admin/Bot';
+import BotManagement from '../components/admin/BotManagement';
 import StaffAccounts from '../components/admin/StaffAccounts';
-import MascotView from '../components/admin/Mascot';
 import ModerationPanel from '../components/admin/ModerationPanel';
 import StorefrontControls from '../components/admin/StorefrontControls';
 import PromoManager from '../components/admin/PromoManager';
@@ -71,10 +69,12 @@ import { InquiryCard, OrderCard } from '../components/admin/Desk';
 import {
   ADMIN_SECTIONS,
   AdminDrawer,
+  AdminHeader,
   AdminSidebar,
   adminSectionTitle,
   type AdminSection,
 } from '../components/admin/AdminNav';
+import AdminAuthLayout from '../components/admin/AdminAuthLayout';
 import Overview from '../components/admin/Overview';
 import NewsletterPanel from '../components/admin/NewsletterPanel';
 import InvoiceDialog from '../components/admin/InvoiceDialog';
@@ -482,7 +482,7 @@ export default function Admin() {
 
   if (!isCloudEnabled) {
     return (
-      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
+      <AdminAuthLayout>
         <div className="w-full max-w-md rounded-[24px] border border-hairline bg-white p-6">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
@@ -497,25 +497,25 @@ export default function Admin() {
             })}
           </p>
         </div>
-      </div>
+      </AdminAuthLayout>
     );
   }
 
   if (checkingSession) {
     return (
-      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
-        <p role="status" className="flex items-center gap-2 text-[12px] text-stone">
+      <AdminAuthLayout>
+        <p role="status" className="flex items-center justify-center gap-2 text-[12px] text-stone">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           {L({ en: 'Checking your staff session…', ar: 'جارٍ التحقق من جلسة الفريق…' })}
         </p>
-      </div>
+      </AdminAuthLayout>
     );
   }
 
   if (!cloudUnlocked) {
     return (
-      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
-        <form onSubmit={submitSignIn} className="w-full max-w-sm rounded-[24px] border border-hairline bg-white p-6">
+      <AdminAuthLayout>
+        <form onSubmit={submitSignIn} className="w-full rounded-[24px] border border-hairline bg-white p-6">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
               <Mail className="h-5 w-5" aria-hidden="true" />
             </span>
@@ -589,11 +589,15 @@ export default function Admin() {
               })}
             </p>
           </form>
-      </div>
+      </AdminAuthLayout>
     );
   }
 
   const rawSection = location.pathname.replace(/^\/admin\/?/, '').split('/')[0];
+  // Old Bot links keep working and open the matching tab in the unified page.
+  if (rawSection === 'bot' || rawSection === 'mascot') {
+    return <Navigate to={`/admin/bots?tab=${rawSection === 'mascot' ? 'bird' : 'aseel'}`} replace />;
+  }
   const knownSection = (ADMIN_SECTIONS as string[]).includes(rawSection);
   if (rawSection !== '' && !knownSection) return <Navigate to="/admin" replace />;
   const section: AdminSection = (knownSection ? rawSection : 'overview') as AdminSection;
@@ -701,8 +705,14 @@ export default function Admin() {
   };
 
   return (
-    <div className="container-page py-6 sm:py-8">
-      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
+    <div className="min-h-screen bg-ivory">
+      <AdminHeader
+        title={sectionTitle}
+        drawerOpen={drawerOpen}
+        onOpenMenu={() => setDrawerOpen(true)}
+      />
+      <div className="container-page py-5 sm:py-6">
+        <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-6">
         <AdminSidebar
           role={effectiveRole}
           staffLabel={staffLabel}
@@ -711,23 +721,11 @@ export default function Admin() {
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label={L({ en: 'Open admin menu', ar: 'فتح قائمة الإدارة' })}
-                aria-expanded={drawerOpen}
-                aria-controls="admin-mobile-nav"
-                className="btn-icon h-9 w-9 shrink-0 lg:hidden"
-              >
-                <Menu className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <div className="min-w-0">
-                <p className="eyebrow">{t('admin.title')}</p>
-                <h1 className="mt-1 truncate text-[20px] font-bold text-emerald sm:text-[22px]">
-                  {L(sectionTitle)}
-                </h1>
-              </div>
+            <div className="min-w-0">
+              <p className="eyebrow">{t('admin.title')}</p>
+              <h1 className="mt-1 truncate text-[20px] font-bold text-emerald sm:text-[22px]">
+                {L(sectionTitle)}
+              </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {cloudUnlocked && (
@@ -883,30 +881,10 @@ export default function Admin() {
         </section>
       )}
 
-      {section === 'bot' && (
-        <section id="aseel" className="mt-6">
-          <p className="eyebrow">{t('admin.aseelEyebrow')}</p>
-          <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.aseelTitle')}</h2>
-          <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-            {t('admin.aseelBody')}
-          </p>
-          <div className="mt-4">
-            <BotView />
-          </div>
-        </section>
-      )}
-
-      {section === 'mascot' && (
-        <section className="mt-6">
-          <p className="eyebrow">{t('admin.mascotEyebrow')}</p>
-          <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.mascotTitle')}</h2>
-          <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-            {t('admin.mascotBody')}
-          </p>
-          <div className="mt-4">
-            <MascotView />
-          </div>
-        </section>
+      {section === 'bots' && (
+        <div className="mt-6">
+          <BotManagement />
+        </div>
       )}
 
       {section === 'desk' && (
@@ -1180,6 +1158,7 @@ export default function Admin() {
         onClose={() => setDrawerOpen(false)}
         onSignOut={() => void lock()}
       />
+      </div>
     </div>
   );
 }

@@ -2,12 +2,14 @@ import { ArrowLeftRight } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { birds } from '../data/birds';
 import { useDocumentMeta } from '../lib/meta';
+import { useCatalog } from '../lib/catalog';
 import { useStore } from '../context/StoreContext';
 import PageHero from '../components/ui/PageHero';
 import BirdCard from '../components/ui/BirdCard';
 import BirdMatcher from '../components/birds/BirdMatcher';
 
 export default function Birds() {
+  useCatalog();
   const { t } = useLocale();
   const { compare, openCompare } = useStore();
 

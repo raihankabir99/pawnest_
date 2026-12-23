@@ -46,8 +46,8 @@ type EnumKey = 'reducedMotion' | 'animationIntensity';
 const SWITCHES: Array<{ key: SwitchKey; label: string; hint: string }> = [
   {
     key: 'enabled',
-    label: 'Show Aseel on the storefront',
-    hint: 'Off hides the flying bird everywhere; the chat panel keeps working.',
+    label: 'Show 3D Bird on the storefront',
+    hint: 'Off hides 3D Bird everywhere; the chat panel keeps working.',
   },
   {
     key: 'greet',
@@ -151,7 +151,7 @@ const SLIDERS: Array<{
   {
     key: 'peekAfterSeconds',
     label: 'Idle before a peek',
-    hint: 'How long the visitor must be still before Aseel peeks in.',
+    hint: 'How long the visitor must be still before 3D Bird peeks in.',
     min: 5,
     max: 40,
     step: 1,
@@ -528,7 +528,7 @@ export default function MascotView() {
           </Panel>
 
           <Panel
-            title="How Aseel reads the visitor"
+            title="How 3D Bird reads the visitor"
             description="The four states behind the behaviour — no camera, just input timing."
           >
             <ul className="space-y-2.5 p-5">

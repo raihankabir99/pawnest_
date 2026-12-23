@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
-  Bird,
   BookOpen,
   Bot,
   ClipboardList,
   DatabaseBackup,
   LayoutDashboard,
   LayoutTemplate,
+  Menu,
   Scale,
   LogOut,
   MailPlus,
@@ -26,6 +26,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { cx } from '../../lib/format';
 import type { DeskRole } from '../../lib/roles.mjs';
 import BrandMark from '../brand/BrandMark';
+import LanguageSwitcher from '../layout/LanguageSwitcher';
 
 export type AdminSection =
   | 'overview'
@@ -38,8 +39,7 @@ export type AdminSection =
   | 'storefront'
   | 'content'
   | 'legal'
-  | 'bot'
-  | 'mascot'
+  | 'bots'
   | 'staff'
   | 'settings'
   | 'analytics'
@@ -57,8 +57,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   'storefront',
   'content',
   'legal',
-  'bot',
-  'mascot',
+  'bots',
   'staff',
   'settings',
   'analytics',
@@ -192,18 +191,11 @@ const GROUPS: NavGroup[] = [
     label: { en: 'Automation', ar: 'الأتمتة' },
     items: [
       {
-        id: 'bot',
-        path: '/admin/bot',
+        id: 'bots',
+        path: '/admin/bots',
         icon: Bot,
         ownerOnly: true,
-        label: { en: 'Aseel bot', ar: 'بوت أصيل' },
-      },
-      {
-        id: 'mascot',
-        path: '/admin/mascot',
-        icon: Bird,
-        ownerOnly: true,
-        label: { en: 'Bird bot', ar: 'الطائر المرشد' },
+        label: { en: 'Bot Management', ar: 'إدارة البوتات' },
       },
     ],
   },
@@ -314,6 +306,50 @@ function Identity({ role, staffLabel }: { role: DeskRole | null; staffLabel: str
   );
 }
 
+/** Compact Admin header. Mobile has one menu button; public navigation is never shown. */
+export function AdminHeader({
+  title,
+  drawerOpen,
+  onOpenMenu,
+}: {
+  title: { en: string; ar: string };
+  drawerOpen: boolean;
+  onOpenMenu: () => void;
+}) {
+  const { L } = useLocale();
+  return (
+    <header className="sticky top-0 z-40 border-b border-hairline bg-ivory/95 backdrop-blur-xl">
+      <div className="container-page flex h-14 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            aria-label={L({ en: 'Open admin menu', ar: 'فتح قائمة الإدارة' })}
+            aria-expanded={drawerOpen}
+            aria-controls="admin-mobile-nav"
+            className="btn-icon h-9 w-9 shrink-0 lg:hidden"
+          >
+            <Menu className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <Link to="/admin" className="flex shrink-0 items-center gap-2">
+            <BrandMark className="h-7 w-7" />
+            <span className="font-editorial text-[16px] font-bold leading-none text-emerald">PawNest</span>
+          </Link>
+          <span className="hidden shrink-0 text-[9px] font-semibold uppercase tracking-[0.16em] text-gold-ink sm:inline">
+            {L({ en: 'Admin', ar: 'الإدارة' })}
+          </span>
+          <span className="min-w-0 truncate border-hairline text-[11.5px] font-semibold text-ink/70 sm:border-s sm:ps-3">
+            {L(title)}
+          </span>
+        </div>
+        <div className="shrink-0 rounded-full bg-emerald-deep p-0.5">
+          <LanguageSwitcher variant="pill" />
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export function AdminSidebar({
   role,
   staffLabel,
@@ -325,7 +361,7 @@ export function AdminSidebar({
 }) {
   const { L } = useLocale();
   return (
-    <aside className="sticky top-6 hidden h-[calc(100dvh-10rem)] min-h-[26rem] flex-col rounded-[22px] border border-hairline bg-white p-4 lg:flex">
+    <aside className="sticky top-[4.5rem] hidden h-[calc(100dvh-6rem)] min-h-[26rem] flex-col rounded-[22px] border border-hairline bg-white p-4 lg:flex">
       <div className="flex items-center gap-2.5 px-1.5">
         <BrandMark className="h-8 w-8" />
         <div className="min-w-0">

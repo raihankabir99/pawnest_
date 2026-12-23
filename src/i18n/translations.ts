@@ -176,6 +176,14 @@ const dict: Record<string, Leaf> = {
     viewAll: { en: 'All supplies' },
     secondary: { en: 'Second look' },
   },
+  latest: {
+    eyebrow: { en: 'Just arrived' },
+    title: { en: 'Latest arrivals' },
+    subtitle: {
+      en: 'The newest published pieces in the PawNest catalogue.',
+    },
+    viewAll: { en: 'Browse the shop' },
+  },
   birdsShowcase: {
     eyebrow: { en: 'Discover our birds' },
     title: { en: 'Companions worth meeting' },
@@ -884,6 +892,16 @@ const dict: Record<string, Leaf> = {
     mascotBody: {
       en: 'The bird reads scrolling, reading, browsing and idle time, then answers each with its own habit. These switches decide how visible, how talkative and how quick it is, and they apply on the visitor’s next hop — no redeploy.',
     },
+    botsEyebrow: { en: 'Automation' },
+    botsTitle: { en: 'Bot Management' },
+    botsBody: { en: 'Manage your PawNest assistants from one place.' },
+    botsTabsLabel: { en: 'PawNest assistants' },
+    botsAseelName: { en: 'Aseel Bot' },
+    botsAseelDesc: { en: 'AI Chat Assistant' },
+    botsBirdName: { en: '3D Bird' },
+    botsBirdDesc: { en: '3D animated Bird Assistant' },
+    botsActive: { en: 'Active' },
+    botsInactive: { en: 'Inactive' },
     lastSynced: { en: 'Updated' },
     liveData: { en: 'Live — shared database' },
     staffNotes: { en: 'Staff notes' },
