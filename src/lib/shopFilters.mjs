@@ -1,4 +1,8 @@
+import { liveItemMatchesSpeciesTab } from './liveCatalogue.mjs';
+
 export function productMatchesSpecies(product, species, group = 'all') {
+  const liveMatch = liveItemMatchesSpeciesTab(product, species);
+  if (liveMatch !== null) return liveMatch;
   if (species === 'aquarium-fish') {
     return (
       product.speciesGroup === 'aquarium-fish' ||

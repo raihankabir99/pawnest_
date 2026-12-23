@@ -67,9 +67,16 @@ function productIndex(product: Product): SearchIndex {
   return next;
 }
 
-const birdIndexes = new Map<string, SearchIndex>(
-  birds.map((bird) => [bird.id, createSearchIndex(birdDoc(bird))]),
-);
+const birdIndexes = new WeakMap<Bird, SearchIndex>();
+
+/** Indexed per object so birds added by the unified catalogue are searchable too. */
+function birdIndex(bird: Bird): SearchIndex {
+  const cached = birdIndexes.get(bird);
+  if (cached) return cached;
+  const next = createSearchIndex(birdDoc(bird));
+  birdIndexes.set(bird, next);
+  return next;
+}
 
 export function searchProducts(query: string, limit?: number): Product[] {
   const scored = products
@@ -83,7 +90,7 @@ export function searchProducts(query: string, limit?: number): Product[] {
 
 export function searchBirds(query: string, limit?: number): Bird[] {
   const scored = birds
-    .map((bird) => ({ bird, score: searchScore(birdIndexes.get(bird.id)!, query) }))
+    .map((bird) => ({ bird, score: searchScore(birdIndex(bird), query) }))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score);
 
@@ -96,7 +103,7 @@ export function productMatchesQuery(product: Product, query: string): boolean {
 }
 
 export function birdMatchesQuery(bird: Bird, query: string): boolean {
-  return searchScore(birdIndexes.get(bird.id)!, query) > 0;
+  return searchScore(birdIndex(bird), query) > 0;
 }
 
 /** Habitats sized for a species, used by the bird ↔ habitat compatibility blocks. */
@@ -147,6 +154,7 @@ export function pairedProductsForProduct(product: Product, limit = 3): Product[]
 
   const candidates = products.filter((item) => {
     if (item.id === product.id) return false;
+    if (item.productType && item.productType !== 'product') return false;
     if (aquarium) return isAquariumProduct(item);
     if (tortoise) return isTortoiseProduct(item);
     if (isAquariumProduct(item) || isTortoiseProduct(item)) return false;
@@ -259,6 +267,7 @@ export function pairedProductsForProduct(product: Product, limit = 3): Product[]
 export function pairedProductsForBird(bird: Bird, limit = 3): Product[] {
   const avianProducts = products.filter(
     (item) =>
+      (!item.productType || item.productType === 'product') &&
       !isAquariumProduct(item) &&
       !isTortoiseProduct(item) &&
       item.id !== 'hand-rearing-formula',
