@@ -4,7 +4,6 @@ import {
   Download,
   Loader2,
   Mail,
-  Menu,
   RefreshCw,
   ShieldAlert,
   Star,
@@ -71,10 +70,12 @@ import { InquiryCard, OrderCard } from '../components/admin/Desk';
 import {
   ADMIN_SECTIONS,
   AdminDrawer,
+  AdminHeader,
   AdminSidebar,
   adminSectionTitle,
   type AdminSection,
 } from '../components/admin/AdminNav';
+import AdminAuthLayout from '../components/admin/AdminAuthLayout';
 import Overview from '../components/admin/Overview';
 import NewsletterPanel from '../components/admin/NewsletterPanel';
 import InvoiceDialog from '../components/admin/InvoiceDialog';
@@ -482,7 +483,7 @@ export default function Admin() {
 
   if (!isCloudEnabled) {
     return (
-      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
+      <AdminAuthLayout>
         <div className="w-full max-w-md rounded-[24px] border border-hairline bg-white p-6">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
@@ -497,25 +498,25 @@ export default function Admin() {
             })}
           </p>
         </div>
-      </div>
+      </AdminAuthLayout>
     );
   }
 
   if (checkingSession) {
     return (
-      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
-        <p role="status" className="flex items-center gap-2 text-[12px] text-stone">
+      <AdminAuthLayout>
+        <p role="status" className="flex items-center justify-center gap-2 text-[12px] text-stone">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           {L({ en: 'Checking your staff session…', ar: 'جارٍ التحقق من جلسة الفريق…' })}
         </p>
-      </div>
+      </AdminAuthLayout>
     );
   }
 
   if (!cloudUnlocked) {
     return (
-      <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
-        <form onSubmit={submitSignIn} className="w-full max-w-sm rounded-[24px] border border-hairline bg-white p-6">
+      <AdminAuthLayout>
+        <form onSubmit={submitSignIn} className="w-full rounded-[24px] border border-hairline bg-white p-6">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald text-gold-soft">
               <Mail className="h-5 w-5" aria-hidden="true" />
             </span>
@@ -589,7 +590,7 @@ export default function Admin() {
               })}
             </p>
           </form>
-      </div>
+      </AdminAuthLayout>
     );
   }
 
@@ -701,8 +702,14 @@ export default function Admin() {
   };
 
   return (
-    <div className="container-page py-6 sm:py-8">
-      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
+    <div className="min-h-screen bg-ivory">
+      <AdminHeader
+        title={sectionTitle}
+        drawerOpen={drawerOpen}
+        onOpenMenu={() => setDrawerOpen(true)}
+      />
+      <div className="container-page py-5 sm:py-6">
+        <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-6">
         <AdminSidebar
           role={effectiveRole}
           staffLabel={staffLabel}
@@ -711,23 +718,11 @@ export default function Admin() {
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label={L({ en: 'Open admin menu', ar: 'فتح قائمة الإدارة' })}
-                aria-expanded={drawerOpen}
-                aria-controls="admin-mobile-nav"
-                className="btn-icon h-9 w-9 shrink-0 lg:hidden"
-              >
-                <Menu className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <div className="min-w-0">
-                <p className="eyebrow">{t('admin.title')}</p>
-                <h1 className="mt-1 truncate text-[20px] font-bold text-emerald sm:text-[22px]">
-                  {L(sectionTitle)}
-                </h1>
-              </div>
+            <div className="min-w-0">
+              <p className="eyebrow">{t('admin.title')}</p>
+              <h1 className="mt-1 truncate text-[20px] font-bold text-emerald sm:text-[22px]">
+                {L(sectionTitle)}
+              </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {cloudUnlocked && (
@@ -1180,6 +1175,7 @@ export default function Admin() {
         onClose={() => setDrawerOpen(false)}
         onSignOut={() => void lock()}
       />
+      </div>
     </div>
   );
 }
