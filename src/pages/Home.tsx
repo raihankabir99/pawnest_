@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import Hero from '../components/home/Hero';
 import CategoryBento from '../components/home/CategoryBento';
 import FeaturedProducts from '../components/home/FeaturedProducts';
+import LatestArrivals from '../components/home/LatestArrivals';
 import AccessoriesCabinet from '../components/home/AccessoriesCabinet';
 import BirdsShowcase from '../components/home/BirdsShowcase';
 import NutritionSpotlight from '../components/home/NutritionSpotlight';
@@ -32,6 +33,7 @@ export default function Home() {
       <>
         <CategoryBento />
         <FeaturedProducts />
+        <LatestArrivals />
         <AccessoriesCabinet />
         <BirdsShowcase />
         <NutritionSpotlight />

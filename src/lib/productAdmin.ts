@@ -16,7 +16,15 @@ import {
   slugifyProductId,
   validateImageFile,
 } from './catalogRules.mjs';
-import type { BirdSize } from '../types';
+import type { BirdSize, CatalogueItemType } from '../types';
+import {
+  BIRD_FAMILIES,
+  isLiveItemType,
+  itemTypeFromRow,
+  normaliseItemType,
+  normaliseLiveProfile,
+  speciesGroupForItemType,
+} from './liveCatalogue.mjs';
 
 type Row = Record<string, unknown>;
 
@@ -43,6 +51,8 @@ export interface AdminProductRow {
   description_en: string | null;
   description_ar: string | null;
   brand: string | null;
+  product_type: string | null;
+  metadata?: unknown;
   regular_price: number;
   compare_at_price: number | null;
   status: 'draft' | 'active' | 'archived';
@@ -132,7 +142,32 @@ export interface AdminCatalogSnapshot {
   galleryFieldSupported: boolean;
 }
 
+export interface LivePetInput {
+  species: string;
+  family: string;
+  latinName: string;
+  ageLabel: string;
+  size: string;
+  sizeText: string;
+  availability: string;
+  vocal: string;
+  temperament: string;
+  lifespan: string;
+  origin: string;
+  temperamentNote: string;
+  diet: string;
+  care: string;
+  health: string;
+  minHabitat: string;
+  tier: string;
+  noiseLevel: string;
+  talkLevel: string;
+  traits: string;
+}
+
 export interface ProductInput {
+  itemType: CatalogueItemType;
+  live: LivePetInput;
   id: string;
   sku: string;
   nameEn: string;
@@ -213,6 +248,11 @@ export function suggestedProductId(name: string): string {
   return slugifyProductId(name);
 }
 
+/** Reads the saved item type and live profile back into an Admin form. */
+export function itemTypeForAdmin(row: Pick<AdminProductRow, 'product_type' | 'species_group'>): CatalogueItemType {
+  return itemTypeFromRow({ product_type: row.product_type, species_group: row.species_group }) as CatalogueItemType;
+}
+
 export async function saveProduct(input: ProductInput, isNew: boolean): Promise<AdminProductRow> {
   const db = client();
   const user = await requireUser();
@@ -236,18 +276,28 @@ export async function saveProduct(input: ProductInput, isNew: boolean): Promise<
     .single();
   if (categoryError || !category) throw new Error('Choose an existing category.');
 
-  if (!isNew && input.inventoryMode) {
-    const { data: current, error: currentError } = await db
+  const itemType = normaliseItemType(input.itemType);
+  const liveType = isLiveItemType(itemType);
+  const inventoryMode: 'product' | 'variant' = liveType ? 'product' : input.inventoryMode;
+  if (itemType === 'bird' && !BIRD_FAMILIES.includes(String(input.live?.family ?? '').trim())) {
+    throw new Error('Choose a bird species / family.');
+  }
+  if (liveType && price < 0) throw new Error('Price must be 0 or more.');
+
+  let current: Row | null = null;
+  if (!isNew) {
+    const { data: currentRow, error: currentError } = await db
       .from('products')
-      .select('inventory_tracking_mode, status')
+      .select('inventory_tracking_mode, status, metadata')
       .eq('id', id)
       .single();
     if (currentError) throw new Error(errorMessage(currentError));
-    if ((current as Row).inventory_tracking_mode !== input.inventoryMode) {
+    current = currentRow as Row;
+    if (current.inventory_tracking_mode !== inventoryMode) {
       // A mode change is refused while the product is published. If this same
       // save unpublishes it, store that first so the owner does not have to
       // save twice.
-      if ((current as Row).status === 'active' && input.status !== 'active') {
+      if (current.status === 'active' && input.status !== 'active') {
         const { error: statusError } = await db
           .from('products')
           .update({ status: input.status, updated_by: user.id, updated_at: new Date().toISOString() })
@@ -256,10 +306,26 @@ export async function saveProduct(input: ProductInput, isNew: boolean): Promise<
       }
       const { error: modeError } = await db.rpc('set_product_inventory_mode', {
         p_product_id: id,
-        p_mode: input.inventoryMode,
+        p_mode: inventoryMode,
       });
       if (modeError) throw new Error(errorMessage(modeError));
     }
+  }
+
+  const metadata: Row = current && current.metadata && typeof current.metadata === 'object'
+    ? { ...(current.metadata as Row) }
+    : {};
+  if (liveType) {
+    const liveInput = input.live ?? ({} as LivePetInput);
+    metadata.live = normaliseLiveProfile({
+      ...liveInput,
+      traits: String(liveInput.traits ?? '')
+        .split(/[,\n]/)
+        .map((trait) => trait.trim())
+        .filter(Boolean),
+    });
+  } else {
+    delete metadata.live;
   }
 
   const row: Row = {
@@ -272,19 +338,21 @@ export async function saveProduct(input: ProductInput, isNew: boolean): Promise<
     description_en: input.descEn.trim() || null,
     description_ar: input.descAr.trim() || null,
     brand: normaliseProductBrand(input.brand),
+    product_type: itemType,
     regular_price: price,
     compare_at_price: compareAt,
     status: input.status,
     featured: Boolean(input.featured),
     curated: Boolean(input.curated),
-    species_group: input.speciesGroup || null,
-    accessory_group: input.accessoryGroup || null,
+    species_group: liveType ? speciesGroupForItemType(itemType) : (input.speciesGroup || null),
+    accessory_group: liveType ? null : (input.accessoryGroup || null),
+    metadata,
     updated_by: user.id,
     updated_at: new Date().toISOString(),
   };
   if (isNew) {
     row.id = id;
-    row.inventory_tracking_mode = input.inventoryMode;
+    row.inventory_tracking_mode = inventoryMode;
     row.created_by = user.id;
     row.specs_json = [];
     row.badges_json = [];

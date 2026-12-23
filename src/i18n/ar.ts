@@ -135,6 +135,10 @@ export const arDict: Record<string, string> = {
   'featured.subtitle': 'أساسيات صغيرة وكبيرة اختارها فريق العناية لأنها ببساطة تعمل.',
   'featured.viewAll': 'كل المستلزمات',
   'featured.secondary': 'نظرة ثانية',
+  'latest.eyebrow': 'وصل حديثًا',
+  'latest.title': 'أحدث الإضافات',
+  'latest.subtitle': 'أحدث القطع المنشورة في كتالوج PawNest.',
+  'latest.viewAll': 'تصفّح المتجر',
 
   'birdsShowcase.eyebrow': 'اكتشف طيورنا',
   'birdsShowcase.title': 'رفقاء يستحقون اللقاء',

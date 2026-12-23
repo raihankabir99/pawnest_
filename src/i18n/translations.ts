@@ -176,6 +176,14 @@ const dict: Record<string, Leaf> = {
     viewAll: { en: 'All supplies' },
     secondary: { en: 'Second look' },
   },
+  latest: {
+    eyebrow: { en: 'Just arrived' },
+    title: { en: 'Latest arrivals' },
+    subtitle: {
+      en: 'The newest published pieces in the PawNest catalogue.',
+    },
+    viewAll: { en: 'Browse the shop' },
+  },
   birdsShowcase: {
     eyebrow: { en: 'Discover our birds' },
     title: { en: 'Companions worth meeting' },
