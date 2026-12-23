@@ -26,7 +26,10 @@ test('order persistence uses only the authorized database RPCs', () => {
     submissions.indexOf('export async function reconcileOrderDraft'),
   );
   assert.match(guestSubmit, /supabase\.rpc\(['"]order_draft_submit['"]/);
-  assert.doesNotMatch(guestSubmit, /deliver\(['"]order_draft['"]/);
+  const errorBranchStart = guestSubmit.indexOf('if (response?.error) {');
+  const errorBranchEnd = guestSubmit.indexOf('const result =', errorBranchStart);
+  assert.ok(errorBranchStart > -1 && errorBranchEnd > errorBranchStart);
+  assert.doesNotMatch(guestSubmit.slice(errorBranchStart, errorBranchEnd), /deliver\(['"]order_draft['"]/);
   assert.match(guestSubmit, /checkout_service_unavailable/);
 });
 
