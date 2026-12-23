@@ -4,7 +4,9 @@ import { useLocale } from '../../context/LocaleContext';
 import { useStore } from '../../context/StoreContext';
 import { bundles } from '../../data/content';
 import { formatDate, formatSAR, discountPercent } from '../../lib/format';
-import { isCampaignExpired } from '../../lib/promotions';
+import { bundleIsVisible, isCampaignExpired } from '../../lib/promotions';
+import { findPromoRule, usePromoRules } from '../../lib/promoCodes';
+import { promoWindow, usageLeft } from '../../lib/promoRules.mjs';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
 import { waLink, waMessages } from '../../lib/whatsapp';
 import Arrow from '../ui/Arrow';
@@ -15,18 +17,29 @@ import WhatsAppIcon from '../ui/WhatsAppIcon';
 export default function OffersSection() {
   const { t, L } = useLocale();
   const { addToCart, addBundleToCart, hasBundle, notify, openCart } = useStore();
-  const { royalBundle, promoCodes } = useStorefrontConfig();
+  const { royalBundle, offersSectionVisible, promoVisible } = useStorefrontConfig();
+  const promoRules = usePromoRules();
 
   const [copiedPromo, setCopiedPromo] = useState(false);
   const copyTimerRef = useRef<number | undefined>(undefined);
 
+  const showRoyalBundle = bundleIsVisible(royalBundle);
+  const bundleEnabled = royalBundle.enabled !== false;
   const bundleExpired = isCampaignExpired(royalBundle.campaignEndsAt);
+  const bundleUnavailable = bundleExpired || !bundleEnabled;
   const bundleSaving = discountPercent(royalBundle.price, royalBundle.compareAt);
   const bundleInBag = hasBundle(royalBundle.id);
-  const promoRule = promoCodes.find(
-    (item) => item.code.toUpperCase() === String(royalBundle.promoCode ?? '').trim().toUpperCase(),
-  );
-  const minSubtotal = Number(promoRule?.minSubtotal ?? 150);
+  const promoRule = findPromoRule(promoRules, royalBundle.promoCode ?? '');
+  const showPromo =
+    promoVisible !== false &&
+    Boolean(
+      promoRule &&
+        !promoRule.archivedAt &&
+        promoRule.active &&
+        usageLeft(promoRule) > 0 &&
+        promoWindow(promoRule) === 'open',
+    );
+  const displayedPromo = showPromo && promoRule ? promoRule : null;
 
   useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
 
@@ -35,9 +48,9 @@ export default function OffersSection() {
    * is checked — never from the homepage.
    */
   const handleCopyPromo = async () => {
-    if (!royalBundle.promoCode) return;
+    if (!displayedPromo) return;
     try {
-      await navigator.clipboard?.writeText(royalBundle.promoCode);
+      await navigator.clipboard?.writeText(displayedPromo.code);
     } catch {
       // Clipboard may be unavailable in restricted contexts; the code stays on screen.
     }
@@ -46,8 +59,8 @@ export default function OffersSection() {
     copyTimerRef.current = window.setTimeout(() => setCopiedPromo(false), 2200);
     notify(
       L({
-        en: `Promo code ${royalBundle.promoCode} copied. Apply it in the cart.`,
-        ar: `تم نسخ الرمز ${royalBundle.promoCode}. طبّقه في السلة.`,
+        en: `Promo code ${displayedPromo.code} copied. Apply it in the cart.`,
+        ar: `تم نسخ الرمز ${displayedPromo.code}. طبّقه في السلة.`,
       }),
     );
   };
@@ -70,6 +83,32 @@ export default function OffersSection() {
       notify(L({ en: 'This bundle is currently unavailable.', ar: 'هذه الباقة غير متاحة حاليًا.' }));
     }
   };
+
+  const promoTerms = displayedPromo
+    ? {
+        en: `Code ${displayedPromo.code} takes ${displayedPromo.percent}% off eligible products${
+          displayedPromo.maxDiscount > 0 ? ` (up to ${formatSAR(displayedPromo.maxDiscount)})` : ''
+        }${displayedPromo.minSubtotal > 0 ? ` of ${formatSAR(displayedPromo.minSubtotal)} or more` : ''}.${
+          displayedPromo.minQuantity > 1 ? ` Minimum ${displayedPromo.minQuantity} eligible pieces.` : ''
+        }${displayedPromo.includeAll ? '' : ' Only selected products or categories are eligible.'}${
+          displayedPromo.excludeProductIds.length > 0 ? ' Some products are excluded.' : ''
+        }${displayedPromo.allowAnimals ? '' : ' Live animals are excluded.'}${
+          displayedPromo.allowDiscounted ? '' : ' Already discounted products are excluded.'
+        } Bundles are excluded. Apply it in the cart — never automatically.`,
+        ar: `يمنحك الرمز ${displayedPromo.code} خصم ${displayedPromo.percent}% على المنتجات المؤهلة${
+          displayedPromo.maxDiscount > 0 ? ` (بحد أقصى ${formatSAR(displayedPromo.maxDiscount)})` : ''
+        }${displayedPromo.minSubtotal > 0 ? ` من ${formatSAR(displayedPromo.minSubtotal)} فأكثر` : ''}.${
+          displayedPromo.minQuantity > 1 ? ` الحد الأدنى ${displayedPromo.minQuantity} قطع مؤهلة.` : ''
+        }${displayedPromo.includeAll ? '' : ' المنتجات أو الفئات المحددة فقط مؤهلة.'}${
+          displayedPromo.excludeProductIds.length > 0 ? ' بعض المنتجات مستثناة.' : ''
+        }${displayedPromo.allowAnimals ? '' : ' الحيوانات الحية غير مشمولة.'}${
+          displayedPromo.allowDiscounted ? '' : ' المنتجات المخفّضة مسبقًا غير مشمولة.'
+        } الباقات غير مشمولة. يُطبّق من السلة ولا يُطبّق تلقائيًا.`,
+      }
+    : null;
+
+  if (offersSectionVisible === false) return null;
+  if (!showRoyalBundle && !bundles.some((bundle) => bundle.productIds.length > 0)) return null;
 
   const metricBoxes = [
     {
@@ -101,7 +140,7 @@ export default function OffersSection() {
           subtitle={t('offers.subtitle')}
         />
 
-        {royalBundle.enabled && (
+        {showRoyalBundle && (
           <article className="mt-8 grid overflow-hidden rounded-[24px] border border-gold/35 bg-emerald text-ivory shadow-lift lg:grid-cols-[1.05fr_1.35fr]">
             <div className="relative aspect-[16/11] overflow-hidden lg:aspect-auto lg:min-h-[340px]">
               <ResponsiveImage
@@ -149,7 +188,7 @@ export default function OffersSection() {
 
               <ul className="mt-3.5 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
                 {royalBundle.includes.map((item) => (
-                  <li key={item.en} className="flex items-start gap-2 text-[11.5px] text-ivory/75">
+                  <li key={item.id} className="flex items-start gap-2 text-[11.5px] text-ivory/75">
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
                     <span>{L(item)}</span>
                   </li>
@@ -171,7 +210,7 @@ export default function OffersSection() {
                   </div>
                 ))}
 
-                {royalBundle.promoCode && (
+                {displayedPromo && (
                   <button
                     type="button"
                     onClick={handleCopyPromo}
@@ -185,19 +224,16 @@ export default function OffersSection() {
                     <span>
                       {L({ en: 'Promo Code:', ar: 'رمز الخصم:' })}{' '}
                       <span className="font-mono font-bold tracking-wider text-ivory" dir="ltr">
-                        {royalBundle.promoCode}
+                        {displayedPromo.code}
                       </span>
                     </span>
                   </button>
                 )}
               </div>
 
-              {royalBundle.promoCode && (
+              {promoTerms && (
                 <p className="mt-2.5 text-[11px] leading-relaxed text-gold-soft/80">
-                  {L({
-                    en: `Code ${royalBundle.promoCode} takes ${promoRule?.value ?? 25}% off eligible orders of ${formatSAR(minSubtotal)} or more. Apply it in the cart — never automatically.`,
-                    ar: `يمنحك الرمز ${royalBundle.promoCode} خصم ${promoRule?.value ?? 25}% للطلبات المؤهلة من ${formatSAR(minSubtotal)} فأكثر. يُطبّق من السلة ولا يُطبّق تلقائيًا.`,
-                  })}
+                  {L(promoTerms)}
                 </p>
               )}
 
@@ -216,23 +252,27 @@ export default function OffersSection() {
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    disabled={bundleExpired}
+                    disabled={bundleUnavailable}
                     onClick={handleRoyalBundleAction}
                     className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-[12.5px] font-bold shadow-sm transition ${
                       bundleExpired
                         ? 'cursor-not-allowed bg-ivory/15 text-ivory/45'
-                        : bundleInBag
-                          ? 'bg-ivory text-emerald-deep hover:bg-sand'
-                          : 'bg-gold text-emerald-deep hover:bg-gold-soft'
+                        : !bundleEnabled
+                          ? 'cursor-not-allowed bg-ivory/15 text-ivory/45'
+                          : bundleInBag
+                            ? 'bg-ivory text-emerald-deep hover:bg-sand'
+                            : 'bg-gold text-emerald-deep hover:bg-gold-soft'
                     }`}
                   >
                     <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
                       {bundleExpired
                         ? L({ en: 'Offer ended', ar: 'انتهى العرض' })
-                        : bundleInBag
-                          ? L({ en: 'In bag · View cart', ar: 'في الحقيبة · عرض السلة' })
-                          : L({ en: 'Add Bundle & Checkout', ar: 'أضف الباقة وأكمل الطلب' })}
+                        : !bundleEnabled
+                          ? L({ en: 'Currently unavailable', ar: 'غير متاحة حاليًا' })
+                          : bundleInBag
+                            ? L({ en: 'In bag · View cart', ar: 'في الحقيبة · عرض السلة' })
+                            : L({ en: 'Add Bundle & Checkout', ar: 'أضف الباقة وأكمل الطلب' })}
                     </span>
                   </button>
 

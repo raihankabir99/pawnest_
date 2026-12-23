@@ -376,9 +376,17 @@ export interface ShopCategoryConfig {
   order: number;
 }
 
+export interface BundleIncludeItem extends Bilingual {
+  /** Stable identifier so editing EN/AR never depends on English text. */
+  id: string;
+}
+
 export interface RoyalBundleConfig {
   id: string;
+  /** Purchasability. Independent from public visibility. */
   enabled: boolean;
+  /** Public card visibility. Missing means visible (legacy configs). */
+  visible?: boolean;
   badge: Bilingual;
   title: Bilingual;
   subtitle: Bilingual;
@@ -390,7 +398,7 @@ export interface RoyalBundleConfig {
   campaignEndsAt?: string | null;
   availabilityLabel: Bilingual;
   productIds: string[];
-  includes: Bilingual[];
+  includes: BundleIncludeItem[];
   termsNote?: Bilingual;
 }
 
@@ -468,7 +476,12 @@ export interface StorefrontConfig {
   heroCarousel: HeroCarouselConfig;
   shopCategories: ShopCategoryConfig[];
   royalBundle: RoyalBundleConfig;
+  /** Legacy display-only list. Authoritative promo rules live in promo_codes. */
   promoCodes: PromoCodeRule[];
+  /** Controls the complete homepage Offers section. */
+  offersSectionVisible?: boolean;
+  /** Controls public promotional copy, never backend eligibility. */
+  promoVisible?: boolean;
   updatedAt: string | null;
 }
 

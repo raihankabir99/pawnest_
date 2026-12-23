@@ -47,12 +47,26 @@ export function validatePromoCode(rawCode, promoCodes, subtotal, nowMs = Date.no
   return { valid: true, reason: 'ok', discount, promo };
 }
 
+export function bundleIsVisible(bundle) {
+  return Boolean(bundle) && bundle.visible !== false;
+}
+
+/**
+ * Public card visibility only. Disabled or hidden bundles stay in settings so
+ * the owner can manage them, but they can never be added to a bag.
+ */
+export function bundleCanBeAdded(bundle, nowMs = Date.now()) {
+  if (!bundle) return 'disabled';
+  if (bundle.enabled === false) return 'disabled';
+  if (bundle.visible === false) return 'hidden';
+  if (isCampaignExpired(bundle.campaignEndsAt, nowMs)) return 'expired';
+  return 'ok';
+}
+
 export function addBundleLineSafely(bundleCart, bundle, nowMs = Date.now()) {
-  if (!bundle || !bundle.enabled) {
-    return { next: bundleCart, status: 'disabled' };
-  }
-  if (isCampaignExpired(bundle.campaignEndsAt, nowMs)) {
-    return { next: bundleCart, status: 'expired' };
+  const check = bundleCanBeAdded(bundle, nowMs);
+  if (check !== 'ok') {
+    return { next: bundleCart, status: check };
   }
   const existing = (Array.isArray(bundleCart) ? bundleCart : []).find(
     (line) => line.bundleId === bundle.id,
@@ -72,6 +86,37 @@ const CONFIRMED_STATUSES = new Set(['confirmed', 'packed', 'shipped', 'delivered
  * Only real confirmed orders grant a verified-purchase badge. Unconfirmed
  * drafts or non-existent references never produce a verified purchase claim.
  */
+/**
+ * Normalises included items without matching on English text. Explicit empty
+ * arrays stay empty; fallback is used only when the stored value is missing.
+ */
+export function normaliseBundleIncludes(raw, fallback = []) {
+  const source = Array.isArray(raw) ? raw : Array.isArray(fallback) ? fallback : [];
+  const seen = new Set();
+  return source.map((value, index) => {
+    const base = value && typeof value === 'object' ? { ...value } : { en: String(value ?? '') };
+    const en = typeof base.en === 'string' ? base.en : '';
+    let id = typeof base.id === 'string' && base.id.trim() ? base.id.trim() : `bundle-item-${index + 1}`;
+    if (seen.has(id)) {
+      let suffix = index + 1;
+      while (seen.has(`${id}-${suffix}`)) suffix += 1;
+      id = `${id}-${suffix}`;
+    }
+    seen.add(id);
+    return { ...base, id, en };
+  });
+}
+
+/** Moves one included item by one position. Display order is array order. */
+export function moveBundleInclude(items, index, direction) {
+  const list = Array.isArray(items) ? [...items] : [];
+  const target = direction === 'up' ? index - 1 : index + 1;
+  if (index < 0 || index >= list.length || target < 0 || target >= list.length) return list;
+  const [item] = list.splice(index, 1);
+  list.splice(target, 0, item);
+  return list;
+}
+
 export function isConfirmedOrderMatch(orderRef, orders) {
   const needle = String(orderRef ?? '').trim().toUpperCase();
   if (!needle || !Array.isArray(orders)) return false;

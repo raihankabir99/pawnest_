@@ -42,6 +42,10 @@ export default function PromoManager() {
   const [showHistory, setShowHistory] = useState<string | null>(null);
   const [productQuery, setProductQuery] = useState('');
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<{ kind: 'success' | 'local' | 'error'; text: string } | null>(
+    null,
+  );
 
   const errorText = (key: string) =>
     errors[key]
@@ -53,7 +57,8 @@ export default function PromoManager() {
             minSubtotal: 'Enter a minimum of 0 or more.',
             minQuantity: 'Enter at least 1 piece.',
             usageLimit: 'Enter a limit of 0 or more.',
-            endsAt: 'The end must come after the start.',
+            startsAt: 'Enter a valid start date.',
+            endsAt: 'Enter a valid end date after the start.',
             eligibility: 'Choose all products, or pick at least one product or category.',
             labelEn: 'Add the English label.',
             labelAr: 'Add the Arabic label.',
@@ -65,7 +70,8 @@ export default function PromoManager() {
             minSubtotal: 'أدخل حدًا أدنى 0 أو أكثر.',
             minQuantity: 'أدخل قطعة واحدة على الأقل.',
             usageLimit: 'أدخل حدًا 0 أو أكثر.',
-            endsAt: 'يجب أن يكون الانتهاء بعد البداية.',
+            startsAt: 'أدخل تاريخ بداية صالحًا.',
+            endsAt: 'أدخل تاريخ انتهاء صالحًا بعد البداية.',
             eligibility: 'اختر جميع المنتجات أو منتجًا أو فئة واحدة على الأقل.',
             labelEn: 'أضف الاسم بالإنجليزية.',
             labelAr: 'أضف الاسم بالعربية.',
@@ -79,9 +85,11 @@ export default function PromoManager() {
     return { active, archived };
   }, [rules]);
 
-  const save = (force = false) => {
-    if (!editing) return;
-    const result = savePromoRule(editing, { force });
+  const save = async (force = false) => {
+    if (!editing || saving) return;
+    setSaving(true);
+    const result = await savePromoRule(editing, { force });
+    setSaving(false);
     if (!result.ok) {
       if (result.conflict) {
         setDialog({
@@ -92,7 +100,9 @@ export default function PromoManager() {
           },
           confirm: { en: 'Overwrite', ar: 'استبدال' },
           danger: true,
-          onConfirm: () => save(true),
+          onConfirm: () => {
+            void save(true);
+          },
         });
         return;
       }
@@ -100,7 +110,16 @@ export default function PromoManager() {
       return;
     }
     setErrors({});
-    setEditing(null);
+    if (result.rule) setEditing(result.rule);
+    if (result.synced) {
+      setSyncMessage({ kind: 'success', text: 'Published globally to Supabase.' });
+      setEditing(null);
+    } else {
+      setSyncMessage({
+        kind: 'local',
+        text: result.error ?? 'Saved locally on this device only. Click Save code to retry publishing.',
+      });
+    }
   };
 
   const patch = (values: Partial<PromoRule>) =>
@@ -142,11 +161,18 @@ export default function PromoManager() {
               ar: `${totals.active} رمزًا نشطًا و${totals.archived} مؤرشفًا. رمز واحد لكل طلب، ونسبة مئوية فقط. الرمز لا يجعل الطلب مدفوعًا.`,
             })}
           </p>
+          <p className="mt-1 max-w-2xl text-[10.5px] leading-relaxed text-stone">
+            {L({
+              en: 'These rules are the single source for eligibility, discount, dates, usage limits, minimums, and exclusions. Public promo visibility is controlled in Storefront CMS and never changes these rules.',
+              ar: 'هذه القواعد هي المصدر الوحيد للأهلية والخصم والتواريخ وحدود الاستخدام والحد الأدنى والاستثناءات. ظهور العرض للعامة يُتحكم به من إعدادات الواجهة ولا يغيّر هذه القواعد.',
+            })}
+          </p>
         </div>
         <button
           type="button"
           onClick={() => {
             setErrors({});
+            setSyncMessage(null);
             setEditing(emptyPromoRule());
           }}
           className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-4 py-2 text-[11px] font-semibold text-ivory hover:bg-emerald-deep"
@@ -155,6 +181,21 @@ export default function PromoManager() {
           {L({ en: 'Create promo code', ar: 'إنشاء رمز خصم' })}
         </button>
       </div>
+
+      {syncMessage && (
+        <p
+          role="status"
+          className={`mt-3 rounded-xl border px-3 py-2 text-[10.5px] leading-relaxed ${
+            syncMessage.kind === 'success'
+              ? 'border-emerald/25 bg-emerald-mist text-emerald'
+              : syncMessage.kind === 'local'
+                ? 'border-gold/40 bg-gold/10 text-gold-ink'
+                : 'border-terracotta/40 bg-terracotta/10 text-terracotta'
+          }`}
+        >
+          {syncMessage.text}
+        </p>
+      )}
 
       {prices.ready === false && (
         <p className="mt-3 rounded-xl border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-[10.5px] leading-relaxed text-terracotta">
@@ -439,13 +480,47 @@ export default function PromoManager() {
             })}
           </p>
 
+          <p className="mt-2 rounded-xl border border-hairline bg-white px-3 py-2 text-[10px] leading-relaxed text-stone">
+            {L({
+              en: `Effective rules: bundles are always excluded. ${
+                editing.allowAnimals ? 'Live animals may earn the discount.' : 'Live animals are excluded.'
+              } ${
+                editing.allowDiscounted
+                  ? 'Already discounted products may earn the discount.'
+                  : 'Already discounted products are excluded.'
+              } ${
+                editing.includeAll
+                  ? 'All products are eligible before exclusions.'
+                  : 'Only the selected products or categories are eligible.'
+              } Exclusions always win. Minimum subtotal and minimum pieces count eligible items only. ${
+                editing.usageLimit > 0 ? `Limited to ${editing.usageLimit} uses.` : 'Unlimited uses.'
+              }`,
+              ar: `القواعد الفعلية: الباقات مستثناة دائمًا. ${
+                editing.allowAnimals ? 'الحيوانات الحية قد تحصل على الخصم.' : 'الحيوانات الحية مستثناة.'
+              } ${
+                editing.allowDiscounted
+                  ? 'المنتجات المخفّضة مسبقًا قد تحصل على الخصم.'
+                  : 'المنتجات المخفّضة مسبقًا مستثناة.'
+              } ${
+                editing.includeAll
+                  ? 'جميع المنتجات مؤهلة قبل الاستثناءات.'
+                  : 'المنتجات أو الفئات المحددة فقط مؤهلة.'
+              } الاستثناءات تتقدّم دائمًا. الحد الأدنى للمبلغ والقطع يُحسب من العناصر المؤهلة فقط. ${
+                editing.usageLimit > 0 ? `محدود بـ ${editing.usageLimit} استخدام.` : 'استخدام غير محدود.'
+              }`,
+            })}
+          </p>
+
           <div className="mt-3 flex gap-2">
             <button
               type="button"
-              onClick={() => save()}
-              className="rounded-full bg-emerald px-4 py-1.5 text-[11px] font-semibold text-ivory hover:bg-emerald-deep"
+              disabled={saving}
+              onClick={() => void save()}
+              className="rounded-full bg-emerald px-4 py-1.5 text-[11px] font-semibold text-ivory hover:bg-emerald-deep disabled:opacity-60"
             >
-              {L({ en: 'Save code', ar: 'حفظ الرمز' })}
+              {saving
+                ? L({ en: 'Saving…', ar: 'جاري الحفظ…' })
+                : L({ en: 'Save code', ar: 'حفظ الرمز' })}
             </button>
             <button
               type="button"
@@ -491,6 +566,7 @@ export default function PromoManager() {
                   type="button"
                   onClick={() => {
                     setErrors({});
+                    setSyncMessage(null);
                     setEditing(rule);
                   }}
                   className="rounded-full border border-hairline px-2.5 py-1 text-[10px] font-semibold text-emerald"
