@@ -39,6 +39,7 @@ import {
   restClipFor,
   shouldAnimateBird,
   shouldGreetRoute,
+  shouldStartInitialGreeting,
   shouldSamplePointer,
   shouldWalkTo,
   walkDuration,
@@ -359,6 +360,8 @@ export default function BirdBotAssistant() {
 
   // Preserve the existing greeting/chatter settings without sending the bird
   // flying around the page. The launcher stays in one predictable position.
+  // The first welcome is armed only after the real GLB has rendered; otherwise
+  // the old timer could consume the session flag before Wave can be played.
   useEffect(() => {
     if (!ready || isAdmin || !bot.settings.enabled || !mascot.enabled || chatOpen) return;
     let greeted = false;
@@ -369,10 +372,18 @@ export default function BirdBotAssistant() {
     }
 
     let greetingTimer: number | null = null;
-    if (mascot.greet && !greeted) {
+    if (shouldStartInitialGreeting({
+      enabled: mascot.greet,
+      modelReady: threeReady,
+      alreadyGreeted: greeted,
+      failed: threeFailed,
+    })) {
       greetingTimer = window.setTimeout(() => {
-        playClipRef.current('Wave');
+        if (document.hidden || chatOpenRef.current || reducedMotionRef.current) return;
+        // Show the existing welcome bubble first; its Talk request has lower
+        // priority, so the following Wave remains the visible greeting gesture.
         showBubble(tRef.current('mascot.welcome'), 5200, 2);
+        playClipRef.current('Wave');
         try {
           window.sessionStorage.setItem(GREETING_KEY, '1');
         } catch {
@@ -394,7 +405,7 @@ export default function BirdBotAssistant() {
       if (greetingTimer !== null) window.clearTimeout(greetingTimer);
       if (chatterTimer !== null) window.clearInterval(chatterTimer);
     };
-  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.greet, mascot.chatter, mascot.chatterSeconds, chatOpen, pathname, showBubble]);
+  }, [ready, isAdmin, bot.settings.enabled, mascot.enabled, mascot.greet, mascot.chatter, mascot.chatterSeconds, chatOpen, pathname, showBubble, threeReady, threeFailed]);
 
 
   // Main-style roaming: the 3D launcher follows the same curved edge-to-edge
