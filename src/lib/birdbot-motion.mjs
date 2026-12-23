@@ -579,6 +579,20 @@ export function shouldGreetRoute(input) {
 }
 
 /**
+ * The first-visit greeting is eligible only after the real GLB has rendered.
+ * This prevents a pre-load timer from consuming the session greeting.
+ * @param {{enabled?: boolean, modelReady?: boolean, alreadyGreeted?: boolean, failed?: boolean}} input
+ * @returns {boolean}
+ */
+export function shouldStartInitialGreeting(input) {
+  if (!input || typeof input !== 'object') return false;
+  return input.enabled === true
+    && input.modelReady === true
+    && input.alreadyGreeted !== true
+    && input.failed !== true;
+}
+
+/**
  * Pause between calm edge-to-edge hops, so roaming never feels like pacing.
  * @param {number} randomValue a value from Math.random(), 0 to under 1
  * @returns {number} delay in milliseconds, 8000–13000
