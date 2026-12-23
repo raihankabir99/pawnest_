@@ -501,7 +501,8 @@ async function staffOrderApplyRpc(
     };
     if (response?.error) {
       if (isMissingCloudFunction(response.error, 'staff_order_apply')) {
-        return { supported: false };
+        // Batch 1B RPC is mandatory: never fall back to direct table writes.
+        return { supported: true, result: { ok: false, reason: 'sync_failed' } };
       }
       return { supported: true, result: { ok: false, reason: 'sync_failed' } };
     }
@@ -582,7 +583,8 @@ async function staffOrderCreateRpc(
     };
     if (response?.error) {
       if (isMissingCloudFunction(response.error, 'staff_order_create')) {
-        return { supported: false };
+        // Staff-created orders must pass server validation and audit logging.
+        return { supported: true, result: { ok: false, reason: 'sync_failed' } };
       }
       return { supported: true, result: { ok: false, reason: 'sync_failed' } };
     }
@@ -614,9 +616,8 @@ async function staffOrderCreateRpc(
 }
 
 /**
- * Staff order update: server RPC first (optimistic version, audit event,
- * idempotent mutation id), then fallback only for a project without the Batch
- * 1B migration. Never mutates local fields on failure.
+ * Staff order writes are RPC-only: optimistic version checks, validation and
+ * audit events must always be enforced by the database functions.
  */
 export async function syncOrderRecord(order: StoredOrder): Promise<StaffSyncResult> {
   if (!supabase) return { ok: false, reason: 'sync_failed' };
@@ -624,21 +625,7 @@ export async function syncOrderRecord(order: StoredOrder): Promise<StaffSyncResu
   if (order.remoteId) {
     const rpc = await staffOrderApplyRpc(order, action);
     if (rpc.supported) return rpc.result ?? { ok: false, reason: 'sync_failed' };
-    // Legacy fallback: prepared migration not applied yet. Status, payment and
-    // notes are mutable; prices, items, promo values and fulfilment are frozen
-    // at creation and must not be sent on a staff edit.
-    const { error } = await supabase
-      .from('order_drafts')
-      .update(orderStaffColumns(order))
-      .eq('id', order.remoteId);
-    if (!error) return { ok: true };
-    // Retry with the same mutable staff fields so a payment record is never
-    // dropped by a fallback update.
-    const legacy = await supabase
-      .from('order_drafts')
-      .update(orderStaffColumns(order))
-      .eq('id', order.remoteId);
-    return legacy.error ? { ok: false, reason: 'sync_failed' } : { ok: true };
+    return { ok: false, reason: 'sync_failed' };
   }
   // A desk-created row uses the same persisted UUID as a guest insert, so a
   // retry can never create a second logical order.
@@ -672,50 +659,7 @@ export async function syncOrderRecord(order: StoredOrder): Promise<StaffSyncResu
   };
   const createRpc = await staffOrderCreateRpc(order, remoteId, insertRow);
   if (createRpc.supported) return createRpc.result ?? { ok: false, reason: 'sync_failed' };
-  const { error } = await supabase
-    .from('order_drafts')
-    .insert({
-      id: remoteId,
-      reference_code: order.reference,
-      customer_name: order.customer.fullName,
-      customer_phone: order.customer.phone,
-      delivery_zone: order.zoneName.en,
-      items_json: {
-        lines: databaseOrderLines(order.lines),
-        bundleLines: databaseBundleLines(order.bundleLines ?? []),
-        ...(order.promoCode ? { promoCode: order.promoCode } : {}),
-        ...(order.discountAmount ? { discountAmount: order.discountAmount } : {}),
-        deliveryFee: order.deliveryFee,
-        total: order.total,
-        zoneId: order.zoneId,
-        zoneName: order.zoneName,
-      },
-      subtotal: order.subtotal,
-      ...orderStaffColumns(order),
-      ...orderFulfilmentColumns(order),
-      // A staff-created row may start in any staff status.
-      status: order.status === 'draft' || order.status === 'sent_whatsapp' ? order.status : 'confirmed',
-      source_page: order.sourcePage ?? null,
-    });
-  if (error) {
-    // The row may already exist under this same UUID (for example the guest
-    // insert succeeded but its response was lost). Treat only a primary-key
-    // clash as an existing row and apply the staff update; a reference_code
-    // clash belongs to another order and stays a failure.
-    if (error.code === '23505' && !/reference_code/i.test(`${error.message ?? ''}`)) {
-      const { error: updateError } = await supabase
-        .from('order_drafts')
-        .update(orderStaffColumns(order))
-        .eq('id', remoteId);
-      if (!updateError) {
-        updateOrder(order.id, { remoteId });
-        return { ok: true };
-      }
-    }
-    return { ok: false, reason: /reference_code/i.test(`${error.message ?? ''}`) ? 'reference_taken' : 'sync_failed' };
-  }
-  updateOrder(order.id, { remoteId });
-  return { ok: true };
+  return { ok: false, reason: 'sync_failed' };
 }
 
 const SYNCED_KEY = 'pawnest.bot.synced.v1';
