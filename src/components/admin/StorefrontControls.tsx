@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react';
-import { RotateCcw, Save, Sparkles, Tag } from 'lucide-react';
-import { useStore } from '../../context/StoreContext';
 import {
+  ArrowDown,
+  ArrowUp,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Trash2,
+} from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
+import { moveBundleInclude } from '../../lib/promotions';
+import { usePromoRules } from '../../lib/promoCodes';
+import {
+  loadRemoteStorefrontConfig,
   resetStorefrontConfigLocal,
   saveStorefrontConfig,
   useStorefrontConfig,
 } from '../../lib/storefrontConfig';
-import type { HeroSlide, PromoCodeRule, RoyalBundleConfig, ShopCategoryConfig } from '../../types';
+import type { HeroSlide, RoyalBundleConfig, ShopCategoryConfig } from '../../types';
 import { Panel, Pill } from './ui';
 
 function toLocalDateTimeInput(iso?: string | null): string {
@@ -17,8 +28,24 @@ function toLocalDateTimeInput(iso?: string | null): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function newIncludeId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return `bundle-include-${crypto.randomUUID()}`;
+  }
+  return `bundle-include-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+type StatusKind = 'success' | 'local' | 'error';
+
+interface StatusState {
+  kind: StatusKind;
+  text: string;
+  conflict?: boolean;
+}
+
 export default function StorefrontControls() {
   const config = useStorefrontConfig();
+  const promoRules = usePromoRules();
   const { notify } = useStore();
 
   const [autoplay, setAutoplay] = useState(config.heroCarousel.autoplay);
@@ -26,12 +53,14 @@ export default function StorefrontControls() {
   const [slides, setSlides] = useState<HeroSlide[]>(config.heroCarousel.slides);
   const [shopCategories, setShopCategories] = useState<ShopCategoryConfig[]>(config.shopCategories);
   const [royalBundle, setRoyalBundle] = useState<RoyalBundleConfig>(config.royalBundle);
-  const [promoCodes, setPromoCodes] = useState<PromoCodeRule[]>(config.promoCodes);
-  const [includesText, setIncludesText] = useState(
-    config.royalBundle.includes.map((item) => item.en).join('\n'),
+  const [offersSectionVisible, setOffersSectionVisible] = useState(
+    config.offersSectionVisible !== false,
   );
+  const [promoVisible, setPromoVisible] = useState(config.promoVisible !== false);
   const [saving, setSaving] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
+  const [reloading, setReloading] = useState(false);
+  const [status, setStatus] = useState<StatusState | null>(null);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     setAutoplay(config.heroCarousel.autoplay);
@@ -39,8 +68,8 @@ export default function StorefrontControls() {
     setSlides(config.heroCarousel.slides);
     setShopCategories(config.shopCategories);
     setRoyalBundle(config.royalBundle);
-    setPromoCodes(config.promoCodes);
-    setIncludesText(config.royalBundle.includes.map((item) => item.en).join('\n'));
+    setOffersSectionVisible(config.offersSectionVisible !== false);
+    setPromoVisible(config.promoVisible !== false);
   }, [config]);
 
   const updateSlide = (index: number, patch: Partial<HeroSlide>) => {
@@ -51,22 +80,64 @@ export default function StorefrontControls() {
     setShopCategories((prev) => prev.map((cat, idx) => (idx === index ? { ...cat, ...patch } : cat)));
   };
 
-  const updatePromo = (index: number, patch: Partial<PromoCodeRule>) => {
-    setPromoCodes((prev) => prev.map((rule, idx) => (idx === index ? { ...rule, ...patch } : rule)));
+  const updateInclude = (index: number, patch: Partial<RoyalBundleConfig['includes'][number]>) => {
+    setRoyalBundle((prev) => ({
+      ...prev,
+      includes: prev.includes.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const addInclude = () => {
+    setRoyalBundle((prev) => ({
+      ...prev,
+      includes: [...prev.includes, { id: newIncludeId(), en: '', ar: '' }],
+    }));
+  };
+
+  const removeInclude = (index: number) => {
+    setRoyalBundle((prev) => ({
+      ...prev,
+      includes: prev.includes.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const moveInclude = (index: number, direction: 'up' | 'down') => {
+    setRoyalBundle((prev) => ({
+      ...prev,
+      includes: moveBundleInclude(prev.includes, index, direction),
+    }));
   };
 
   const handleSave = async () => {
-    setSaving(true);
-    setStatusMessage('');
-    const nextIncludes = includesText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((en) => {
-        const existing = royalBundle.includes.find((item) => item.en === en);
-        return existing ?? { en };
-      });
+    setFormError('');
+    setStatus(null);
 
+    const price = Number(royalBundle.price);
+    const compareAt = Number(royalBundle.compareAt);
+    if (!Number.isFinite(price) || price <= 0) {
+      setFormError('Bundle price must be a number greater than 0.');
+      return;
+    }
+    if (!Number.isFinite(compareAt) || compareAt < 0) {
+      setFormError('Compare-at price must be 0 or more.');
+      return;
+    }
+    if (royalBundle.campaignEndsAt && !Number.isFinite(Date.parse(royalBundle.campaignEndsAt))) {
+      setFormError('Campaign expiry date is invalid. Choose a valid date or clear it.');
+      return;
+    }
+    if (royalBundle.includes.some((item) => !item.en.trim() && !(item.ar ?? '').trim())) {
+      setFormError('Each included item needs English or Arabic text. Delete unused rows before saving.');
+      return;
+    }
+
+    const nextIncludes = royalBundle.includes.map((item) => ({
+      ...item,
+      en: item.en.trim(),
+      ar: (item.ar ?? '').trim(),
+    }));
+
+    setSaving(true);
     const result = await saveStorefrontConfig({
       heroCarousel: {
         autoplay,
@@ -76,25 +147,63 @@ export default function StorefrontControls() {
       shopCategories: [...shopCategories].sort((a, b) => a.order - b.order),
       royalBundle: {
         ...royalBundle,
-        includes: nextIncludes.length > 0 ? nextIncludes : config.royalBundle.includes,
+        price,
+        compareAt,
+        includes: nextIncludes,
       },
-      promoCodes,
+      offersSectionVisible,
+      promoVisible,
     });
-
     setSaving(false);
-    setStatusMessage(
-      result.synced
-        ? 'Published to Supabase & active storefront.'
-        : result.error ?? 'Saved locally on this device.',
-    );
-    notify(result.synced ? 'Storefront configuration published.' : 'Storefront configuration saved locally.');
+
+    if (result.conflict) {
+      const text =
+        result.error ??
+        'Newer storefront settings were published from another device. Reload latest before publishing.';
+      setStatus({ kind: 'error', text, conflict: true });
+      notify('Publish blocked: newer settings exist on another device.');
+      return;
+    }
+    if (result.synced) {
+      setStatus({
+        kind: 'success',
+        text: 'Published globally to Supabase and active on the storefront.',
+      });
+      notify('Storefront configuration published.');
+      return;
+    }
+    setStatus({
+      kind: 'local',
+      text: result.error ?? 'Saved locally on this device only. Not published globally.',
+    });
+    notify('Storefront configuration saved locally only.');
+  };
+
+  const handleReloadLatest = async () => {
+    setReloading(true);
+    const latest = await loadRemoteStorefrontConfig();
+    setReloading(false);
+    if (latest.updatedAt) {
+      setStatus({ kind: 'success', text: 'Loaded the latest published storefront settings.' });
+    } else {
+      setStatus({ kind: 'local', text: 'No published settings found; local settings are unchanged.' });
+    }
   };
 
   const handleReset = () => {
     resetStorefrontConfigLocal();
-    setStatusMessage('Restored default storefront configuration locally.');
-    notify('Storefront defaults restored.');
+    setStatus({
+      kind: 'local',
+      text: 'Restored default storefront configuration locally. Save & Publish to publish globally.',
+    });
+    notify('Storefront defaults restored locally.');
   };
+
+  const linkedPromoCode = String(royalBundle.promoCode ?? '').trim().toUpperCase();
+  const linkedPromo = promoRules.find((rule) => rule.code === linkedPromoCode);
+  const promoOptions = promoRules.filter(
+    (rule) => !rule.archivedAt || rule.code === linkedPromoCode,
+  );
 
   return (
     <div className="space-y-6">
@@ -102,7 +211,8 @@ export default function StorefrontControls() {
         <div>
           <h2 className="text-[14px] font-bold text-ink">Hero Carousel, Shop Categories & Offers CMS</h2>
           <p className="text-[11px] text-stone">
-            Changes update the Hero Carousel, Unified Shop tabs, Royal Starter Bundle, and Promo Codes.
+            Saving writes this device first, then publishes to Supabase. Global publish is confirmed
+            only when Supabase accepts the save.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -122,10 +232,39 @@ export default function StorefrontControls() {
         </div>
       </div>
 
-      {statusMessage && (
-        <p role="status" className="rounded-xl border border-emerald/25 bg-emerald-mist px-4 py-2.5 text-[11.5px] text-emerald">
-          {statusMessage}
+      {formError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-terracotta/40 bg-terracotta/10 px-4 py-2.5 text-[11.5px] text-terracotta"
+        >
+          {formError}
         </p>
+      )}
+
+      {status && (
+        <div
+          role="status"
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-[11.5px] ${
+            status.kind === 'success'
+              ? 'border-emerald/25 bg-emerald-mist text-emerald'
+              : status.kind === 'local'
+                ? 'border-gold/40 bg-gold/10 text-gold-ink'
+                : 'border-terracotta/40 bg-terracotta/10 text-terracotta'
+          }`}
+        >
+          <span>{status.text}</span>
+          {status.conflict && (
+            <button
+              type="button"
+              disabled={reloading}
+              onClick={() => void handleReloadLatest()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-current px-3 py-1 text-[10.5px] font-semibold"
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              {reloading ? 'Reloading…' : 'Reload latest'}
+            </button>
+          )}
+        </div>
       )}
 
       {/* Hero Carousel Settings */}
@@ -291,20 +430,70 @@ export default function StorefrontControls() {
         </div>
       </Panel>
 
-      {/* Royal Starter Bundle & Promo Codes */}
+      {/* Homepage Offers Visibility */}
       <Panel
-        title="Royal Starter Bundle & Promo Codes"
-        description="Keep offer pricing, expiry date, inclusions, and AHSA25 promo rules strictly accurate."
-        action={
-          <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] font-semibold text-ink">
+        title="Homepage Offers Visibility"
+        description="These switches only control public display. They never delete saved offers, change promo eligibility, or alter order history."
+      >
+        <div className="grid gap-3 p-4 sm:grid-cols-2">
+          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-hairline bg-sand/30 p-3 text-[11.5px] text-ink">
             <input
               type="checkbox"
-              checked={royalBundle.enabled}
-              onChange={(e) => setRoyalBundle((prev) => ({ ...prev, enabled: e.target.checked }))}
-              className="h-4 w-4 accent-emerald"
+              checked={offersSectionVisible}
+              onChange={(e) => setOffersSectionVisible(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-emerald"
             />
-            Bundle Enabled
+            <span>
+              <span className="block font-semibold">Offers Section Visibility</span>
+              <span className="mt-0.5 block text-[10.5px] leading-relaxed text-stone">
+                OFF hides the complete Offers section on the homepage. Saved bundle and promo data
+                stay in Admin.
+              </span>
+            </span>
           </label>
+          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-hairline bg-sand/30 p-3 text-[11.5px] text-ink">
+            <input
+              type="checkbox"
+              checked={promoVisible}
+              onChange={(e) => setPromoVisible(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-emerald"
+            />
+            <span>
+              <span className="block font-semibold">Promo Public Visibility</span>
+              <span className="mt-0.5 block text-[10.5px] leading-relaxed text-stone">
+                OFF hides public promo copy. The promo code stays managed in Marketing &amp;
+                Promotions and is still validated in the cart and by the server.
+              </span>
+            </span>
+          </label>
+        </div>
+      </Panel>
+
+      {/* Royal Starter Bundle */}
+      <Panel
+        title="Royal Starter Bundle & Linked Promo"
+        description="Bundle Enabled controls purchase. Bundle Public Visibility controls the public card. Promo eligibility is managed in Marketing & Promotions."
+        action={
+          <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-semibold text-ink">
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={royalBundle.enabled}
+                onChange={(e) => setRoyalBundle((prev) => ({ ...prev, enabled: e.target.checked }))}
+                className="h-4 w-4 accent-emerald"
+              />
+              Bundle Enabled
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={royalBundle.visible !== false}
+                onChange={(e) => setRoyalBundle((prev) => ({ ...prev, visible: e.target.checked }))}
+                className="h-4 w-4 accent-emerald"
+              />
+              Bundle Public Visibility
+            </label>
+          </div>
         }
       >
         <div className="space-y-5 p-4">
@@ -335,6 +524,7 @@ export default function StorefrontControls() {
               <input
                 type="number"
                 min={1}
+                step="0.01"
                 value={royalBundle.price}
                 onChange={(e) =>
                   setRoyalBundle((prev) => ({ ...prev, price: Number(e.target.value) || 0 }))
@@ -347,6 +537,7 @@ export default function StorefrontControls() {
               <input
                 type="number"
                 min={0}
+                step="0.01"
                 value={royalBundle.compareAt}
                 onChange={(e) =>
                   setRoyalBundle((prev) => ({ ...prev, compareAt: Number(e.target.value) || 0 }))
@@ -367,18 +558,36 @@ export default function StorefrontControls() {
                 className="input-field !py-2 text-[12px]"
               />
             </label>
+            <label className="block">
+              <span className="field-label">Availability Label (AR)</span>
+              <input
+                dir="rtl"
+                value={royalBundle.availabilityLabel.ar ?? ''}
+                onChange={(e) =>
+                  setRoyalBundle((prev) => ({
+                    ...prev,
+                    availabilityLabel: { ...prev.availabilityLabel, ar: e.target.value },
+                  }))
+                }
+                className="input-field !py-2 text-[12px]"
+              />
+            </label>
             <div>
               <span className="field-label">Campaign Expiry (optional)</span>
               <div className="flex gap-2">
                 <input
                   type="datetime-local"
                   value={toLocalDateTimeInput(royalBundle.campaignEndsAt)}
-                  onChange={(e) =>
-                    setRoyalBundle((prev) => ({
-                      ...prev,
-                      campaignEndsAt: e.target.value ? new Date(e.target.value).toISOString() : null,
-                    }))
-                  }
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (!value) {
+                      setRoyalBundle((prev) => ({ ...prev, campaignEndsAt: null }));
+                      return;
+                    }
+                    const parsed = new Date(value);
+                    if (Number.isNaN(parsed.getTime())) return;
+                    setRoyalBundle((prev) => ({ ...prev, campaignEndsAt: parsed.toISOString() }));
+                  }}
                   className="input-field flex-1 !py-2 text-[11.5px]"
                 />
                 {royalBundle.campaignEndsAt && (
@@ -392,104 +601,127 @@ export default function StorefrontControls() {
                 )}
               </div>
             </div>
-            <label className="block sm:col-span-2">
-              <span className="field-label">Included Items (one per line)</span>
-              <textarea
-                rows={4}
-                value={includesText}
-                onChange={(e) => setIncludesText(e.target.value)}
-                className="input-field resize-none text-[12px]"
-              />
-            </label>
+            <div>
+              <span className="field-label">Linked Promo Code (public display only)</span>
+              <select
+                value={royalBundle.promoCode ?? ''}
+                onChange={(e) =>
+                  setRoyalBundle((prev) => ({ ...prev, promoCode: e.target.value || '' }))
+                }
+                className="input-field !py-2 text-[11.5px]"
+              >
+                <option value="">No linked promo code</option>
+                {promoOptions.map((rule) => (
+                  <option key={rule.id} value={rule.code}>
+                    {rule.code} — {rule.label.en || rule.label.ar || 'Promo code'}
+                    {rule.archivedAt ? ' (archived)' : !rule.active ? ' (inactive)' : ''}
+                  </option>
+                ))}
+                {linkedPromoCode && !promoOptions.some((rule) => rule.code === linkedPromoCode) && (
+                  <option value={linkedPromoCode}>{linkedPromoCode} (saved value — not in rules)</option>
+                )}
+              </select>
+              <p className="mt-1 text-[10px] leading-relaxed text-stone">
+                Eligibility, discount, dates, usage limits, minimums, and exclusions come only from
+                Marketing &amp; Promotions. Public copy shows only when Promo Public Visibility is ON
+                and the selected rule is active, unarchived, and in date.
+              </p>
+              {linkedPromoCode && !linkedPromo && (
+                <p className="mt-1 text-[10px] font-medium text-terracotta">
+                  This saved code has no matching rule in Marketing &amp; Promotions, so public promo
+                  copy is hidden.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="border-t border-hairline pt-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
-                <Tag className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />
-                Promo Codes
-              </h3>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[13px] font-bold text-ink">Included Items</h3>
+                <p className="text-[10px] text-stone">
+                  Each item keeps a stable ID. Editing English never erases Arabic; editing Arabic
+                  never erases English. Display order follows this list.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() =>
-                  setPromoCodes((prev) => [
-                    ...prev,
-                    {
-                      code: `PAWNEST${prev.length + 1}`,
-                      label: { en: 'Seasonal Promo', ar: 'عرض موسمي' },
-                      type: 'percent',
-                      value: 10,
-                      minSubtotal: 100,
-                      active: true,
-                      expiresAt: null,
-                    },
-                  ])
-                }
+                onClick={addInclude}
                 className="inline-flex items-center gap-1 rounded-full border border-hairline px-3 py-1 text-[10.5px] font-semibold text-emerald hover:border-emerald"
               >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                Add Promo Code
+                <Plus className="h-3 w-3" aria-hidden="true" />
+                Add Item
               </button>
             </div>
-
-            <div className="space-y-2.5">
-              {promoCodes.map((rule, idx) => (
-                <div
-                  key={`${rule.code}-${idx}`}
-                  className="grid items-center gap-2 rounded-xl border border-hairline bg-sand/30 p-3 sm:grid-cols-[120px_1fr_90px_80px_100px_75px]"
-                >
-                  <input
-                    dir="ltr"
-                    value={rule.code}
-                    onChange={(e) => updatePromo(idx, { code: e.target.value.toUpperCase() })}
-                    aria-label="Promo code"
-                    className="input-field !py-1.5 font-mono text-[11.5px] uppercase"
-                  />
-                  <input
-                    value={rule.label.en}
-                    onChange={(e) => updatePromo(idx, { label: { ...rule.label, en: e.target.value } })}
-                    aria-label="Promo label"
-                    className="input-field !py-1.5 text-[11.5px]"
-                  />
-                  <select
-                    value={rule.type}
-                    onChange={(e) =>
-                      updatePromo(idx, { type: e.target.value === 'fixed' ? 'fixed' : 'percent' })
-                    }
-                    aria-label="Discount type"
-                    className="input-field !py-1.5 text-[11px]"
+            {royalBundle.includes.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-hairline bg-sand/30 px-3 py-3 text-[10.5px] text-stone">
+                No included items are saved. An empty list stays empty on the storefront.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {royalBundle.includes.map((item, index) => (
+                  <li
+                    key={item.id}
+                    className="grid gap-2 rounded-xl border border-hairline bg-sand/30 p-3 sm:grid-cols-[28px_1fr_1fr_auto]"
                   >
-                    <option value="percent">% off</option>
-                    <option value="fixed">SAR off</option>
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    value={rule.value}
-                    onChange={(e) => updatePromo(idx, { value: Number(e.target.value) || 0 })}
-                    aria-label="Discount value"
-                    className="input-field !py-1.5 text-center text-[11.5px]"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={rule.minSubtotal ?? 0}
-                    onChange={(e) => updatePromo(idx, { minSubtotal: Number(e.target.value) || 0 })}
-                    aria-label="Min subtotal"
-                    className="input-field !py-1.5 text-center text-[11.5px]"
-                  />
-                  <label className="flex cursor-pointer items-center gap-1 text-[10.5px] font-medium text-ink">
-                    <input
-                      type="checkbox"
-                      checked={rule.active}
-                      onChange={(e) => updatePromo(idx, { active: e.target.checked })}
-                      className="h-3.5 w-3.5 accent-emerald"
-                    />
-                    Active
-                  </label>
-                </div>
-              ))}
-            </div>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[10.5px] font-bold tabular-nums text-stone">
+                      {index + 1}
+                    </span>
+                    <label className="block">
+                      <span className="sr-only">Included item {index + 1} English</span>
+                      <input
+                        value={item.en}
+                        onChange={(e) => updateInclude(index, { en: e.target.value })}
+                        placeholder="English text"
+                        className="input-field !py-1.5 text-[11.5px]"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="sr-only">Included item {index + 1} Arabic</span>
+                      <input
+                        dir="rtl"
+                        value={item.ar ?? ''}
+                        onChange={(e) => updateInclude(index, { ar: e.target.value })}
+                        placeholder="النص العربي"
+                        className="input-field !py-1.5 text-[11.5px]"
+                      />
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={() => moveInclude(index, 'up')}
+                        aria-label={`Move item ${index + 1} up`}
+                        className="rounded-full border border-hairline p-1.5 text-stone disabled:opacity-35"
+                      >
+                        <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === royalBundle.includes.length - 1}
+                        onClick={() => moveInclude(index, 'down')}
+                        aria-label={`Move item ${index + 1} down`}
+                        className="rounded-full border border-hairline p-1.5 text-stone disabled:opacity-35"
+                      >
+                        <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeInclude(index)}
+                        aria-label={`Delete item ${index + 1}`}
+                        className="rounded-full border border-hairline p-1.5 text-terracotta"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-[10px] text-stone">
+              Bundle contents are display copy only; product IDs and pricing are validated by the
+              server from the saved storefront configuration.
+            </p>
           </div>
         </div>
       </Panel>

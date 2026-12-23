@@ -52,8 +52,9 @@ function emit(): void {
 }
 
 function readRaw(): PromoRule[] {
-  const stored = driver.read<PromoRule[]>(STORAGE_KEYS.promoCodes, []);
-  if (!Array.isArray(stored) || stored.length === 0) return [SEED];
+  const stored = driver.read<PromoRule[] | null>(STORAGE_KEYS.promoCodes, null);
+  // Missing storage is a fresh install; an explicitly saved empty list stays empty.
+  if (!Array.isArray(stored)) return [SEED];
   return stored.map((rule) => ({ ...SEED, ...rule }));
 }
 
@@ -113,10 +114,19 @@ export function emptyPromoRule(): PromoRule {
  * Saves one rule. A rule changed on another device is not overwritten silently:
  * the caller gets `conflict` and may ask the owner to overwrite on purpose.
  */
-export function savePromoRule(
+export interface SavePromoRuleResult {
+  ok: boolean;
+  conflict?: boolean;
+  errors?: Record<string, string>;
+  rule?: PromoRule;
+  synced?: boolean;
+  error?: string;
+}
+
+export async function savePromoRule(
   rule: PromoRule,
   options: { force?: boolean } = {},
-): { ok: boolean; conflict?: boolean; errors?: Record<string, string>; rule?: PromoRule } {
+): Promise<SavePromoRuleResult> {
   const check = validatePromoDraft({ ...rule, code: normalizeCode(rule.code) });
   if (!check.ok) return { ok: false, errors: check.errors as Record<string, string> };
 
@@ -136,6 +146,23 @@ export function savePromoRule(
     return { ok: false, conflict: true };
   }
 
+  if (existing && !options.force && supabase && isSupabaseConfigured) {
+    try {
+      const { data: remote, error } = await supabase
+        .from('promo_codes')
+        .select('updated_at')
+        .eq('id', rule.id)
+        .maybeSingle();
+      const remoteMs = Date.parse(String(remote?.updated_at ?? ''));
+      const localMs = Date.parse(String(rule.updatedAt ?? ''));
+      if (!error && Number.isFinite(remoteMs) && Number.isFinite(localMs) && remoteMs > localMs + 1000) {
+        return { ok: false, conflict: true };
+      }
+    } catch {
+      // Network read failed; the save below still reports publish status honestly.
+    }
+  }
+
   const draft: PromoRule = {
     ...rule,
     code: normalizeCode(rule.code),
@@ -145,12 +172,18 @@ export function savePromoRule(
     ? rules.map((item) => (item.id === draft.id ? draft : item))
     : [draft, ...rules];
   persist(next);
-  // The shop database is told first; only a stored rule is pulled back, so a
-  // failed push never replaces the owner's local edit with an older copy.
-  void pushPromoRule(draft).then((stored) => {
-    if (stored) void pullPromoRules();
-  });
-  return { ok: true, rule: draft };
+
+  const pushed = await pushPromoRule(draft);
+  if (!pushed.ok) {
+    return {
+      ok: true,
+      rule: draft,
+      synced: false,
+      error: pushed.error ?? 'Saved locally only; publishing to Supabase failed.',
+    };
+  }
+  void pullPromoRules();
+  return { ok: true, rule: draft, synced: true };
 }
 
 export function duplicatePromoRule(id: string): PromoRule | null {
@@ -174,7 +207,7 @@ export function duplicatePromoRule(id: string): PromoRule | null {
   };
   persist([copy, ...rules]);
   void pushPromoRule(copy).then((stored) => {
-    if (stored) void pullPromoRules();
+    if (stored.ok) void pullPromoRules();
   });
   return copy;
 }
@@ -186,7 +219,7 @@ export function setPromoActive(id: string, active: boolean): PromoRule | null {
   const next = { ...found, active, updatedAt: new Date().toISOString() };
   persist(rules.map((rule) => (rule.id === id ? next : rule)));
   void pushPromoRule(next).then((stored) => {
-    if (stored) void pullPromoRules();
+    if (stored.ok) void pullPromoRules();
   });
   return next;
 }
@@ -199,7 +232,7 @@ export function archivePromoRule(id: string): PromoRule | null {
   const next = { ...found, active: false, archivedAt: new Date().toISOString() };
   persist(rules.map((rule) => (rule.id === id ? next : rule)));
   void pushPromoRule(next).then((stored) => {
-    if (stored) void pullPromoRules();
+    if (stored.ok) void pullPromoRules();
   });
   return next;
 }
@@ -558,6 +591,7 @@ interface PromoRow {
   used_count?: number;
   active: boolean;
   archived_at: string | null;
+  updated_at?: string | null;
   notes?: string | null;
   include_all: boolean;
   allow_animals: boolean;
@@ -585,6 +619,7 @@ function rowToRule(
     usedCount: Number(row.used_count) || 0,
     active: Boolean(row.active),
     archivedAt: row.archived_at,
+    updatedAt: row.updated_at ?? SEED.updatedAt,
     notes: row.notes ?? '',
     includeAll: Boolean(row.include_all),
     includeProductIds,
@@ -636,7 +671,8 @@ export async function pullPromoRules(): Promise<void> {
     const rules = (data as PromoRow[]).map((row) =>
       rowToRule(row, productMap.get(row.id) ?? [], categoryMap.get(row.id) ?? [], excludedMap.get(row.id) ?? []),
     );
-    if (rules.length > 0) persist(rules);
+    // A successful database read is authoritative, including an empty list.
+    persist(rules);
   } catch {
     // Offline or not configured: the local copy stays authoritative for display.
   }
@@ -670,8 +706,10 @@ export async function pullPromoRedemptions(): Promise<void> {
   }
 }
 
-async function pushPromoRule(rule: PromoRule): Promise<boolean> {
-  if (!supabase || !isSupabaseConfigured) return false;
+async function pushPromoRule(rule: PromoRule): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { ok: false, error: 'Saved locally only — Supabase is not configured.' };
+  }
   try {
     const { error } = await supabase.from('promo_codes').upsert({
       id: rule.id,
@@ -692,29 +730,39 @@ async function pushPromoRule(rule: PromoRule): Promise<boolean> {
       allow_animals: rule.allowAnimals,
       allow_discounted: rule.allowDiscounted,
     });
-    if (error) return false;
-    await supabase.from('promo_eligible_products').delete().eq('promo_id', rule.id);
-    await supabase.from('promo_eligible_categories').delete().eq('promo_id', rule.id);
-    await supabase.from('promo_excluded_products').delete().eq('promo_id', rule.id);
+    if (error) return { ok: false, error: `Publishing failed: ${error.message}` };
+    const childWrites = [
+      await supabase.from('promo_eligible_products').delete().eq('promo_id', rule.id),
+      await supabase.from('promo_eligible_categories').delete().eq('promo_id', rule.id),
+      await supabase.from('promo_excluded_products').delete().eq('promo_id', rule.id),
+    ];
     if (rule.includeProductIds.length > 0) {
-      await supabase
-        .from('promo_eligible_products')
-        .insert(rule.includeProductIds.map((productId) => ({ promo_id: rule.id, product_id: productId })));
+      childWrites.push(
+        await supabase
+          .from('promo_eligible_products')
+          .insert(rule.includeProductIds.map((productId) => ({ promo_id: rule.id, product_id: productId }))),
+      );
     }
     if (rule.includeCategories.length > 0) {
-      await supabase
-        .from('promo_eligible_categories')
-        .insert(rule.includeCategories.map((categoryId) => ({ promo_id: rule.id, category_id: categoryId })));
+      childWrites.push(
+        await supabase
+          .from('promo_eligible_categories')
+          .insert(rule.includeCategories.map((categoryId) => ({ promo_id: rule.id, category_id: categoryId }))),
+      );
     }
     if (rule.excludeProductIds.length > 0) {
-      await supabase
-        .from('promo_excluded_products')
-        .insert(rule.excludeProductIds.map((productId) => ({ promo_id: rule.id, product_id: productId })));
+      childWrites.push(
+        await supabase
+          .from('promo_excluded_products')
+          .insert(rule.excludeProductIds.map((productId) => ({ promo_id: rule.id, product_id: productId }))),
+      );
     }
-    return true;
+    const childError = childWrites.find((result) => result.error)?.error;
+    if (childError) return { ok: false, error: `Publishing failed: ${childError.message}` };
+    return { ok: true };
   } catch {
     // The local rule still works; the next save retries.
-    return false;
+    return { ok: false, error: 'Saved locally only — publishing to Supabase failed.' };
   }
 }
 

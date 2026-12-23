@@ -209,7 +209,9 @@ export default function Cart() {
 
   const bundleExpiredInBag =
     bundleCart.some((line) => line.bundleId === royalBundle.id) &&
-    (!royalBundle.enabled || isCampaignExpired(royalBundle.campaignEndsAt));
+    (!royalBundle.enabled ||
+      royalBundle.visible === false ||
+      isCampaignExpired(royalBundle.campaignEndsAt));
 
   const isPickup = fulfilment === 'pickup';
   const zone = isPickup ? undefined : activeZones.find((item) => item.id === zoneId);
@@ -972,8 +974,8 @@ export default function Cart() {
       event.preventDefault();
       setFormError(
         L({
-          en: 'The Royal Starter Bundle in your bag has expired. Remove it before sending your order.',
-          ar: 'انتهى عرض باقة البداية الملكية في حقيبتك. يُرجى إزالتها قبل إرسال الطلب.',
+          en: 'The Royal Starter Bundle in your bag is no longer available. Remove it before sending your order.',
+          ar: 'باقة البداية الملكية في حقيبتك لم تعد متاحة. يُرجى إزالتها قبل إرسال الطلب.',
         }),
       );
       return;
@@ -1098,8 +1100,8 @@ export default function Cart() {
               {bundleExpiredInBag && (
                 <div className="mb-3 rounded-xl border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-[11.5px] text-terracotta">
                   {L({
-                    en: 'The Royal Starter Bundle offer in your bag has ended or was disabled. Please remove it before checking out.',
-                    ar: 'انتهى عرض باقة البداية الملكية في حقيبتك. يُرجى إزالتها قبل إتمام الطلب.',
+                    en: 'The Royal Starter Bundle offer in your bag has ended or is no longer available. Please remove it before checking out.',
+                    ar: 'انتهى عرض باقة البداية الملكية في حقيبتك أو لم يعد متاحًا. يُرجى إزالتها قبل إتمام الطلب.',
                   })}
                 </div>
               )}

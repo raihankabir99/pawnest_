@@ -34,7 +34,7 @@ import { useStorefrontConfig } from '../lib/storefrontConfig';
 const MAX_COMPARE = 3;
 
 export type CompareToggleResult = 'added' | 'removed' | 'limited';
-export type BundleAddStatus = 'added' | 'duplicate' | 'expired' | 'disabled';
+export type BundleAddStatus = 'added' | 'duplicate' | 'expired' | 'disabled' | 'hidden';
 
 interface StoreValue {
   cart: CartLine[];

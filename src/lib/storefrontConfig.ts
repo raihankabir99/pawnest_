@@ -8,6 +8,7 @@ import type {
   StorefrontConfig,
 } from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
+import { normaliseBundleIncludes } from './promotions';
 import { supabase } from './supabase';
 
 const EVENT = 'pawnest:storefront-config';
@@ -110,6 +111,7 @@ const DEFAULT_SHOP_CATEGORIES: ShopCategoryConfig[] = [
 const DEFAULT_ROYAL_BUNDLE: RoyalBundleConfig = {
   id: 'royal-starter-bundle',
   enabled: true,
+  visible: true,
   badge: { en: 'Seasonal Offer', ar: 'عرض موسمي' },
   title: { en: 'Royal Starter Bundle', ar: 'باقة البداية الملكية' },
   subtitle: {
@@ -128,10 +130,26 @@ const DEFAULT_ROYAL_BUNDLE: RoyalBundleConfig = {
   availabilityLabel: { en: 'Available while stocked in Al Hofuf', ar: 'متوفر حسب المخزون في الهفوف' },
   productIds: ['ahsa-domed-salon-cage', 'cold-pressed-grey-pellets', 'olive-wood-foraging-ladder'],
   includes: [
-    { en: 'Al Ahsa Domed Salon Cage — Oasis Green', ar: 'قفص صالون الأحساء المقبّب — أخضر الواحة' },
-    { en: 'Cold-Pressed Pellets — African Grey Formula 1 kg', ar: 'حبيبات معصورة على البارد — تركيبة الرمادي الأفريقي 1 كجم' },
-    { en: 'Olive Wood Foraging Ladder', ar: 'سلّم البحث عن الطعام من خشب الزيتون' },
-    { en: 'Showroom Printed Care Guide', ar: 'دليل العناية المطبوع من المعرض' },
+    {
+      id: 'royal-include-cage',
+      en: 'Al Ahsa Domed Salon Cage — Oasis Green',
+      ar: 'قفص صالون الأحساء المقبّب — أخضر الواحة',
+    },
+    {
+      id: 'royal-include-pellets',
+      en: 'Cold-Pressed Pellets — African Grey Formula 1 kg',
+      ar: 'حبيبات معصورة على البارد — تركيبة الرمادي الأفريقي 1 كجم',
+    },
+    {
+      id: 'royal-include-ladder',
+      en: 'Olive Wood Foraging Ladder',
+      ar: 'سلّم البحث عن الطعام من خشب الزيتون',
+    },
+    {
+      id: 'royal-include-guide',
+      en: 'Showroom Printed Care Guide',
+      ar: 'دليل العناية المطبوع من المعرض',
+    },
   ],
   termsNote: {
     en: 'Single bundle per bag while stocked; promo code AHSA25 applies on eligible orders over 150 SAR.',
@@ -160,6 +178,8 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   shopCategories: DEFAULT_SHOP_CATEGORIES,
   royalBundle: DEFAULT_ROYAL_BUNDLE,
   promoCodes: DEFAULT_PROMO_CODES,
+  offersSectionVisible: true,
+  promoVisible: true,
   updatedAt: null,
 };
 
@@ -169,65 +189,71 @@ function isBrowser(): boolean {
   return typeof window !== 'undefined';
 }
 
-function mergeWithDefaults(raw: Partial<StorefrontConfig> | null | undefined): StorefrontConfig {
+function numberOr(value: unknown, fallback: number): number {
+  if (value === null || value === undefined || value === '') return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/**
+ * Missing data falls back to defaults; explicitly empty data, zero prices, and
+ * disabled switches are preserved. Defaults come back only through Reset.
+ */
+export function mergeWithDefaults(raw: Partial<StorefrontConfig> | null | undefined): StorefrontConfig {
   if (!raw || typeof raw !== 'object') return DEFAULT_STOREFRONT_CONFIG;
 
-  const slides =
-    Array.isArray(raw.heroCarousel?.slides) && raw.heroCarousel.slides.length > 0
-      ? raw.heroCarousel.slides
-          .map((slide, index) => ({
-            ...DEFAULT_HERO_SLIDES[index % DEFAULT_HERO_SLIDES.length],
-            ...slide,
-            order: typeof slide.order === 'number' ? slide.order : index + 1,
-            visible: slide.visible !== false,
-          }))
-          .sort((a, b) => a.order - b.order)
-      : DEFAULT_HERO_SLIDES;
+  const slides = Array.isArray(raw.heroCarousel?.slides)
+    ? raw.heroCarousel.slides
+        .map((slide, index) => ({
+          ...DEFAULT_HERO_SLIDES[index % DEFAULT_HERO_SLIDES.length],
+          ...slide,
+          order: typeof slide.order === 'number' ? slide.order : index + 1,
+          visible: slide.visible !== false,
+        }))
+        .sort((a, b) => a.order - b.order)
+    : DEFAULT_HERO_SLIDES;
 
-  const shopCategories =
-    Array.isArray(raw.shopCategories) && raw.shopCategories.length > 0
-      ? raw.shopCategories
-          .map((cat, index) => ({
-            ...cat,
-            order: typeof cat.order === 'number' ? cat.order : index + 1,
-            visible: cat.visible !== false,
-          }))
-          .sort((a, b) => a.order - b.order)
-      : DEFAULT_SHOP_CATEGORIES;
+  const shopCategories = Array.isArray(raw.shopCategories)
+    ? raw.shopCategories
+        .map((cat, index) => ({
+          ...cat,
+          order: typeof cat.order === 'number' ? cat.order : index + 1,
+          visible: cat.visible !== false,
+        }))
+        .sort((a, b) => a.order - b.order)
+    : DEFAULT_SHOP_CATEGORIES;
 
+  const rawBundle = (
+    raw.royalBundle && typeof raw.royalBundle === 'object' ? raw.royalBundle : {}
+  ) as Partial<RoyalBundleConfig>;
   const royalBundle: RoyalBundleConfig = {
     ...DEFAULT_ROYAL_BUNDLE,
-    ...(raw.royalBundle ?? {}),
-    price: Number(raw.royalBundle?.price ?? DEFAULT_ROYAL_BUNDLE.price) || DEFAULT_ROYAL_BUNDLE.price,
-    compareAt:
-      Number(raw.royalBundle?.compareAt ?? DEFAULT_ROYAL_BUNDLE.compareAt) ||
-      DEFAULT_ROYAL_BUNDLE.compareAt,
-    includes:
-      Array.isArray(raw.royalBundle?.includes) && raw.royalBundle.includes.length > 0
-        ? raw.royalBundle.includes
-        : DEFAULT_ROYAL_BUNDLE.includes,
-    productIds:
-      Array.isArray(raw.royalBundle?.productIds) && raw.royalBundle.productIds.length > 0
-        ? raw.royalBundle.productIds
-        : DEFAULT_ROYAL_BUNDLE.productIds,
+    ...rawBundle,
+    enabled: rawBundle.enabled !== false,
+    visible: rawBundle.visible !== false,
+    price: numberOr(rawBundle.price, DEFAULT_ROYAL_BUNDLE.price),
+    compareAt: numberOr(rawBundle.compareAt, DEFAULT_ROYAL_BUNDLE.compareAt),
+    includes: normaliseBundleIncludes(rawBundle.includes, DEFAULT_ROYAL_BUNDLE.includes),
+    productIds: Array.isArray(rawBundle.productIds)
+      ? rawBundle.productIds.filter((id): id is string => typeof id === 'string')
+      : DEFAULT_ROYAL_BUNDLE.productIds,
   };
 
-  const promoCodes =
-    Array.isArray(raw.promoCodes) && raw.promoCodes.length > 0
-      ? raw.promoCodes
-      : DEFAULT_PROMO_CODES;
+  const promoCodes = Array.isArray(raw.promoCodes) ? raw.promoCodes : DEFAULT_PROMO_CODES;
 
   return {
     heroCarousel: {
       autoplay: raw.heroCarousel?.autoplay ?? DEFAULT_STOREFRONT_CONFIG.heroCarousel.autoplay,
       intervalMs:
-        Number(raw.heroCarousel?.intervalMs ?? DEFAULT_STOREFRONT_CONFIG.heroCarousel.intervalMs) ||
+        numberOr(raw.heroCarousel?.intervalMs, DEFAULT_STOREFRONT_CONFIG.heroCarousel.intervalMs) ||
         5500,
       slides,
     },
     shopCategories,
     royalBundle,
     promoCodes,
+    offersSectionVisible: raw.offersSectionVisible !== false,
+    promoVisible: raw.promoVisible !== false,
     updatedAt: raw.updatedAt ?? null,
   };
 }
@@ -291,9 +317,16 @@ export async function loadRemoteStorefrontConfig(): Promise<StorefrontConfig> {
   }
 }
 
+export interface SaveStorefrontResult {
+  ok: boolean;
+  synced: boolean;
+  conflict?: boolean;
+  error?: string;
+}
+
 export async function saveStorefrontConfig(
   patch: Partial<Omit<StorefrontConfig, 'updatedAt'>>,
-): Promise<{ ok: boolean; synced: boolean; error?: string }> {
+): Promise<SaveStorefrontResult> {
   const current = readStorefrontConfig();
   const updatedAt = new Date().toISOString();
   const next = mergeWithDefaults({
@@ -301,19 +334,52 @@ export async function saveStorefrontConfig(
     ...patch,
     updatedAt,
   });
+
+  let user: { id: string } | null = null;
+  if (supabase) {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      user = sessionData?.session?.user ?? null;
+    } catch {
+      user = null;
+    }
+
+    if (user) {
+      const { data: remote, error: readError } = await supabase
+        .from('storefront_config')
+        .select('updated_at')
+        .eq('id', 'global')
+        .maybeSingle();
+      const remoteMs = Date.parse(String(remote?.updated_at ?? ''));
+      const localMs = Date.parse(String(current.updatedAt ?? ''));
+      if (
+        !readError &&
+        Number.isFinite(remoteMs) &&
+        Number.isFinite(localMs) &&
+        remoteMs > localMs + 1000
+      ) {
+        return {
+          ok: false,
+          synced: false,
+          conflict: true,
+          error:
+            'Newer storefront settings were published from another device. Reload latest before publishing your changes.',
+        };
+      }
+    }
+  }
+
   persistLocal(next);
 
   if (!supabase) {
-    return { ok: true, synced: false };
+    return { ok: true, synced: false, error: 'Saved locally on this device only — Supabase is not configured.' };
   }
 
-  const { data: sessionData } = await supabase.auth.getSession();
-  const user = sessionData?.session?.user;
   if (!user) {
     return {
       ok: true,
       synced: false,
-      error: 'Saved on this device only — sign in with a Supabase staff account to publish globally.',
+      error: 'Saved on this device only — sign in with a Supabase admin account to publish globally.',
     };
   }
 
@@ -328,7 +394,7 @@ export async function saveStorefrontConfig(
   );
 
   if (error) {
-    return { ok: true, synced: false, error: error.message };
+    return { ok: true, synced: false, error: `Saved locally, but publishing to Supabase failed: ${error.message}` };
   }
   return { ok: true, synced: true };
 }
