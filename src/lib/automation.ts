@@ -111,12 +111,12 @@ function envValue(key: string): string {
 }
 
 function defaultConfig(): AutomationConfig {
-  const endpoint = envValue('VITE_ASSEEL_AI_ENDPOINT');
+  const endpoint = envValue('VITE_ASSEEL_AI_ENDPOINT') || '/api/aseel-ai';
   const model = envValue('VITE_ASSEEL_AI_MODEL');
   return {
     mode: 'grounded',
-    endpoint: endpoint && validateEndpoint(endpoint) === null ? endpoint.replace(/\/$/, '') : '',
-    model: model && !SECRET_PATTERN.test(model) ? model.slice(0, 60) : 'pawnest-aseel',
+    endpoint: endpoint && validateEndpoint(endpoint) === null ? endpoint.replace(/\/$/, '') : '/api/aseel-ai',
+    model: model && !SECRET_PATTERN.test(model) ? model.slice(0, 60) : 'gemini-1.5-flash',
     maxReplyChars: 600,
     citeSources: true,
     actions: {
