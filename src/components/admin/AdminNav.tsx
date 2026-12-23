@@ -7,6 +7,7 @@ import {
   Bot,
   ClipboardList,
   DatabaseBackup,
+  Globe,
   LayoutDashboard,
   LayoutTemplate,
   Menu,
@@ -306,7 +307,32 @@ function Identity({ role, staffLabel }: { role: DeskRole | null; staffLabel: str
   );
 }
 
-/** Compact Admin header. Mobile has one menu button; public navigation is never shown. */
+function ViewWebsiteLink({
+  onClick,
+  compact = false,
+}: {
+  onClick?: () => void;
+  compact?: boolean;
+}) {
+  const { L } = useLocale();
+  return (
+    <Link
+      to="/"
+      onClick={onClick}
+      className={cx(
+        'inline-flex items-center justify-center gap-2 font-semibold transition',
+        compact
+          ? 'hidden h-9 shrink-0 rounded-full border border-hairline bg-white px-3 text-[11px] text-emerald hover:border-emerald/40 hover:bg-emerald-mist sm:inline-flex'
+          : 'flex min-h-[38px] w-full rounded-xl border border-emerald/25 bg-emerald-mist/60 px-3 text-[11.5px] text-emerald hover:border-emerald hover:bg-emerald hover:text-ivory',
+      )}
+    >
+      <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="whitespace-nowrap">{L({ en: 'View Website', ar: 'عرض الموقع' })}</span>
+    </Link>
+  );
+}
+
+/** Compact Admin header. Mobile has one menu button; public store links stay limited to View Website. */
 export function AdminHeader({
   title,
   drawerOpen,
@@ -342,8 +368,11 @@ export function AdminHeader({
             {L(title)}
           </span>
         </div>
-        <div className="shrink-0 rounded-full bg-emerald-deep p-0.5">
-          <LanguageSwitcher variant="pill" />
+        <div className="flex shrink-0 items-center gap-2">
+          <ViewWebsiteLink compact />
+          <div className="shrink-0 rounded-full bg-emerald-deep p-0.5">
+            <LanguageSwitcher variant="pill" />
+          </div>
         </div>
       </div>
     </header>
@@ -377,6 +406,7 @@ export function AdminSidebar({
       </div>
 
       <div className="mt-4 space-y-2.5 border-t border-hairline pt-3">
+        <ViewWebsiteLink />
         <Identity role={role} staffLabel={staffLabel} />
         <button
           type="button"
@@ -463,6 +493,7 @@ export function AdminDrawer({
         </div>
 
         <div className="mt-4 space-y-2.5 border-t border-hairline pt-3">
+          <ViewWebsiteLink onClick={onClose} />
           <Identity role={role} staffLabel={staffLabel} />
           <button
             type="button"

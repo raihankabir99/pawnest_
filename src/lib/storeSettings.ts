@@ -12,6 +12,13 @@ import { STORAGE_KEYS, driver } from './persistence';
 import { supabase } from './supabase';
 import { SHOWROOM } from './showroom';
 import { extractSettingsExtras, mergeSettingsPayload } from './storeSettingsRules.mjs';
+import {
+  ASEEL_SETTINGS_KEY,
+  resolveGlobalAseelConfig,
+  sanitiseAseelAiConfig,
+  type AseelAiConfig,
+} from './aseelConfig.mjs';
+import { canManageStoreSettings, normaliseRole } from './roles.mjs';
 
 const EVENT = 'pawnest:store-settings';
 
@@ -71,12 +78,18 @@ function mergeSettings(raw: Partial<StoreSettings> | null | undefined): StoreSet
 let cache: StoreSettings | null = null;
 let extras: Record<string, unknown> = {};
 let extrasLoaded = false;
+let aseelAiCache: AseelAiConfig | null = null;
+
+function invalidateAseelAiCache(): void {
+  aseelAiCache = null;
+}
 
 export function readStoreSettings(): StoreSettings {
   if (!cache) {
     const raw = driver.read<Record<string, unknown> | null>(STORAGE_KEYS.storeSettings, null);
     extras = extractSettingsExtras(raw);
     extrasLoaded = true;
+    invalidateAseelAiCache();
     cache = mergeSettings(raw as Partial<StoreSettings> | null);
   }
   return cache;
@@ -84,6 +97,7 @@ export function readStoreSettings(): StoreSettings {
 
 function persistLocal(next: StoreSettings): void {
   cache = next;
+  invalidateAseelAiCache();
   driver.write(STORAGE_KEYS.storeSettings, mergeSettingsPayload(next as unknown as Record<string, unknown>, extras));
   if (isBrowser()) window.dispatchEvent(new CustomEvent(EVENT));
 }
@@ -95,6 +109,7 @@ export function subscribeStoreSettings(listener: () => void): () => void {
     if (event.key === STORAGE_KEYS.storeSettings) {
       cache = null;
       extrasLoaded = false;
+      invalidateAseelAiCache();
       listener();
     }
   };
@@ -108,6 +123,62 @@ export function subscribeStoreSettings(listener: () => void): () => void {
 
 export function useStoreSettings(): StoreSettings {
   return useSyncExternalStore(subscribeStoreSettings, readStoreSettings, readStoreSettings);
+}
+
+export function readAseelAiConfig(): AseelAiConfig {
+  if (!extrasLoaded) readStoreSettings();
+  if (!aseelAiCache) {
+    aseelAiCache = sanitiseAseelAiConfig(extras[ASEEL_SETTINGS_KEY]);
+  }
+  return aseelAiCache;
+}
+
+export function useAseelAiConfig(): AseelAiConfig {
+  return useSyncExternalStore(subscribeStoreSettings, readAseelAiConfig, readAseelAiConfig);
+}
+
+export async function saveAseelAiConfig(
+  patch: Partial<Omit<AseelAiConfig, 'updatedAt'>>,
+): Promise<{ ok: boolean; synced: boolean; error?: string; config?: AseelAiConfig }> {
+  const current = readAseelAiConfig();
+  const updatedAt = new Date().toISOString();
+  const nextAi = sanitiseAseelAiConfig({
+    ...current,
+    ...patch,
+    safeActions: { ...current.safeActions, ...(patch.safeActions ?? {}) },
+    updatedAt,
+  });
+
+  if (!supabase) {
+    return {
+      ok: false,
+      synced: false,
+      error: 'Supabase is not configured — global AI settings require a signed-in Admin session.',
+    };
+  }
+  const { data: sessionData } = await supabase.auth.getSession();
+  const user = sessionData?.session?.user;
+  const role = normaliseRole(user?.app_metadata?.role);
+  if (!user || !canManageStoreSettings(role)) {
+    return {
+      ok: false,
+      synced: false,
+      error: 'Only an Admin account may change global Aseel AI settings.',
+    };
+  }
+
+  const nextExtras = { ...extras, [ASEEL_SETTINGS_KEY]: nextAi };
+  const payload = mergeSettingsPayload(readStoreSettings() as unknown as Record<string, unknown>, nextExtras);
+  const { error } = await supabase.from('store_settings').upsert(
+    { id: 'global', settings_json: payload, updated_by: user.id, updated_at: updatedAt },
+    { onConflict: 'id' },
+  );
+  if (error) return { ok: false, synced: false, error: error.message };
+
+  extras = nextExtras;
+  extrasLoaded = true;
+  persistLocal({ ...readStoreSettings(), updatedAt });
+  return { ok: true, synced: true, config: nextAi };
 }
 
 export async function saveStoreSettings(
@@ -153,8 +224,25 @@ export async function pullStoreSettings(): Promise<StoreSettings | null> {
     const remote = mergeSettings(raw as Partial<StoreSettings> | null);
     const updatedAt = typeof data.updated_at === 'string' ? data.updated_at : remote.updatedAt;
     const local = readStoreSettings();
-    if (local.updatedAt && updatedAt && local.updatedAt > updatedAt) return local;
-    extras = extractSettingsExtras(raw);
+    const remoteExtras = extractSettingsExtras(raw);
+    const localAi = extras[ASEEL_SETTINGS_KEY];
+    // Global remote aseelAi config ALWAYS takes precedence over browser cache.
+    if (remoteExtras[ASEEL_SETTINGS_KEY] !== undefined) {
+      remoteExtras[ASEEL_SETTINGS_KEY] = resolveGlobalAseelConfig(
+        remoteExtras[ASEEL_SETTINGS_KEY],
+        localAi,
+      );
+    }
+    if (local.updatedAt && updatedAt && local.updatedAt > updatedAt) {
+      // Still enforce remote global aseelAi config even if other local fields are newer.
+      if (remoteExtras[ASEEL_SETTINGS_KEY] !== undefined) {
+        extras = { ...extras, [ASEEL_SETTINGS_KEY]: remoteExtras[ASEEL_SETTINGS_KEY] };
+        extrasLoaded = true;
+        persistLocal(local);
+      }
+      return local;
+    }
+    extras = remoteExtras;
     extrasLoaded = true;
     persistLocal({ ...remote, updatedAt });
     return cache;
