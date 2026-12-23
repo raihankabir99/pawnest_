@@ -21,6 +21,7 @@ import {
   normalizeRoutePath,
   resolveAnimation,
   shouldGreetRoute,
+  shouldStartInitialGreeting,
   shouldSamplePointer,
 } from './birdbot-motion.mjs';
 
@@ -141,6 +142,35 @@ test('route keys collapse trailing slashes, case and query noise', () => {
   assert.equal(normalizeRoutePath('care'), '/care');
   assert.equal(normalizeRoutePath(null), '');
   assert.equal(normalizeRoutePath(undefined), '');
+});
+
+test('initial greeting waits for the real 3D model and runs only once', () => {
+  assert.equal(shouldStartInitialGreeting({
+    enabled: true,
+    modelReady: false,
+    alreadyGreeted: false,
+  }), false);
+  assert.equal(shouldStartInitialGreeting({
+    enabled: true,
+    modelReady: true,
+    alreadyGreeted: false,
+  }), true);
+  assert.equal(shouldStartInitialGreeting({
+    enabled: true,
+    modelReady: true,
+    alreadyGreeted: true,
+  }), false);
+  assert.equal(shouldStartInitialGreeting({
+    enabled: false,
+    modelReady: true,
+    alreadyGreeted: false,
+  }), false);
+  assert.equal(shouldStartInitialGreeting({
+    enabled: true,
+    modelReady: true,
+    alreadyGreeted: false,
+    failed: true,
+  }), false);
 });
 
 test('a first route change is greeted once per session', () => {
