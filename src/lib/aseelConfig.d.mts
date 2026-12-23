@@ -13,6 +13,8 @@ export interface AseelAiConfig {
   economicalFirst: boolean;
   allowEscalation: boolean;
   fallbackEnabled: boolean;
+  providerPriority: string[];
+  disabledProviders: string[];
   preferredProvider: string;
   preferredModel: string;
   maxReplyChars: number;

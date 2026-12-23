@@ -12,6 +12,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { driver } from './persistence';
+import { supabase } from './supabase';
 import { readAseelAiConfig, useAseelAiConfig } from './storeSettings';
 import { DEPRECATED_MODELS } from './aiRegistry.mjs';
 import type { AseelLang } from './aseelPolicy.mjs';
@@ -319,6 +320,7 @@ export interface AseelProviderInfo {
   id: string;
   name: string;
   configured: boolean;
+  disabled?: boolean;
   envVars: string[];
   modelsDiscovered: number;
 }
@@ -332,6 +334,7 @@ export interface AseelModelInfo {
   supportedLanguages: string[];
   reasoning: boolean;
   verified: boolean;
+  liveConfirmed?: boolean;
   pricingVerified: boolean;
   inputPerMillionUsd: number | null;
   outputPerMillionUsd: number | null;
@@ -351,15 +354,31 @@ export interface AseelStatusResponse {
     month: string;
     dailyRequests: number;
     monthlyRequests: number;
+    dailyReserved?: number;
+    monthlyReserved?: number;
     dailyTokens: number;
     monthlyTokens: number;
+    totalProviderAttempts?: number;
+    failedAttempts?: number;
     dailyLimit: number;
     monthlyLimit: number;
+    enforcement?: string;
     costReliable: boolean;
     estimatedCostUsd: number | null;
     note: string;
   };
   error?: string;
+}
+
+async function getAdminAuthHeaders(): Promise<Record<string, string>> {
+  if (!supabase) return {};
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
 }
 
 function keepGuardrails(grounded: string, candidate: string): string {
@@ -393,6 +412,16 @@ export async function requestAseelReply(request: AseelReplyRequest): Promise<Ase
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 14_000);
   try {
+    // SECURITY: Never send client-supplied `grounded`, `source`, or `bot` messages.
+    // The server retrieves trusted PawNest context directly and keeps only visitor turns.
+    const visitorHistory = (request.history ?? [])
+      .filter((m) => m.role === 'visitor')
+      .slice(-6)
+      .map((m) => ({
+        role: 'visitor' as const,
+        text: m.text.slice(0, 350),
+      }));
+
     const response = await fetch(config.endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -400,13 +429,8 @@ export async function requestAseelReply(request: AseelReplyRequest): Promise<Ase
         action: 'chat',
         question: request.question.slice(0, globalAi.maxInputChars),
         lang: request.lang,
-        ...(request.grounded ? { grounded: request.grounded.slice(0, 1800) } : {}),
-        ...(request.source ? { source: request.source } : {}),
         ...(request.sessionId ? { sessionId: request.sessionId.slice(0, 48) } : {}),
-        history: (request.history ?? []).slice(-6).map((m) => ({
-          role: m.role,
-          text: m.text.slice(0, 350),
-        })),
+        history: visitorHistory,
       }),
       signal: controller.signal,
     });
@@ -462,19 +486,20 @@ export async function requestAiPhrasing(request: PhrasingRequest): Promise<strin
   return reply.ok && reply.answer ? reply.answer : null;
 }
 
-/** Fetches safe provider configuration status, discovered models and usage snapshot. */
+/** Fetches Admin-authenticated provider configuration status, discovered models and usage snapshot. */
 export async function fetchAseelStatus(discover = false): Promise<AseelStatusResponse> {
   const endpoint = readAutomation().endpoint || '/api/aseel-ai';
   if (validateEndpoint(endpoint) !== null || !isBrowser()) {
     return { ok: false, error: 'Invalid AI endpoint' };
   }
   const url = discover ? `${endpoint}?discover=1` : endpoint;
+  const authHeaders = await getAdminAuthHeaders();
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(url, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...authHeaders },
       signal: controller.signal,
     });
     const json = (await res.json().catch(() => ({}))) as AseelStatusResponse;
@@ -489,18 +514,19 @@ export async function fetchAseelStatus(discover = false): Promise<AseelStatusRes
   }
 }
 
-/** Runs a safe server-side connection test using the configured providers. */
+/** Runs an Admin-authenticated server-side connection test using configured providers. */
 export async function testAseelConnection(): Promise<AseelReplyResponse> {
   const endpoint = readAutomation().endpoint || '/api/aseel-ai';
   if (validateEndpoint(endpoint) !== null || !isBrowser()) {
     return { ok: false, error: 'Invalid AI endpoint' };
   }
+  const authHeaders = await getAdminAuthHeaders();
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 14_000);
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...authHeaders },
       body: JSON.stringify({ action: 'test' }),
       signal: controller.signal,
     });

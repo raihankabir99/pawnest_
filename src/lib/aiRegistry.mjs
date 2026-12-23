@@ -201,15 +201,27 @@ export function discoverConfiguredProviders(env = {}) {
 }
 
 /**
- * Returns models available for the currently configured providers.
- * Filters out deprecated models. When `liveModelsByProvider` is provided,
- * restricts each provider to IDs confirmed by the official API list (falling
- * back to registry entries when live discovery wasn't available).
+ * Returns models available for currently configured and non-disabled providers.
+ * Filters out deprecated models. Sets `liveConfirmed` strictly true ONLY when
+ * live discovery from the provider API explicitly returned that model ID.
+ * When live discovery returns a non-empty list for a provider, models absent
+ * from that live list are excluded (fail-closed against stale registry entries).
  */
-export function getAvailableModels(configuredProviders, liveModelsByProvider = {}) {
+export function getAvailableModels(
+  configuredProviders,
+  liveModelsByProvider = {},
+  options = {},
+) {
+  const disabled = new Set(
+    Array.isArray(options.disabledProviders)
+      ? options.disabledProviders.map((id) => String(id).toLowerCase())
+      : [],
+  );
   const enabled = new Map();
   for (const provider of configuredProviders ?? []) {
-    if (provider?.configured) enabled.set(provider.id, provider);
+    if (provider?.configured && !disabled.has(provider.id)) {
+      enabled.set(provider.id, provider);
+    }
   }
 
   const results = [];
@@ -217,10 +229,14 @@ export function getAvailableModels(configuredProviders, liveModelsByProvider = {
     if (DEPRECATED_MODELS.has(model.id)) continue;
     if (!enabled.has(model.provider)) continue;
     const liveIds = liveModelsByProvider?.[model.provider];
-    if (Array.isArray(liveIds) && liveIds.length > 0 && !liveIds.includes(model.id)) {
+    const hasLiveList = Array.isArray(liveIds) && liveIds.length > 0;
+    if (hasLiveList && !liveIds.includes(model.id)) {
       continue;
     }
-    results.push({ ...model });
+    results.push({
+      ...model,
+      liveConfirmed: hasLiveList ? true : false,
+    });
   }
 
   const customProvider = enabled.get('custom');
@@ -236,6 +252,7 @@ export function getAvailableModels(configuredProviders, liveModelsByProvider = {
       reasoning: false,
       toolCalling: false,
       verified: false,
+      liveConfirmed: false,
       pricingVerified: false,
       inputPerMillionUsd: null,
       outputPerMillionUsd: null,
@@ -276,8 +293,19 @@ export function mergeDiscoveredModels(providerId, liveIds = []) {
 export function selectModelCandidates(availableModels, criteria = {}) {
   if (!Array.isArray(availableModels) || availableModels.length === 0) return [];
 
-  const nonDeprecated = availableModels.filter((m) => m && !DEPRECATED_MODELS.has(m.id));
-  if (nonDeprecated.length === 0) return [];
+  const disabled = new Set(
+    Array.isArray(criteria.disabledProviders)
+      ? criteria.disabledProviders.map((id) => String(id).toLowerCase())
+      : [],
+  );
+  const priorityOrder = Array.isArray(criteria.providerPriority)
+    ? criteria.providerPriority.map((id) => String(id).toLowerCase())
+    : [];
+
+  const eligible = availableModels.filter(
+    (m) => m && !DEPRECATED_MODELS.has(m.id) && !disabled.has(m.provider),
+  );
+  if (eligible.length === 0) return [];
 
   const lang = criteria.lang || 'en';
   const economicalFirst = criteria.economicalFirst !== false;
@@ -286,10 +314,13 @@ export function selectModelCandidates(availableModels, criteria = {}) {
   const isComplex =
     complexity === 'complex' ||
     (typeof criteria.question === 'string' && criteria.question.length > 260) ||
-    /(compare|analyse|analyze|complex|مقارنة|تحليل|তুলনা)/i.test(criteria.question || '');
+    /(compare|analyse|analyze|complex|مقارنة|قارن|تحليل|তুলনা)/i.test(criteria.question || '');
 
-  const scored = nonDeprecated.map((model, index) => {
+  const scored = eligible.map((model, index) => {
     let score = 0;
+
+    // Live-confirmed models rank ahead of unverified entries
+    if (model.liveConfirmed === true) score += 35;
 
     // Language capability
     const supportsLang =
@@ -299,7 +330,13 @@ export function selectModelCandidates(availableModels, criteria = {}) {
     if (supportsLang) score += 40;
     else if (criteria.requiresMultilingual) score -= 50;
 
-    // Preferred provider / model (manual mode or preference)
+    // Admin-configured provider priority order (neutral when empty)
+    const pIdx = priorityOrder.indexOf(model.provider);
+    if (pIdx !== -1) {
+      score += Math.max(10, 50 - pIdx * 10);
+    }
+
+    // Preferred provider / model (manual mode)
     if (criteria.preferredModel && model.id === criteria.preferredModel) {
       if (!criteria.preferredProvider || model.provider === criteria.preferredProvider) {
         score += 200;
@@ -325,8 +362,6 @@ export function selectModelCandidates(availableModels, criteria = {}) {
 
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
 
-  // If escalation is disabled and we have economical candidates, still keep
-  // standard as last-resort failover only when fallbackEnabled !== false.
   const ordered = scored.map((entry) => entry.model);
   if (criteria.fallbackEnabled === false) {
     return ordered.slice(0, 1);
@@ -421,13 +456,19 @@ export function createRateLimiter({ maxRequests = 20, windowMs = 60_000, maxKeys
   };
 }
 
-export function createUsageTracker({ dailyLimit = 500, monthlyLimit = 10000 } = {}) {
+export function createBudgetLedger({ dailyLimit = 500, monthlyLimit = 10000 } = {}) {
   let dayKey = '';
   let monthKey = '';
   let dailyRequests = 0;
   let monthlyRequests = 0;
+  let dailyReserved = 0;
+  let monthlyReserved = 0;
   let dailyTokens = 0;
   let monthlyTokens = 0;
+  let totalProviderAttempts = 0;
+  let failedAttempts = 0;
+  let seq = 0;
+  const activeReservations = new Map();
 
   function roll(now = new Date()) {
     const iso = now.toISOString();
@@ -436,34 +477,73 @@ export function createUsageTracker({ dailyLimit = 500, monthlyLimit = 10000 } = 
     if (d !== dayKey) {
       dayKey = d;
       dailyRequests = 0;
+      dailyReserved = 0;
       dailyTokens = 0;
     }
     if (m !== monthKey) {
       monthKey = m;
       monthlyRequests = 0;
+      monthlyReserved = 0;
       monthlyTokens = 0;
     }
   }
 
   return {
-    canSpend(now = new Date(), limits = {}) {
+    /**
+     * Atomically checks and reserves one request slot synchronously BEFORE
+     * calling any upstream AI provider, preventing concurrent TOCTOU bypasses.
+     */
+    reserve(limits = {}, now = new Date()) {
       roll(now);
       const effDaily =
-        typeof limits.dailyLimit === 'number' && limits.dailyLimit > 0 ? limits.dailyLimit : dailyLimit;
+        typeof limits.dailyLimit === 'number' && limits.dailyLimit > 0
+          ? Math.min(dailyLimit, limits.dailyLimit)
+          : dailyLimit;
       const effMonthly =
-        typeof limits.monthlyLimit === 'number' && limits.monthlyLimit > 0 ? limits.monthlyLimit : monthlyLimit;
-      if (dailyRequests >= effDaily) return { allowed: false, reason: 'daily_limit' };
-      if (monthlyRequests >= effMonthly) return { allowed: false, reason: 'monthly_limit' };
-      return { allowed: true, reason: null };
+        typeof limits.monthlyLimit === 'number' && limits.monthlyLimit > 0
+          ? Math.min(monthlyLimit, limits.monthlyLimit)
+          : monthlyLimit;
+
+      if (dailyRequests + dailyReserved >= effDaily) {
+        return { allowed: false, reason: 'daily_limit', reservationId: null };
+      }
+      if (monthlyRequests + monthlyReserved >= effMonthly) {
+        return { allowed: false, reason: 'monthly_limit', reservationId: null };
+      }
+      seq += 1;
+      const reservationId = `res-${dayKey}-${seq}`;
+      dailyReserved += 1;
+      monthlyReserved += 1;
+      activeReservations.set(reservationId, { dayKey, monthKey });
+      return { allowed: true, reason: null, reservationId };
     },
-    record(tokens = 0, now = new Date()) {
+
+    /**
+     * Reconciles a reservation after completion or failure.
+     * - If `chargeRequest` is true (default when any provider call was attempted),
+     *   moves the reserved slot into counted requests so failed/cost-bearing calls
+     *   stay accounted for.
+     * - Tracks total provider attempts and failed attempts accurately.
+     */
+    reconcile(reservationId, { tokensUsed = 0, attemptsCount = 0, failedCount = 0, chargeRequest = true } = {}, now = new Date()) {
       roll(now);
-      dailyRequests += 1;
-      monthlyRequests += 1;
-      const safeTokens = Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : 0;
+      const res = activeReservations.get(reservationId);
+      if (res) {
+        activeReservations.delete(reservationId);
+        if (res.dayKey === dayKey && dailyReserved > 0) dailyReserved -= 1;
+        if (res.monthKey === monthKey && monthlyReserved > 0) monthlyReserved -= 1;
+      }
+      if (chargeRequest) {
+        dailyRequests += 1;
+        monthlyRequests += 1;
+      }
+      const safeTokens = Number.isFinite(tokensUsed) && tokensUsed > 0 ? Math.round(tokensUsed) : 0;
       dailyTokens += safeTokens;
       monthlyTokens += safeTokens;
+      totalProviderAttempts += Math.max(0, Math.round(attemptsCount || 0));
+      failedAttempts += Math.max(0, Math.round(failedCount || 0));
     },
+
     snapshot(now = new Date()) {
       roll(now);
       return {
@@ -471,22 +551,59 @@ export function createUsageTracker({ dailyLimit = 500, monthlyLimit = 10000 } = 
         month: monthKey,
         dailyRequests,
         monthlyRequests,
+        dailyReserved,
+        monthlyReserved,
         dailyTokens,
         monthlyTokens,
+        totalProviderAttempts,
+        failedAttempts,
         dailyLimit,
         monthlyLimit,
+        enforcement: 'instance_atomic',
         costReliable: false,
         estimatedCostUsd: null,
-        note: 'Instance-local counter; verify exact billing in your provider dashboard.',
+        note: 'Instance-local atomic reservations only; not a distributed hard spending cap. Verify exact billing in your provider dashboard.',
       };
     },
+
     reset() {
       dayKey = '';
       monthKey = '';
       dailyRequests = 0;
       monthlyRequests = 0;
+      dailyReserved = 0;
+      monthlyReserved = 0;
       dailyTokens = 0;
       monthlyTokens = 0;
+      totalProviderAttempts = 0;
+      failedAttempts = 0;
+      activeReservations.clear();
+    },
+  };
+}
+
+export function createUsageTracker(options = {}) {
+  const ledger = createBudgetLedger(options);
+  return {
+    canSpend(now = new Date(), limits = {}) {
+      const check = ledger.reserve(limits, now);
+      if (check.allowed && check.reservationId) {
+        ledger.reconcile(check.reservationId, { chargeRequest: false }, now);
+        return { allowed: true, reason: null };
+      }
+      return { allowed: false, reason: check.reason };
+    },
+    record(tokens = 0, now = new Date()) {
+      const check = ledger.reserve({ dailyLimit: Number.MAX_SAFE_INTEGER, monthlyLimit: Number.MAX_SAFE_INTEGER }, now);
+      if (check.reservationId) {
+        ledger.reconcile(check.reservationId, { tokensUsed: tokens, attemptsCount: 1, chargeRequest: true }, now);
+      }
+    },
+    snapshot(now = new Date()) {
+      return ledger.snapshot(now);
+    },
+    reset() {
+      ledger.reset();
     },
   };
 }

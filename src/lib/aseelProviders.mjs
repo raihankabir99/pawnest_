@@ -296,6 +296,7 @@ export async function executeWithFailover({
           timeoutMs,
         });
         if (result.text && result.text.length >= 2) {
+          attempts.push({ provider: candidate.provider, model: candidate.id, status: 200, outcome: 'ok' });
           return {
             ok: true,
             text: result.text,

@@ -4,8 +4,7 @@
  *
  * Strictly NO API keys, tokens, or secrets are allowed in this object.
  * Admin writes require `public.is_admin()` via existing `store_settings` RLS.
- * Customer browsers read this public config; `localStorage` may only act as a
- * cache of the last remote value and never overrides published global settings.
+ * Provider/model defaults stay empty so no vendor or model is permanently hardcoded.
  */
 
 import { DEPRECATED_MODELS } from './aiRegistry.mjs';
@@ -18,6 +17,8 @@ export const DEFAULT_ASEEL_AI_CONFIG = {
   economicalFirst: true,
   allowEscalation: false,
   fallbackEnabled: true,
+  providerPriority: [], // empty = neutral order across configured providers
+  disabledProviders: [],
   preferredProvider: '',
   preferredModel: '',
   maxReplyChars: 600,
@@ -39,6 +40,7 @@ export const DEFAULT_ASEEL_AI_CONFIG = {
 
 const SECRET_LIKE = /(api[_-]?key|apikey|access[_-]?token|token=|secret|bearer|authorization|sk-[a-z0-9]|AIza[0-9A-Za-z])/i;
 const VALID_PROVIDERS = new Set(['', 'gemini', 'openai', 'anthropic', 'custom']);
+const VALID_NON_EMPTY_PROVIDERS = new Set(['gemini', 'openai', 'anthropic', 'custom']);
 const VALID_LANGS = new Set(['en', 'ar', 'bn']);
 
 function clampInt(value, min, max, fallback) {
@@ -53,6 +55,21 @@ function cleanText(value, maxLen, fallback) {
   return trimmed.slice(0, maxLen);
 }
 
+function cleanProviderList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    if (typeof item !== 'string') continue;
+    const id = item.trim().toLowerCase();
+    if (VALID_NON_EMPTY_PROVIDERS.has(id) && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
 /**
  * Strips any unknown or secret-bearing fields and validates ranges.
  */
@@ -61,6 +78,8 @@ export function sanitiseAseelAiConfig(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return {
       ...base,
+      providerPriority: [],
+      disabledProviders: [],
       languages: [...base.languages],
       safeActions: { ...base.safeActions },
     };
@@ -99,6 +118,8 @@ export function sanitiseAseelAiConfig(raw) {
     economicalFirst: typeof raw.economicalFirst === 'boolean' ? raw.economicalFirst : base.economicalFirst,
     allowEscalation: typeof raw.allowEscalation === 'boolean' ? raw.allowEscalation : base.allowEscalation,
     fallbackEnabled: typeof raw.fallbackEnabled === 'boolean' ? raw.fallbackEnabled : base.fallbackEnabled,
+    providerPriority: cleanProviderList(raw.providerPriority),
+    disabledProviders: cleanProviderList(raw.disabledProviders),
     preferredProvider,
     preferredModel,
     maxReplyChars: clampInt(raw.maxReplyChars, 200, 2000, base.maxReplyChars),

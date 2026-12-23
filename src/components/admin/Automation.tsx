@@ -45,6 +45,8 @@ export default function AutomationView() {
     economicalFirst: globalAi.economicalFirst,
     allowEscalation: globalAi.allowEscalation,
     fallbackEnabled: globalAi.fallbackEnabled,
+    providerPriority: globalAi.providerPriority,
+    disabledProviders: globalAi.disabledProviders,
     preferredProvider: globalAi.preferredProvider,
     preferredModel: globalAi.preferredModel,
     maxReplyChars: globalAi.maxReplyChars,
@@ -70,6 +72,8 @@ export default function AutomationView() {
       economicalFirst: globalAi.economicalFirst,
       allowEscalation: globalAi.allowEscalation,
       fallbackEnabled: globalAi.fallbackEnabled,
+      providerPriority: globalAi.providerPriority,
+      disabledProviders: globalAi.disabledProviders,
       preferredProvider: globalAi.preferredProvider,
       preferredModel: globalAi.preferredModel,
       maxReplyChars: globalAi.maxReplyChars,
@@ -84,19 +88,6 @@ export default function AutomationView() {
     });
   }, [globalAi]);
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      const role = await getStaffRole();
-      if (!active) return;
-      setIsAdmin(canManageStoreSettings(role));
-      setRoleChecked(true);
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const refreshStatus = async (discover = false) => {
     setLoadingStatus(true);
     const next = await fetchAseelStatus(discover);
@@ -105,7 +96,18 @@ export default function AutomationView() {
   };
 
   useEffect(() => {
-    void refreshStatus(false);
+    let active = true;
+    void (async () => {
+      const role = await getStaffRole();
+      if (!active) return;
+      const admin = canManageStoreSettings(role);
+      setIsAdmin(admin);
+      setRoleChecked(true);
+      if (admin) void refreshStatus(false);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const saveGlobalSettings = async () => {
@@ -160,6 +162,28 @@ export default function AutomationView() {
     });
   };
 
+  const toggleProviderDisabled = (providerId: string) => {
+    if (!isAdmin) return;
+    const exists = form.disabledProviders.includes(providerId);
+    setForm({
+      ...form,
+      disabledProviders: exists
+        ? form.disabledProviders.filter((id) => id !== providerId)
+        : [...form.disabledProviders, providerId],
+    });
+  };
+
+  const togglePriority = (providerId: string) => {
+    if (!isAdmin) return;
+    const exists = form.providerPriority.includes(providerId);
+    setForm({
+      ...form,
+      providerPriority: exists
+        ? form.providerPriority.filter((id) => id !== providerId)
+        : [...form.providerPriority, providerId],
+    });
+  };
+
   const availableModels = serverStatus?.availableModels ?? [];
   const providers = serverStatus?.providers ?? [];
   const configuredCount = serverStatus?.configuredProvidersCount ?? 0;
@@ -173,7 +197,7 @@ export default function AutomationView() {
             {form.enabled ? status.label : 'AI disabled'}
           </Pill>
           <Pill tone={configuredCount > 0 ? 'emerald' : 'gold'}>
-            {configuredCount > 0 ? `${configuredCount} provider${configuredCount === 1 ? '' : 's'} configured` : 'No server provider detected'}
+            {configuredCount > 0 ? `${configuredCount} provider${configuredCount === 1 ? '' : 's'} active` : 'No active server provider'}
           </Pill>
           <span className="text-[10.5px] text-stone">
             Global Supabase settings (`store_settings.aseelAi`).
@@ -183,8 +207,8 @@ export default function AutomationView() {
           <button
             type="button"
             onClick={() => void refreshStatus(true)}
-            disabled={loadingStatus}
-            className="btn-outline px-3 py-1.5 text-[10.5px]"
+            disabled={!isAdmin || loadingStatus}
+            className="btn-outline px-3 py-1.5 text-[10.5px] disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 ${loadingStatus ? 'animate-spin' : ''}`} aria-hidden="true" />
             {loadingStatus ? 'Discovering…' : 'Refresh models'}
@@ -192,8 +216,8 @@ export default function AutomationView() {
           <button
             type="button"
             onClick={() => void runTest()}
-            disabled={testing}
-            className="btn-outline px-3 py-1.5 text-[10.5px]"
+            disabled={!isAdmin || testing || !form.enabled}
+            className="btn-outline px-3 py-1.5 text-[10.5px] disabled:opacity-50"
           >
             <Plug className="h-3 w-3" aria-hidden="true" />
             {testing ? 'Testing…' : 'Test connection'}
@@ -369,30 +393,54 @@ export default function AutomationView() {
           >
             {providers.length === 0 ? (
               <p className="px-5 py-4 text-[11px] text-stone">
-                {serverStatus?.error || 'Status unavailable — ensure /api/aseel-ai is deployed.'}
+                {serverStatus?.error || (isAdmin ? 'Status unavailable — ensure /api/aseel-ai is deployed.' : 'Admin authorization required to view provider status.')}
               </p>
             ) : (
               <ul className="divide-y divide-hairline">
-                {providers.map((provider) => (
-                  <li key={provider.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="text-[12px] font-semibold text-ink">{provider.name}</p>
-                      <p className="font-mono text-[9.5px] text-stone">
-                        Env: {provider.envVars.join(', ')}
-                      </p>
-                    </div>
-                    <Pill tone={provider.configured ? 'emerald' : 'gold'}>
-                      {provider.configured ? 'Configured' : 'Not set'}
-                    </Pill>
-                  </li>
-                ))}
+                {providers.map((provider) => {
+                  const isDisabled = form.disabledProviders.includes(provider.id);
+                  const priorityIndex = form.providerPriority.indexOf(provider.id);
+                  return (
+                    <li key={provider.id} className="space-y-2 px-5 py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-semibold text-ink">{provider.name}</p>
+                          <p className="font-mono text-[9.5px] text-stone">
+                            Env: {provider.envVars.join(', ')}
+                          </p>
+                        </div>
+                        <Pill tone={provider.configured && !isDisabled ? 'emerald' : 'gold'}>
+                          {isDisabled ? 'Disabled' : provider.configured ? 'Configured' : 'Not set'}
+                        </Pill>
+                      </div>
+                      {isAdmin && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleProviderDisabled(provider.id)}
+                            className="rounded-full border border-hairline px-2.5 py-0.5 text-[10px] font-semibold text-stone transition hover:border-emerald hover:text-emerald"
+                          >
+                            {isDisabled ? 'Re-enable' : 'Disable'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => togglePriority(provider.id)}
+                            className="rounded-full border border-hairline px-2.5 py-0.5 text-[10px] font-semibold text-stone transition hover:border-emerald hover:text-emerald"
+                          >
+                            {priorityIndex >= 0 ? `Priority #${priorityIndex + 1} (remove)` : 'Add to priority'}
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Panel>
 
           <Panel
             title="Usage & budget status"
-            description="Instance-local counter. Dollar costs are intentionally hidden when provider pricing is unverified."
+            description="Atomic reservations run per serverless instance. Not a hard distributed spending cap."
           >
             <div className="space-y-2 p-5 text-[11px] text-stone">
               <div className="flex items-center justify-between">
@@ -408,6 +456,12 @@ export default function AutomationView() {
                 <span>Requests this month</span>
                 <span className="font-mono text-ink">
                   {usage ? `${usage.monthlyRequests} / ${form.monthlyRequestLimit}` : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Provider attempts (failed)</span>
+                <span className="font-mono text-ink">
+                  {usage ? `${usage.totalProviderAttempts ?? 0} (${usage.failedAttempts ?? 0})` : '—'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -612,6 +666,7 @@ export default function AutomationView() {
                   <th className="px-4 py-2.5 text-start">Model</th>
                   <th className="px-4 py-2.5 text-start">Provider</th>
                   <th className="px-4 py-2.5 text-start">Tier</th>
+                  <th className="px-4 py-2.5 text-start">Discovery</th>
                   <th className="px-4 py-2.5 text-start">Languages</th>
                   <th className="px-4 py-2.5 text-start">Pricing</th>
                 </tr>
@@ -623,6 +678,11 @@ export default function AutomationView() {
                     <td className="px-4 py-2.5 text-stone">{m.provider}</td>
                     <td className="px-4 py-2.5">
                       <Pill tone={m.costTier === 'economical' ? 'emerald' : 'gold'}>{m.costTier}</Pill>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Pill tone={m.liveConfirmed ? 'emerald' : 'gold'}>
+                        {m.liveConfirmed ? 'Live-verified' : 'Unverified'}
+                      </Pill>
                     </td>
                     <td className="px-4 py-2.5 uppercase text-stone">{m.supportedLanguages.join(', ')}</td>
                     <td className="px-4 py-2.5 text-stone">

@@ -35,8 +35,29 @@ export interface ModelSelectionCriteria {
   economicalFirst?: boolean;
   allowEscalation?: boolean;
   fallbackEnabled?: boolean;
+  providerPriority?: string[];
+  disabledProviders?: string[];
   preferredProvider?: string | null;
   preferredModel?: string | null;
+}
+
+export interface BudgetSnapshot {
+  day: string;
+  month: string;
+  dailyRequests: number;
+  monthlyRequests: number;
+  dailyReserved: number;
+  monthlyReserved: number;
+  dailyTokens: number;
+  monthlyTokens: number;
+  totalProviderAttempts: number;
+  failedAttempts: number;
+  dailyLimit: number;
+  monthlyLimit: number;
+  enforcement: 'instance_atomic';
+  costReliable: boolean;
+  estimatedCostUsd: number | null;
+  note: string;
 }
 
 export const DEPRECATED_MODELS: Set<string>;
@@ -47,6 +68,7 @@ export function discoverConfiguredProviders(env?: Record<string, string | undefi
 export function getAvailableModels(
   configuredProviders: ProviderStatus[],
   liveModelsByProvider?: Record<string, string[]>,
+  options?: { disabledProviders?: string[] },
 ): ModelMetadata[];
 export function mergeDiscoveredModels(providerId: ProviderId, liveIds?: string[]): ModelMetadata[];
 export function selectModelCandidates(
@@ -77,24 +99,26 @@ export function createRateLimiter(options?: {
   reset(): void;
 };
 
+export function createBudgetLedger(options?: { dailyLimit?: number; monthlyLimit?: number }): {
+  reserve(
+    limits?: { dailyLimit?: number; monthlyLimit?: number },
+    now?: Date,
+  ): { allowed: boolean; reason: 'daily_limit' | 'monthly_limit' | null; reservationId: string | null };
+  reconcile(
+    reservationId: string | null,
+    details?: { tokensUsed?: number; attemptsCount?: number; failedCount?: number; chargeRequest?: boolean },
+    now?: Date,
+  ): void;
+  snapshot(now?: Date): BudgetSnapshot;
+  reset(): void;
+};
+
 export function createUsageTracker(options?: { dailyLimit?: number; monthlyLimit?: number }): {
   canSpend(
     now?: Date,
     limits?: { dailyLimit?: number; monthlyLimit?: number },
   ): { allowed: boolean; reason: 'daily_limit' | 'monthly_limit' | null };
   record(tokens?: number, now?: Date): void;
-  snapshot(now?: Date): {
-    day: string;
-    month: string;
-    dailyRequests: number;
-    monthlyRequests: number;
-    dailyTokens: number;
-    monthlyTokens: number;
-    dailyLimit: number;
-    monthlyLimit: number;
-    costReliable: boolean;
-    estimatedCostUsd: number | null;
-    note: string;
-  };
+  snapshot(now?: Date): BudgetSnapshot;
   reset(): void;
 };

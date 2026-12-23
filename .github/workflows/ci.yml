@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches:
+      - main
       - fix/pawnest-rpc-only-order-writes
 
 permissions:

@@ -230,18 +230,22 @@ test('retrievePublicPawNestContext queries only allowlisted tables and strips pr
 
 test('security and integration invariants across api/, vercel.json, ChatBot, and Automation', () => {
   const apiSrc = fs.readFileSync(path.join(ROOT, 'api/aseel-ai.ts'), 'utf8');
+  const handlerSrc = fs.readFileSync(path.join(ROOT, 'src/lib/aseelApiHandler.mjs'), 'utf8');
   const vercelSrc = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
   const chatSrc = fs.readFileSync(path.join(ROOT, 'src/components/bot/ChatBot.tsx'), 'utf8');
   const autoSrc = fs.readFileSync(path.join(ROOT, 'src/lib/automation.ts'), 'utf8');
   const envExample = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
 
   assert.doesNotMatch(apiSrc, /@vercel\/node/);
-  assert.doesNotMatch(apiSrc, /gemini-1\.5-flash/);
-  assert.doesNotMatch(apiSrc, /\?key=/);
-  assert.doesNotMatch(apiSrc, /error\?\.message/);
-  assert.match(apiSrc, /classifyDomain/);
-  assert.match(apiSrc, /retrievePublicPawNestContext/);
-  assert.match(apiSrc, /executeWithFailover/);
+  assert.match(apiSrc, /handleAseelRequest/);
+  assert.doesNotMatch(handlerSrc, /gemini-1\.5-flash/);
+  assert.doesNotMatch(handlerSrc, /\?key=/);
+  assert.doesNotMatch(handlerSrc, /error\?\.message/);
+  assert.match(handlerSrc, /classifyDomain/);
+  assert.match(handlerSrc, /retrievePublicPawNestContext/);
+  assert.match(handlerSrc, /executeWithFailover/);
+  assert.match(handlerSrc, /verifyAdminRequest/);
+  assert.match(handlerSrc, /budgetLedger\.reserve/);
 
   // vercel.json must exclude /api/ from SPA rewrite
   assert.match(vercelSrc, /\(\?!api\/\)/);
