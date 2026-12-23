@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
-  Bird,
   BookOpen,
   Bot,
   ClipboardList,
@@ -38,8 +37,7 @@ export type AdminSection =
   | 'storefront'
   | 'content'
   | 'legal'
-  | 'bot'
-  | 'mascot'
+  | 'bots'
   | 'staff'
   | 'settings'
   | 'analytics'
@@ -57,8 +55,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   'storefront',
   'content',
   'legal',
-  'bot',
-  'mascot',
+  'bots',
   'staff',
   'settings',
   'analytics',
@@ -192,18 +189,11 @@ const GROUPS: NavGroup[] = [
     label: { en: 'Automation', ar: 'الأتمتة' },
     items: [
       {
-        id: 'bot',
-        path: '/admin/bot',
+        id: 'bots',
+        path: '/admin/bots',
         icon: Bot,
         ownerOnly: true,
-        label: { en: 'Aseel bot', ar: 'بوت أصيل' },
-      },
-      {
-        id: 'mascot',
-        path: '/admin/mascot',
-        icon: Bird,
-        ownerOnly: true,
-        label: { en: 'Bird bot', ar: 'الطائر المرشد' },
+        label: { en: 'Bot Management', ar: 'إدارة البوتات' },
       },
     ],
   },

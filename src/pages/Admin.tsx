@@ -57,9 +57,8 @@ import {
   visibleAdminTabs,
   type DeskRole,
 } from '../lib/roles.mjs';
-import BotView from '../components/admin/Bot';
+import BotManagement from '../components/admin/BotManagement';
 import StaffAccounts from '../components/admin/StaffAccounts';
-import MascotView from '../components/admin/Mascot';
 import ModerationPanel from '../components/admin/ModerationPanel';
 import StorefrontControls from '../components/admin/StorefrontControls';
 import PromoManager from '../components/admin/PromoManager';
@@ -594,6 +593,10 @@ export default function Admin() {
   }
 
   const rawSection = location.pathname.replace(/^\/admin\/?/, '').split('/')[0];
+  // Old Bot links keep working and open the matching tab in the unified page.
+  if (rawSection === 'bot' || rawSection === 'mascot') {
+    return <Navigate to={`/admin/bots?tab=${rawSection === 'mascot' ? 'bird' : 'aseel'}`} replace />;
+  }
   const knownSection = (ADMIN_SECTIONS as string[]).includes(rawSection);
   if (rawSection !== '' && !knownSection) return <Navigate to="/admin" replace />;
   const section: AdminSection = (knownSection ? rawSection : 'overview') as AdminSection;
@@ -883,30 +886,10 @@ export default function Admin() {
         </section>
       )}
 
-      {section === 'bot' && (
-        <section id="aseel" className="mt-6">
-          <p className="eyebrow">{t('admin.aseelEyebrow')}</p>
-          <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.aseelTitle')}</h2>
-          <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-            {t('admin.aseelBody')}
-          </p>
-          <div className="mt-4">
-            <BotView />
-          </div>
-        </section>
-      )}
-
-      {section === 'mascot' && (
-        <section className="mt-6">
-          <p className="eyebrow">{t('admin.mascotEyebrow')}</p>
-          <h2 className="mt-1 text-[20px] font-bold text-emerald">{t('admin.mascotTitle')}</h2>
-          <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-            {t('admin.mascotBody')}
-          </p>
-          <div className="mt-4">
-            <MascotView />
-          </div>
-        </section>
+      {section === 'bots' && (
+        <div className="mt-6">
+          <BotManagement />
+        </div>
       )}
 
       {section === 'desk' && (

@@ -79,7 +79,7 @@ export default function Overview({ canSeeEnquiries }: { canSeeEnquiries: boolean
       id: 'misses',
       label: L({ en: 'Questions Aseel could not answer', ar: 'أسئلة لم يجب عنها أصيل' }),
       count: unanswered.length,
-      to: '/admin/bot',
+      to: '/admin/bots?tab=aseel',
     },
     {
       id: 'stock',

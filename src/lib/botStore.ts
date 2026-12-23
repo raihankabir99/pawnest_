@@ -1433,13 +1433,12 @@ export function resetMascotSettings(): void {
 
 export function resetBotData(): void {
   cache = null;
-  localOverrides = {};
   if (!isBrowser()) return;
   try {
+    // Aseel's reset clears Aseel data only. The 3D Bird keeps its own local
+    // overrides, remote configuration and shipped configuration untouched.
     window.localStorage.removeItem(BOT_STORAGE_KEY);
     window.localStorage.removeItem(BOT_SESSION_KEY);
-    window.localStorage.removeItem(MASCOT_OVERRIDES_KEY);
-    window.localStorage.setItem(MASCOT_MIGRATED_KEY, '1');
   } catch {
     /* ignore */
   }
