@@ -9,6 +9,8 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import type {
+  Bird,
+  BirdMeta,
   BirdSize,
   Bilingual,
   CategoryId,
@@ -19,8 +21,18 @@ import type {
   SpeciesFamily,
 } from '../types';
 import { categoryLabels, products as staticProducts } from '../data/products';
+import { birds as catalogBirds } from '../data/birds';
+import { birdMeta } from '../data/birdMeta';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { orderSizes, sortImageRows, uniqueGalleryItems } from './catalogRules.mjs';
+import {
+  birdFromCatalogProduct,
+  birdMetaFromCatalogProduct,
+  isLiveItemType,
+  itemTypeFromRow,
+  mergeBirdWithSeed,
+  normaliseLiveProfile,
+} from './liveCatalogue.mjs';
 
 type Row = Record<string, unknown>;
 
@@ -59,6 +71,8 @@ const fallbackCategories = Object.keys(categoryLabels).map((id, index) => ({
   archivedAt: null,
 })) as CatalogCategory[];
 const fallbackGallery = buildStaticGallery(fallbackProducts);
+const seedBirdsSnapshot: Bird[] = catalogBirds.slice();
+const seedBirdMetaSnapshot: Record<string, BirdMeta> = { ...birdMeta };
 
 function buildStaticGallery(catalog: Product[]): GalleryItem[] {
   const seenProducts = new Set<string>();
@@ -119,6 +133,41 @@ function restoreStaticCatalog(): void {
   for (const category of fallbackCategories) {
     categoryLabels[category.id as CategoryId] = category.name;
   }
+  restoreSeedBirds();
+}
+
+/**
+ * Merges published catalogue items of type `bird` into the shared birds list
+ * and matcher metadata. Seed birds stay; a catalogue bird with the same id
+ * overrides it field by field without erasing existing profile information.
+ */
+function syncCatalogBirds(products: Product[]): void {
+  const mapped = new Map<string, Bird>();
+  for (const product of products) {
+    const bird = birdFromCatalogProduct(product) as Bird | null;
+    if (bird) mapped.set(bird.id, bird);
+  }
+  const nextBirds: Bird[] = seedBirdsSnapshot.map((seed) => {
+    const live = mapped.get(seed.id);
+    return live ? mergeBirdWithSeed(seed, live) : seed;
+  });
+  for (const [id, bird] of mapped) {
+    if (!seedBirdsSnapshot.some((seed) => seed.id === id)) nextBirds.push(bird);
+  }
+  catalogBirds.splice(0, catalogBirds.length, ...nextBirds);
+
+  for (const key of Object.keys(birdMeta)) delete birdMeta[key];
+  for (const [id, meta] of Object.entries(seedBirdMetaSnapshot)) birdMeta[id] = meta;
+  for (const product of products) {
+    const meta = birdMetaFromCatalogProduct(product) as BirdMeta | null;
+    if (meta) birdMeta[product.id] = { ...(birdMeta[product.id] ?? meta), ...meta };
+  }
+}
+
+function restoreSeedBirds(): void {
+  catalogBirds.splice(0, catalogBirds.length, ...seedBirdsSnapshot);
+  for (const key of Object.keys(birdMeta)) delete birdMeta[key];
+  for (const [id, meta] of Object.entries(seedBirdMetaSnapshot)) birdMeta[id] = meta;
 }
 
 const str = (value: unknown, fallback = ''): string =>
@@ -236,7 +285,9 @@ function mapRemoteCatalog(
     const categoryIds = links
       .map((link) => str(link.category_id))
       .filter((categoryId) => categoryMap.has(categoryId));
-    const categoryId = (categoryIds[0] ?? 'accessories') as CategoryId;
+    // A public item needs at least one valid visible category.
+    if (categoryIds.length === 0) continue;
+    const categoryId = categoryIds[0] as CategoryId;
     const categoryLabel = categoryMap.get(categoryId)?.name ?? categoryLabels[categoryId] ?? { en: categoryId };
     categoryLabels[categoryId] = categoryLabel;
 
@@ -290,11 +341,19 @@ function mapRemoteCatalog(
       ? (metadata.bundleAddOnIds as unknown[]).map(String)
       : undefined;
 
+    const productType = itemTypeFromRow(row) as Product['productType'];
+    const live = isLiveItemType(productType) && (metadata as Row).live
+      ? normaliseLiveProfile((metadata as Row).live)
+      : undefined;
+
     const product: Product = {
       id,
       sku: str(row.sku),
       name: localised(row.name_en, row.name_ar),
       category: categoryId,
+      productType,
+      ...(str(row.created_at) ? { createdAt: str(row.created_at) } : {}),
+      ...(live ? { live } : {}),
       ...(str(row.species_group) ? { speciesGroup: str(row.species_group) as Product['speciesGroup'] } : {}),
       ...(str(row.accessory_group) ? { accessoryGroup: str(row.accessory_group) as Product['accessoryGroup'] } : {}),
       ...(str(row.brand).trim() ? { brand: str(row.brand).trim() } : {}),
@@ -429,6 +488,7 @@ async function loadCatalog(force = false): Promise<void> {
       }
 
       swapStaticCatalog(mapped.products, mapped.categories);
+      syncCatalogBirds(mapped.products);
       setState({
         products: mapped.products,
         categories: mapped.categories,

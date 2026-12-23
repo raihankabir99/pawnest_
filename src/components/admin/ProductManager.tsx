@@ -34,6 +34,7 @@ import {
   deleteProductImage,
   deleteVariant,
   fetchAdminCatalog,
+  itemTypeForAdmin,
   replaceProductImage,
   reorderProductImages,
   saveCategory,
@@ -50,17 +51,100 @@ import {
   type AdminCategoryRow,
   type AdminImageRow,
   type AdminProductRow,
+  type LivePetInput,
   type ProductInput,
 } from '../../lib/productAdmin';
 import { sortImageRows } from '../../lib/catalogRules.mjs';
-import type { BirdSize } from '../../types';
+import {
+  BIRD_FAMILIES,
+  BIRD_SIZES,
+  BIRD_TEMPERAMENTS,
+  BIRD_TIERS,
+  BIRD_VOCALS,
+  ITEM_TYPES,
+  LIVE_AVAILABILITY,
+  itemTypeFromRow,
+  normaliseItemType,
+  normaliseLiveProfile,
+} from '../../lib/liveCatalogue.mjs';
+import { familyLabels, temperamentLabels, vocalLabels, birdSizeLabels } from '../../data/birds';
+import type { BirdSize, CatalogueItemType } from '../../types';
 
 const field = 'input-field !py-1.5 text-[11.5px]';
 const area = 'input-field min-h-[76px] !py-1.5 text-[11.5px]';
 const smallBtn = 'inline-flex min-h-[30px] items-center justify-center gap-1 rounded-full border border-hairline px-2.5 py-1 text-[10px] font-semibold';
 
+const ITEM_TYPE_LABELS: Record<CatalogueItemType, { en: string; ar: string }> = {
+  product: { en: 'Product / Accessory / Food', ar: 'منتج / إكسسوار / غذاء' },
+  bird: { en: 'Bird', ar: 'طائر' },
+  tortoise: { en: 'Tortoise', ar: 'سلحفاة' },
+  'aquarium-fish': { en: 'Aquarium Fish', ar: 'أسماك الزينة' },
+  'other-live-pet': { en: 'Other Live Pet', ar: 'حيوان أليف آخر' },
+};
+
+const AVAILABILITY_LABELS: Record<string, { en: string; ar: string }> = {
+  available: { en: 'Available', ar: 'متاح' },
+  inquiry: { en: 'Available for inquiry', ar: 'متاح للاستفسار' },
+  'on-hold': { en: 'On hold', ar: 'محجوز مؤقتًا' },
+  'sold-out': { en: 'Sold out', ar: 'غير متوفر' },
+};
+
+function emptyLive(): LivePetInput {
+  return {
+    species: '',
+    family: '',
+    latinName: '',
+    ageLabel: '',
+    size: 'medium',
+    sizeText: '',
+    availability: 'inquiry',
+    vocal: 'moderate',
+    temperament: 'gentle',
+    lifespan: '',
+    origin: '',
+    temperamentNote: '',
+    diet: '',
+    care: '',
+    health: '',
+    minHabitat: '',
+    tier: 'mid',
+    noiseLevel: '3',
+    talkLevel: '3',
+    traits: '',
+  };
+}
+
+function liveFormFromRow(row: AdminProductRow): LivePetInput {
+  const metadata = row.metadata && typeof row.metadata === 'object' ? (row.metadata as Record<string, unknown>) : {};
+  const profile = normaliseLiveProfile(metadata.live);
+  return {
+    species: profile.species ?? '',
+    family: profile.family ?? '',
+    latinName: profile.latinName ?? '',
+    ageLabel: profile.ageLabel ?? '',
+    size: profile.size ?? 'medium',
+    sizeText: profile.sizeText ?? '',
+    availability: profile.availability || 'inquiry',
+    vocal: profile.vocal ?? 'moderate',
+    temperament: profile.temperament ?? 'gentle',
+    lifespan: profile.lifespan ?? '',
+    origin: profile.origin ?? '',
+    temperamentNote: profile.temperamentNote ?? '',
+    diet: profile.diet ?? '',
+    care: profile.care ?? '',
+    health: profile.health ?? '',
+    minHabitat: profile.minHabitat ?? '',
+    tier: profile.tier ?? 'mid',
+    noiseLevel: profile.noiseLevel == null ? '3' : String(profile.noiseLevel),
+    talkLevel: profile.talkLevel == null ? '3' : String(profile.talkLevel),
+    traits: Array.isArray(profile.traits) ? profile.traits.join(', ') : '',
+  };
+}
+
 function emptyForm(categoryId: string): ProductInput {
   return {
+    itemType: 'product',
+    live: emptyLive(),
     id: '',
     sku: '',
     nameEn: '',
@@ -90,6 +174,8 @@ function primaryCategory(productId: string, snap: AdminCatalogSnapshot): string 
 
 function formFromProduct(product: AdminProductRow, snap: AdminCatalogSnapshot): ProductInput {
   return {
+    itemType: itemTypeForAdmin(product),
+    live: liveFormFromRow(product),
     id: product.id,
     sku: product.sku,
     nameEn: product.name_en ?? '',
@@ -203,6 +289,8 @@ export default function ProductManager() {
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<'products' | 'categories'>('products');
   const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<CatalogueItemType | 'all'>('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [form, setForm] = useState<ProductInput | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -263,11 +351,14 @@ export default function ProductManager() {
 
   const visibleProducts = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return products;
-    return products.filter((product) =>
-      `${product.name_en} ${product.name_ar ?? ''} ${product.sku} ${product.id}`.toLowerCase().includes(needle),
-    );
-  }, [products, query]);
+    return products.filter((product) => {
+      const productType = itemTypeFromRow({ product_type: product.product_type, species_group: product.species_group });
+      if (typeFilter !== 'all' && productType !== typeFilter) return false;
+      if (categoryFilter !== 'all' && snap && primaryCategory(product.id, snap) !== categoryFilter) return false;
+      if (!needle) return true;
+      return `${product.name_en} ${product.name_ar ?? ''} ${product.sku} ${product.id}`.toLowerCase().includes(needle);
+    });
+  }, [products, query, typeFilter, categoryFilter, snap]);
 
   const startNew = () => {
     const categoryId = snap?.categories.find((category) => !category.archived_at)?.id ?? 'accessories';
@@ -390,6 +481,7 @@ export default function ProductManager() {
   const savedImages = savedId ? imagesFor(savedId) : [];
   const savedVariants = savedId ? variantsFor(savedId) : [];
   const savedMode = savedProduct?.inventory_tracking_mode ?? 'product';
+  const savedIsLive = Boolean(form && form.itemType !== 'product');
 
   if (!snap && loading) {
     return (
@@ -405,11 +497,12 @@ export default function ProductManager() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow">Catalogue</p>
-          <h2 className="mt-1 text-[20px] font-bold text-emerald">Products, images &amp; stock</h2>
+          <h2 className="mt-1 text-[20px] font-bold text-emerald">Catalogue manager</h2>
           <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-            Create products, manage categories and images, choose product-level or variant-level stock, and
-            change stock only through the approved inventory functions. Published products appear on the
-            storefront; Gallery images appear only after you approve them.
+            Add and edit every catalogue item in one place: Birds, Tortoises, Aquarium Fish, Other Live Pets and
+            ordinary Products. Published items appear automatically in Shop; Birds also appear on the Birds page,
+            featured items on Home, and the newest items in Latest Arrivals. Stock changes use the approved
+            inventory functions only.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -419,7 +512,7 @@ export default function ProductManager() {
           </button>
           <button type="button" onClick={startNew} className="btn-primary px-4 py-2 text-[11px]">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            New product
+            Add new item
           </button>
         </div>
       </div>
@@ -568,7 +661,7 @@ export default function ProductManager() {
             <div className="rounded-2xl border border-gold/40 bg-white p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-[14px] font-bold text-emerald">
-                  {isNew ? 'New product' : `Edit: ${form.nameEn || form.id}`}
+                  {isNew ? 'New catalogue item' : `Edit: ${form.nameEn || form.id}`}
                 </h3>
                 <button type="button" onClick={closeEditor} className="btn-outline px-3 py-1.5 text-[10.5px]">
                   Close editor
@@ -576,6 +669,35 @@ export default function ProductManager() {
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block sm:col-span-2">
+                  <span className="field-label">Item type *</span>
+                  <select
+                    value={form.itemType}
+                    onChange={(event) => {
+                      const itemType = normaliseItemType(event.target.value);
+                      setForm({
+                        ...form,
+                        itemType,
+                        inventoryMode: itemType === 'product' ? form.inventoryMode : 'product',
+                        speciesGroup: itemType === 'bird' ? 'birds'
+                          : itemType === 'tortoise' ? 'tortoises'
+                            : itemType === 'aquarium-fish' ? 'aquarium-fish'
+                              : itemType === 'other-live-pet' ? 'other-live-pet'
+                                : form.speciesGroup,
+                        accessoryGroup: itemType === 'product' ? form.accessoryGroup : '',
+                      });
+                    }}
+                    className={field}
+                  >
+                    {ITEM_TYPES.map((type) => (
+                      <option key={type} value={type}>{L(ITEM_TYPE_LABELS[type])}</option>
+                    ))}
+                  </select>
+                  <span className="mt-1 block text-[10px] text-stone">
+                    Birds, tortoises, aquarium fish and other live pets are live-pet types. Accessories, food and
+                    habitats stay under Product. Live pets use product-level availability, never size variants.
+                  </span>
+                </label>
                 <label className="block">
                   <span className="field-label">Product ID / URL slug</span>
                   <input
@@ -660,36 +782,45 @@ export default function ProductManager() {
                     <option value="archived">Archived</option>
                   </select>
                 </label>
-                <label className="block">
-                  <span className="field-label">Inventory mode</span>
-                  <select value={form.inventoryMode} onChange={(event) => setForm({ ...form, inventoryMode: event.target.value as ProductInput['inventoryMode'] })} className={field}>
-                    <option value="product">Product-level stock</option>
-                    <option value="variant">Variant-level stock (Size)</option>
-                  </select>
-                  {!isNew && form.inventoryMode !== savedMode && (
-                    <span className="mt-1 block text-[10px] text-terracotta">
-                      Unpublish the product and set stock to zero before switching mode.
-                    </span>
-                  )}
-                </label>
-                <label className="block">
-                  <span className="field-label">Species group (optional)</span>
-                  <select value={form.speciesGroup} onChange={(event) => setForm({ ...form, speciesGroup: event.target.value })} className={field}>
-                    <option value="">None</option>
-                    <option value="aquarium-fish">Aquarium fish</option>
-                    <option value="tortoises">Tortoises</option>
-                    <option value="accessories">Accessories</option>
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="field-label">Accessory group (optional)</span>
-                  <select value={form.accessoryGroup} onChange={(event) => setForm({ ...form, accessoryGroup: event.target.value })} className={field}>
-                    <option value="">None</option>
-                    <option value="birds">Birds</option>
-                    <option value="aquarium">Aquarium</option>
-                    <option value="tortoises">Tortoises</option>
-                  </select>
-                </label>
+                {form.itemType === 'product' ? (
+                  <>
+                    <label className="block">
+                      <span className="field-label">Inventory mode</span>
+                      <select value={form.inventoryMode} onChange={(event) => setForm({ ...form, inventoryMode: event.target.value as ProductInput['inventoryMode'] })} className={field}>
+                        <option value="product">Product-level stock</option>
+                        <option value="variant">Variant-level stock (Size)</option>
+                      </select>
+                      {!isNew && form.inventoryMode !== savedMode && (
+                        <span className="mt-1 block text-[10px] text-terracotta">
+                          Unpublish the product and set stock to zero before switching mode.
+                        </span>
+                      )}
+                    </label>
+                    <label className="block">
+                      <span className="field-label">Species group (optional)</span>
+                      <select value={form.speciesGroup} onChange={(event) => setForm({ ...form, speciesGroup: event.target.value })} className={field}>
+                        <option value="">None</option>
+                        <option value="aquarium-fish">Aquarium fish</option>
+                        <option value="tortoises">Tortoises</option>
+                        <option value="accessories">Accessories</option>
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className="field-label">Accessory group (optional)</span>
+                      <select value={form.accessoryGroup} onChange={(event) => setForm({ ...form, accessoryGroup: event.target.value })} className={field}>
+                        <option value="">None</option>
+                        <option value="birds">Birds</option>
+                        <option value="aquarium">Aquarium</option>
+                        <option value="tortoises">Tortoises</option>
+                      </select>
+                    </label>
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-hairline bg-ivory/50 px-3 py-2.5 text-[10.5px] leading-relaxed text-stone sm:col-span-2">
+                    Live pet saved under <strong className="font-semibold text-ink">{L(ITEM_TYPE_LABELS[form.itemType])}</strong>.
+                    Availability uses product-level stock so each animal is one countable item, never a size variant.
+                  </div>
+                )}
                 <div className="flex items-center gap-5 sm:col-span-2">
                   <label className="flex items-center gap-2 text-[11.5px] text-ink">
                     <input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} className="h-4 w-4 accent-emerald" />
@@ -701,6 +832,173 @@ export default function ProductManager() {
                   </label>
                 </div>
               </div>
+
+              {form.itemType !== 'product' && (
+                <div className="mt-4 rounded-2xl border border-hairline bg-ivory/40 p-3 sm:p-4">
+                  <h4 className="text-[12.5px] font-bold text-ink">
+                    Live pet profile — {L(ITEM_TYPE_LABELS[form.itemType])}
+                  </h4>
+                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-stone">
+                    Only fill details you can confirm. Empty fields are not shown as claims.
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {(form.itemType === 'bird' || form.itemType === 'tortoise' || form.itemType === 'aquarium-fish' || form.itemType === 'other-live-pet') && (
+                      <label className="block">
+                        <span className="field-label">{form.itemType === 'bird' ? 'Species / family *' : 'Species / type'}</span>
+                        {form.itemType === 'bird' ? (
+                          <select value={form.live.family} onChange={(event) => setForm({ ...form, live: { ...form.live, family: event.target.value } })} className={field}>
+                            <option value="">Choose a family</option>
+                            {BIRD_FAMILIES.map((family) => (
+                              <option key={family} value={family}>{familyLabels[family as keyof typeof familyLabels]?.en ?? family}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input value={form.live.species} onChange={(event) => setForm({ ...form, live: { ...form.live, species: event.target.value } })} className={field} placeholder={form.itemType === 'tortoise' ? 'e.g. Greek tortoise' : form.itemType === 'aquarium-fish' ? 'e.g. Guppy' : 'e.g. Rabbit'} />
+                        )}
+                      </label>
+                    )}
+
+                    {form.itemType === 'bird' && (
+                      <>
+                        <label className="block">
+                          <span className="field-label">Scientific / Latin name (optional)</span>
+                          <input dir="ltr" value={form.live.latinName} onChange={(event) => setForm({ ...form, live: { ...form.live, latinName: event.target.value } })} className={field} />
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Size</span>
+                          <select value={form.live.size} onChange={(event) => setForm({ ...form, live: { ...form.live, size: event.target.value } })} className={field}>
+                            {BIRD_SIZES.map((size) => (
+                              <option key={size} value={size}>{birdSizeLabels[size as keyof typeof birdSizeLabels]?.en ?? size}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Age or age range (if supplied)</span>
+                          <input value={form.live.ageLabel} onChange={(event) => setForm({ ...form, live: { ...form.live, ageLabel: event.target.value } })} className={field} placeholder="e.g. 2 years" />
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Temperament</span>
+                          <select value={form.live.temperament} onChange={(event) => setForm({ ...form, live: { ...form.live, temperament: event.target.value } })} className={field}>
+                            {BIRD_TEMPERAMENTS.map((value) => (
+                              <option key={value} value={value}>{temperamentLabels[value as keyof typeof temperamentLabels]?.en ?? value}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Vocal ability</span>
+                          <select value={form.live.vocal} onChange={(event) => setForm({ ...form, live: { ...form.live, vocal: event.target.value } })} className={field}>
+                            {BIRD_VOCALS.map((value) => (
+                              <option key={value} value={value}>{vocalLabels[value as keyof typeof vocalLabels]?.en ?? value}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Lifespan (optional)</span>
+                          <input value={form.live.lifespan} onChange={(event) => setForm({ ...form, live: { ...form.live, lifespan: event.target.value } })} className={field} placeholder="e.g. 50–60 years" />
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Origin / native range (optional)</span>
+                          <input value={form.live.origin} onChange={(event) => setForm({ ...form, live: { ...form.live, origin: event.target.value } })} className={field} />
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Minimum habitat (for matching)</span>
+                          <input value={form.live.minHabitat} onChange={(event) => setForm({ ...form, live: { ...form.live, minHabitat: event.target.value } })} className={field} placeholder="e.g. An 80 cm habitat with daily out-of-cage time" />
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Budget tier (for matching)</span>
+                          <select value={form.live.tier} onChange={(event) => setForm({ ...form, live: { ...form.live, tier: event.target.value } })} className={field}>
+                            {BIRD_TIERS.map((tier) => (
+                              <option key={tier} value={tier}>{tier}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Noise level (1–5, for matching)</span>
+                          <select value={form.live.noiseLevel} onChange={(event) => setForm({ ...form, live: { ...form.live, noiseLevel: event.target.value } })} className={field}>
+                            {['1', '2', '3', '4', '5'].map((level) => <option key={level} value={level}>{level}</option>)}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Talking level (1–5, for matching)</span>
+                          <select value={form.live.talkLevel} onChange={(event) => setForm({ ...form, live: { ...form.live, talkLevel: event.target.value } })} className={field}>
+                            {['1', '2', '3', '4', '5'].map((level) => <option key={level} value={level}>{level}</option>)}
+                          </select>
+                        </label>
+                        <label className="block sm:col-span-2">
+                          <span className="field-label">Temperament note (optional)</span>
+                          <textarea value={form.live.temperamentNote} onChange={(event) => setForm({ ...form, live: { ...form.live, temperamentNote: event.target.value } })} className={area} />
+                        </label>
+                        <label className="block sm:col-span-2">
+                          <span className="field-label">Diet (optional)</span>
+                          <textarea value={form.live.diet} onChange={(event) => setForm({ ...form, live: { ...form.live, diet: event.target.value } })} className={area} />
+                        </label>
+                        <label className="block sm:col-span-2">
+                          <span className="field-label">Care (optional)</span>
+                          <textarea value={form.live.care} onChange={(event) => setForm({ ...form, live: { ...form.live, care: event.target.value } })} className={area} />
+                        </label>
+                        <label className="block sm:col-span-2">
+                          <span className="field-label">Health notes (optional — only verified facts)</span>
+                          <textarea value={form.live.health} onChange={(event) => setForm({ ...form, live: { ...form.live, health: event.target.value } })} className={area} />
+                        </label>
+                        <label className="block sm:col-span-2">
+                          <span className="field-label">Traits (optional, comma separated)</span>
+                          <input value={form.live.traits} onChange={(event) => setForm({ ...form, live: { ...form.live, traits: event.target.value } })} className={field} />
+                        </label>
+                      </>
+                    )}
+
+                    {form.itemType === 'tortoise' && (
+                      <>
+                        <label className="block">
+                          <span className="field-label">Age or size (if supplied)</span>
+                          <input value={form.live.ageLabel} onChange={(event) => setForm({ ...form, live: { ...form.live, ageLabel: event.target.value } })} className={field} placeholder="e.g. Juvenile · 10 cm" />
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Availability</span>
+                          <select value={form.live.availability} onChange={(event) => setForm({ ...form, live: { ...form.live, availability: event.target.value } })} className={field}>
+                            {LIVE_AVAILABILITY.map((value) => (
+                              <option key={value} value={value}>{L(AVAILABILITY_LABELS[value])}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </>
+                    )}
+
+                    {form.itemType === 'aquarium-fish' && (
+                      <>
+                        <label className="block">
+                          <span className="field-label">Size</span>
+                          <input value={form.live.sizeText} onChange={(event) => setForm({ ...form, live: { ...form.live, sizeText: event.target.value } })} className={field} placeholder="e.g. 4–5 cm" />
+                        </label>
+                        <label className="block">
+                          <span className="field-label">Quantity / batch availability</span>
+                          <select value={form.live.availability} onChange={(event) => setForm({ ...form, live: { ...form.live, availability: event.target.value } })} className={field}>
+                            {LIVE_AVAILABILITY.map((value) => (
+                              <option key={value} value={value}>{L(AVAILABILITY_LABELS[value])}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </>
+                    )}
+
+                    {form.itemType === 'other-live-pet' && (
+                      <label className="block">
+                        <span className="field-label">Availability</span>
+                        <select value={form.live.availability} onChange={(event) => setForm({ ...form, live: { ...form.live, availability: event.target.value } })} className={field}>
+                          {LIVE_AVAILABILITY.map((value) => (
+                            <option key={value} value={value}>{L(AVAILABILITY_LABELS[value])}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                  {form.itemType === 'bird' && (
+                    <p className="mt-2 text-[10px] text-stone">
+                      Birds are inquiry-only. Every Bird appears on the Birds page and in the Shop Birds tab when Published.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button type="button" disabled={busy} onClick={() => void submitProduct()} className="btn-primary px-4 py-2 text-[11px]">
@@ -961,10 +1259,12 @@ export default function ProductManager() {
 
                   <div className="rounded-xl border border-hairline p-3">
                     <h4 className="text-[12.5px] font-bold text-ink">
-                      Stock — {savedMode === 'variant' ? 'variant level' : 'product level'}
+                      {savedIsLive ? 'Availability stock' : 'Stock'} — {savedMode === 'variant' ? 'variant level' : 'product level'}
                     </h4>
                     <p className="mt-0.5 text-[10.5px] text-stone">
-                      Every change uses the approved database stock function and records an immutable movement.
+                      {savedIsLive
+                        ? 'Live pets use product-level availability. Every change uses the approved database stock function and records an immutable movement.'
+                        : 'Every change uses the approved database stock function and records an immutable movement.'}
                     </p>
                     <div className="mt-2 space-y-2">
                       {savedMode === 'variant' ? (
@@ -1010,10 +1310,32 @@ export default function ProductManager() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search products by name, SKU or ID"
-                aria-label="Search products"
+                placeholder="Search items by name, SKU or ID"
+                aria-label="Search catalogue items"
                 className="input-field max-w-xs !py-1.5 text-[11px]"
               />
+              <select
+                value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value as CatalogueItemType | 'all')}
+                aria-label="Filter by item type"
+                className="input-field w-auto !py-1.5 text-[11px]"
+              >
+                <option value="all">All item types</option>
+                {ITEM_TYPES.map((type) => (
+                  <option key={type} value={type}>{L(ITEM_TYPE_LABELS[type])}</option>
+                ))}
+              </select>
+              <select
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                aria-label="Filter by category"
+                className="input-field w-auto !py-1.5 text-[11px]"
+              >
+                <option value="all">All categories</option>
+                {(snap?.categories ?? []).map((category) => (
+                  <option key={category.id} value={category.id}>{category.name_en}</option>
+                ))}
+              </select>
               <span className="text-[10.5px] text-stone">{visibleProducts.length}/{products.length}</span>
             </div>
 
@@ -1021,13 +1343,16 @@ export default function ProductManager() {
               <p className="mt-3 text-[11.5px] text-stone">Loading…</p>
             ) : visibleProducts.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-hairline px-4 py-6 text-center text-[11.5px] leading-relaxed text-stone">
-                No database products yet. The storefront keeps using the shipped catalogue until the first product is
-                published.
+                No catalogue items match these filters. The storefront keeps using the shipped catalogue until the first
+                item is published.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-hairline">
                 {visibleProducts.map((product) => {
                   const image = imagesFor(product.id)[0];
+                  const productType = normaliseItemType(
+                    itemTypeFromRow({ product_type: product.product_type, species_group: product.species_group }),
+                  );
                   const statusTone = product.status === 'active'
                     ? 'bg-emerald-mist text-emerald'
                     : product.status === 'archived'
@@ -1043,6 +1368,7 @@ export default function ProductManager() {
                         <p className="mt-0.5 text-[10px] text-stone" dir="ltr">
                           {product.id} · {product.sku} · SAR {Number(product.regular_price).toFixed(2)} · {product.inventory_tracking_mode === 'variant' ? 'variant stock' : 'product stock'}
                         </p>
+                        <p className="mt-0.5 text-[10px] font-medium text-emerald">{L(ITEM_TYPE_LABELS[productType])}</p>
                       </div>
                       <span className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.1em] ${statusTone}`}>
                         {product.status}

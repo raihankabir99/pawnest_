@@ -73,7 +73,7 @@ function BirdCard({ bird }: { bird: Bird }) {
           <span className="shrink-0 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
             {L(familyLabels[bird.family])}
           </span>
-          <span className="min-w-0 truncate text-[10px] italic text-stone">{bird.latinName}</span>
+          <span className="min-w-0 truncate text-[10px] italic text-stone">{bird.latinName || ''}</span>
         </div>
 
         <h3 className="mt-1.5 text-[14px] font-bold leading-snug text-ink">
@@ -93,10 +93,12 @@ function BirdCard({ bird }: { bird: Bird }) {
             <dt className="text-stone">{t('birdsShowcase.vocal')}</dt>
             <dd className="mt-0.5 font-semibold text-ink">{L(vocalLabels[bird.vocal])}</dd>
           </div>
-          <div>
-            <dt className="text-stone">{t('birdsShowcase.age')}</dt>
-            <dd className="mt-0.5 font-semibold text-ink">{L(bird.ageLabel)}</dd>
-          </div>
+          {bird.ageLabel?.en ? (
+            <div>
+              <dt className="text-stone">{t('birdsShowcase.age')}</dt>
+              <dd className="mt-0.5 font-semibold text-ink">{L(bird.ageLabel)}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-stone">{t('common.priceOnRequest')}</dt>
             <dd className="mt-0.5 font-semibold text-gold-ink">{t('common.availableForInquiry')}</dd>

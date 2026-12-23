@@ -23,6 +23,7 @@ import { pairedProductsForBird } from '../lib/searchCatalog';
 import { waLink, waMessages } from '../lib/whatsapp';
 import { useDismiss } from '../lib/useDismiss';
 import { breadcrumbJsonLd, useDocumentMeta } from '../lib/meta';
+import { useCatalog } from '../lib/catalog';
 import { useTrackView } from '../lib/recentlyViewed';
 import BirdCard from '../components/ui/BirdCard';
 import ProductCard from '../components/ui/ProductCard';
@@ -33,6 +34,7 @@ import RecentlyViewedStrip from '../components/ui/RecentlyViewedStrip';
 import { formatSAR } from '../lib/format';
 
 export default function BirdDetail() {
+  useCatalog();
   const { id = '' } = useParams();
   const bird = birdById(id);
   const { t, L, lang } = useLocale();
@@ -177,7 +179,9 @@ export default function BirdDetail() {
           <div>
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold-ink">
               {L(familyLabels[bird.family])} <span className="text-stone/60" aria-hidden="true">·</span>{' '}
-              <span dir="ltr" className="normal-case italic text-stone">{bird.latinName}</span>
+              {bird.latinName ? (
+                <span dir="ltr" className="normal-case italic text-stone">{bird.latinName}</span>
+              ) : null}
             </p>
             <h1 className="mt-2 text-balance text-[25px] font-bold leading-snug text-ink sm:text-[32px]">
               {birdName}
@@ -270,20 +274,26 @@ export default function BirdDetail() {
             <p className="mt-3 text-[11px] leading-relaxed text-stone">{t('birdPage.inquiryNote')}</p>
 
             <div className="mt-7 space-y-5 border-t border-hairline pt-6">
-              <section>
-                <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.temperamentTitle')}</h2>
-                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.temperamentNote)}</p>
-              </section>
+              {bird.temperamentNote?.en ? (
+                <section>
+                  <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.temperamentTitle')}</h2>
+                  <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.temperamentNote)}</p>
+                </section>
+              ) : null}
 
-              <section>
-                <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.dietTitle')}</h2>
-                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.diet)}</p>
-              </section>
+              {bird.diet?.en ? (
+                <section>
+                  <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.dietTitle')}</h2>
+                  <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.diet)}</p>
+                </section>
+              ) : null}
 
-              <section>
-                <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.careTitle')}</h2>
-                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.care)}</p>
-              </section>
+              {bird.care?.en ? (
+                <section>
+                  <h2 className="text-[13px] font-bold text-emerald">{t('birdPage.careTitle')}</h2>
+                  <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.care)}</p>
+                </section>
+              ) : null}
 
               {meta && (
                 <section className="border-t border-hairline/80 pt-5">
@@ -292,13 +302,15 @@ export default function BirdDetail() {
                 </section>
               )}
 
-              <section className="rounded-2xl border border-gold/35 bg-sand p-4">
-                <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-emerald">
-                  <ShieldCheck className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />
-                  {t('birdPage.healthTitle')}
-                </h2>
-                <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.health)}</p>
-              </section>
+              {bird.health?.en ? (
+                <section className="rounded-2xl border border-gold/35 bg-sand p-4">
+                  <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-emerald">
+                    <ShieldCheck className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />
+                    {t('birdPage.healthTitle')}
+                  </h2>
+                  <p className="mt-1.5 text-[12.5px] leading-[1.85] text-stone">{L(bird.health)}</p>
+                </section>
+              ) : null}
             </div>
 
             <ReviewsSection targetType="bird" targetId={bird.id} />
