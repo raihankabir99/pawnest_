@@ -114,7 +114,7 @@ export default function MascotPreview() {
             <BirdAvatar className="h-full w-full" idPrefix="preview" decorative />
           </span>
         ) : (
-          <span className="mascot-preview-off">Aseel is hidden on the storefront</span>
+          <span className="mascot-preview-off">3D Bird is hidden on the storefront</span>
         )}
       </div>
 
