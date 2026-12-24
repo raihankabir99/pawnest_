@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLocale } from '../../context/LocaleContext';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
@@ -27,6 +27,15 @@ import { products } from '../../data/products';
 import { MASCOT_ASK_EVENT, announceConciergeClosed, signalMascotBehavior } from '../../lib/assistant';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 import BirdAvatar from './BirdAvatar';
+import { AseelBirdProvider } from './aseelBirdFrame';
+
+// The 3D avatar code (and Three.js) loads only when the chat panel opens.
+const AseelHeaderBird = lazy(() =>
+  import('./AseelBird3D').then((module) => ({ default: module.AseelHeaderBird })),
+);
+const AseelMessageBird = lazy(() =>
+  import('./AseelBird3D').then((module) => ({ default: module.AseelMessageBird })),
+);
 import {
   isSiteActive,
   playBirdCall,
@@ -476,6 +485,7 @@ export default function ChatBot() {
     <>
       {/* Panel — opened through the shared GLB/SVG assistant event bus. */}
       {open && (
+        <AseelBirdProvider>
         <section
           id="aseel-panel"
           ref={panelRef}
@@ -497,8 +507,10 @@ export default function ChatBot() {
               aria-hidden="true"
             />
             <div className="relative flex items-center gap-3">
-              <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-gold/40 bg-emerald/80">
-                <BirdAvatar className="h-9 w-9" idPrefix="chat-header-bird" wave />
+              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-emerald/80">
+                <Suspense fallback={<BirdAvatar className="h-10 w-10" idPrefix="chat-header-bird" />}>
+                  <AseelHeaderBird className="h-10 w-10" />
+                </Suspense>
                 <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-emerald-deep bg-[#7FD1A8]" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -561,7 +573,9 @@ export default function ChatBot() {
               >
                 {message.role === 'bot' && (
                   <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-mist">
-                    <BirdAvatar className="h-6 w-6" idPrefix={`chat-message-bird-${message.id}`} decorative />
+                    <Suspense fallback={<BirdAvatar className="h-6 w-6" idPrefix={`chat-message-bird-${message.id}`} decorative />}>
+                      <AseelMessageBird className="h-6 w-6" idPrefix={`chat-message-bird-${message.id}`} />
+                    </Suspense>
                   </span>
                 )}
                 <div
@@ -591,7 +605,9 @@ export default function ChatBot() {
             {thinking && (
               <div className="flex items-end gap-2">
                 <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-mist">
-                  <BirdAvatar className="h-6 w-6" idPrefix="chat-typing-bird" decorative />
+                  <Suspense fallback={<BirdAvatar className="h-6 w-6" idPrefix="chat-typing-bird" decorative />}>
+                    <AseelMessageBird className="h-6 w-6" idPrefix="chat-typing-bird" thinking />
+                  </Suspense>
                 </span>
                 <div className="bot-typing flex items-center gap-1 rounded-2xl rounded-bl-md border border-hairline bg-white px-3.5 py-3">
                   <span />
@@ -773,6 +789,7 @@ export default function ChatBot() {
             </div>
           </div>
         </section>
+        </AseelBirdProvider>
       )}
     </>
   );

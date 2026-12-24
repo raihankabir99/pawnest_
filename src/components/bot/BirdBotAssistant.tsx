@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 import { useLocation } from 'react-router-dom';
 
 import type { AnimationAction, AnimationMixer, Group, Material, Texture, WebGLRenderer } from 'three';
+import { loadBirdbotGltf } from '../../lib/birdbotModel';
 import {
   ANIMATION_PRIORITY,
   bubbleClip,
@@ -231,6 +232,12 @@ export default function BirdBotAssistant() {
     const onAsk = (): void => {
       chatOpenRef.current = true;
       setChatOpen(true);
+      // Park the floating renderer while the chat is open; the chat header
+      // shows the same bird. Closing the chat resumes this loop below.
+      if (animationFrameRef.current !== null) {
+        window.cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
       // Keep the greeting bubble lifecycle independent from the chat panel.
       // The launcher is hidden while the existing chat panel is open.
       // Keep the animation mixer alive for chat-state signals; the launcher is
@@ -1503,11 +1510,13 @@ export default function BirdBotAssistant() {
     const start = window.setTimeout(() => {
       void (async () => {
         try {
-          const [THREE, { GLTFLoader }] = await Promise.all([
-            import('three'),
-            import('three/examples/jsm/loaders/GLTFLoader.js'),
-          ]);
-          if (disposed) return;
+          // Shared cached loader: one GLB download for the launcher and the
+          // Aseel Chat avatar. Three.js and GLTFLoader stay dynamic imports.
+          const { THREE, gltf } = await loadBirdbotGltf();
+          if (disposed) {
+            disposeGltfScene(gltf.scene);
+            return;
+          }
 
           renderer = new THREE.WebGLRenderer({
             canvas,
@@ -1533,11 +1542,6 @@ export default function BirdBotAssistant() {
           fillLight.position.set(3, 0.5, 2);
           scene.add(fillLight);
 
-          const gltf = await new GLTFLoader().loadAsync('/models/birdbot-folded-glide-realistic.glb');
-          if (disposed) {
-            disposeGltfScene(gltf.scene);
-            return;
-          }
           model = gltf.scene;
           const bounds = new THREE.Box3().setFromObject(model);
           const dimensions = bounds.getSize(new THREE.Vector3());
@@ -1863,7 +1867,10 @@ export default function BirdBotAssistant() {
           resize();
 
           const renderFrame = (time: number): void => {
-            if (disposed || document.hidden || !renderer || !mixer || reducedMotionRef.current) return;
+            if (disposed || document.hidden || chatOpenRef.current || !renderer || !mixer || reducedMotionRef.current) {
+              animationFrameRef.current = null;
+              return;
+            }
             animationFrameRef.current = window.requestAnimationFrame(renderFrame);
             if (time - lastFrame < 1000 / 24) return;
             const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.1) : 1 / 24;
@@ -1891,7 +1898,9 @@ export default function BirdBotAssistant() {
           renderer.render(scene, camera);
           setThreeFailed(false);
           setThreeReady(true);
-          if (!reducedMotionRef.current) animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+          if (!reducedMotionRef.current && !chatOpenRef.current) {
+            animationFrameRef.current = window.requestAnimationFrame(renderFrame);
+          }
 
           motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
           const onMotionChange = (event: MediaQueryListEvent): void => {
@@ -1918,7 +1927,7 @@ export default function BirdBotAssistant() {
             if (document.hidden || reducedMotionRef.current) {
               if (animationFrameRef.current !== null) window.cancelAnimationFrame(animationFrameRef.current);
               animationFrameRef.current = null;
-            } else if (animationFrameRef.current === null) {
+            } else if (animationFrameRef.current === null && !chatOpenRef.current) {
               lastFrame = 0;
               animationFrameRef.current = window.requestAnimationFrame(renderFrame);
             }

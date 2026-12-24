@@ -432,6 +432,21 @@ input[type='range'].range-gold::-moz-range-thumb {
   animation: bot-bob 3.8s ease-in-out infinite;
 }
 
+/* Aseel Chat typing avatar: a small lift on the cached 3D still. */
+@keyframes aseel-bird-think {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+.aseel-bird-thinking {
+  animation: aseel-bird-think 1.6s ease-in-out infinite;
+}
+
 @keyframes bot-wing-flap {
   0%,
   100% {
@@ -909,6 +924,7 @@ input[type='range'].range-gold::-moz-range-thumb {
   .mascot-preview-bird,
   .mascot-bubble,
   .bot-bird-bob,
+  .aseel-bird-thinking,
   .bot-wing,
   .bot-head,
   .bot-tail,

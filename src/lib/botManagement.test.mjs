@@ -153,8 +153,12 @@ test('Aseel Bot features and 3D Bird publishing/GLB assets remain intact', () =>
   assert.ok(existsSync(join(root, 'public/models/birdbot-folded-glide-realistic.glb')));
   assert.ok(existsSync(join(root, 'public/models/birdbot.glb')));
   const assistant = read('src/components/bot/BirdBotAssistant.tsx');
-  assert.match(assistant, /birdbot-folded-glide-realistic\.glb/);
-  assert.match(assistant, /GLTFLoader/);
+  // The launcher and the Aseel Chat avatar share one cached loader module,
+  // which names the approved realistic GLB and imports GLTFLoader on demand.
+  assert.match(assistant, /loadBirdbotGltf/);
+  const modelLoader = read('src/lib/birdbotModel.ts');
+  assert.match(modelLoader, /birdbot-folded-glide-realistic\.glb/);
+  assert.match(modelLoader, /GLTFLoader/);
 });
 
 test('unified Bot tabs use responsive classes for small screens', () => {
