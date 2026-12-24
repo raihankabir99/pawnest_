@@ -9,14 +9,17 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
+import { nextAutoplayIndex, shouldAutoplayRun } from '../../lib/carouselConfig.mjs';
 
 export type CarouselLayoutMode =
   | 'category-4'
+  | 'carousel-4'
   | 'grid-4-md-3'
   | 'grid-4'
   | 'cabinet-3'
+  | 'carousel-3'
   | 'grid-3'
   | 'spotlight-2'
   | 'offers-2-3';
@@ -27,53 +30,59 @@ export interface ResponsiveCarouselProps {
   mode: CarouselLayoutMode;
   className?: string;
   trackClassName?: string;
-  /** Optional autoplay interval (ms). Only activates when the track actually overflows horizontally. */
-  autoplayIntervalMs?: number;
-  /** Show pagination dots when horizontally scrollable and slide count > 1. */
+  /** Optional autoplay interval (ms) from CAROUSEL_AUTOPLAY_MS. Null/undefined = manual only. */
+  autoplayIntervalMs?: number | null;
+  /** Show refined pill indicators when horizontally scrollable and slide count > 1. */
   showDots?: boolean;
-  /** Show prev/next buttons when horizontally scrollable. */
+  /** Show Previous/Next circular buttons when horizontally scrollable. */
   showArrows?: boolean;
   /** Use light controls for dark emerald sections. */
   tone?: 'light' | 'dark';
-  /** Maximum dots before hiding dots to avoid excessive indicators. */
+  /** Maximum indicators before switching to a subtle counter/omitting excess pills. */
   maxDots?: number;
 }
 
 const LAYOUT_TRACK_CLASSES: Record<CarouselLayoutMode, string> = {
-  // Desktop: 4 cols, Tablet (sm): 2x2 grid, Mobile: horizontal carousel (~1.5 cards visible)
+  // Category Bento: Desktop 4-col grid, Tablet 2x2 grid, Mobile horizontal swipe (~1.5 cards)
   'category-4':
     'flex gap-3.5 overflow-x-auto snap-x snap-mandatory hide-scrollbar sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4',
-  // Desktop: 4 cols, Tablet: 2 cols (sm) / 3 cols (md), Mobile: 1 main + partial next preview
+  // Featured Products: Desktop 4-card carousel, Tablet 2-3 card carousel, Mobile 1 full + 15-20% preview
+  'carousel-4':
+    'flex gap-3.5 overflow-x-auto snap-x snap-mandatory hide-scrollbar sm:gap-4',
+  // Legacy responsive grid-or-carousel helpers
   'grid-4-md-3':
     'flex gap-3.5 overflow-x-auto snap-x snap-mandatory hide-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible md:grid-cols-3 lg:grid-cols-4',
-  // Desktop: 4 cols, Tablet: 2 cols, Mobile: 1 main + partial next preview
   'grid-4':
     'flex gap-3.5 overflow-x-auto snap-x snap-mandatory hide-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible lg:grid-cols-4',
-  // Desktop: 3 cols, Tablet: 2-column horizontal carousel, Mobile: 1 main + partial next preview
+  // Accessories Cabinet: Desktop 3-col grid/carousel, Tablet 2-col carousel, Mobile 1 full + preview
   'cabinet-3':
     'flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible',
-  // Desktop: 3 cols, Tablet: 2 cols, Mobile: 1 main + partial next preview
+  // Birds & Habitat Showcases: Desktop 3-card carousel, Tablet 2-card carousel, Mobile 1 full + preview
+  'carousel-3':
+    'flex gap-3.5 overflow-x-auto snap-x snap-mandatory hide-scrollbar sm:gap-4',
   'grid-3':
     'flex gap-3.5 overflow-x-auto snap-x snap-mandatory hide-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible lg:grid-cols-3',
-  // Nutrition Spotlight: Desktop/sm 2 compact cards, Mobile: horizontal carousel (1 main + preview)
+  // Nutrition Spotlight: Desktop/sm 2 compact cards, Mobile horizontal swipe
   'spotlight-2':
     'flex gap-3.5 overflow-x-auto snap-x snap-mandatory hide-scrollbar sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible',
-  // Offers: Desktop 2-3 grid depending on count, Mobile: horizontal carousel
+  // Offers: Desktop 2-3 cards, Mobile horizontal swipe
   'offers-2-3':
     'flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar md:grid md:overflow-visible',
 };
 
 const LAYOUT_ITEM_CLASSES: Record<CarouselLayoutMode, string> = {
-  // ~1.5 cards visible on mobile (64% width + gap fits ~1.5 cleanly on 360px-430px)
   'category-4': 'w-[66%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0',
-  // 1 main card + clear partial next preview on mobile (~80-82%)
-  'grid-4-md-3': 'w-[80%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 flex flex-col',
-  'grid-4': 'w-[80%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 flex flex-col',
-  // Mobile: 82% (1 + preview), Tablet (sm..lg-1): ~47% (2-col carousel), Desktop (lg+): grid cell
-  'cabinet-3': 'w-[82%] shrink-0 snap-start sm:w-[48%] lg:w-auto lg:shrink min-w-0 flex flex-col',
+  // 80-82% shows 1 full card + ~15-20% next-card preview on 360px-430px mobile
+  'carousel-4':
+    'w-[81%] shrink-0 snap-start sm:w-[calc((100%-1rem)/2)] md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] min-w-0 flex flex-col',
+  'grid-4-md-3': 'w-[81%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 flex flex-col',
+  'grid-4': 'w-[81%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 flex flex-col',
+  'cabinet-3': 'w-[82%] shrink-0 snap-start sm:w-[calc((100%-1rem)/2)] lg:w-auto lg:shrink min-w-0 flex flex-col',
+  'carousel-3':
+    'w-[82%] shrink-0 snap-start sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] min-w-0 flex flex-col',
   'grid-3': 'w-[82%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 flex flex-col',
-  'spotlight-2': 'w-[78%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 flex flex-col',
-  'offers-2-3': 'w-[84%] shrink-0 snap-start md:w-auto md:shrink min-w-0 flex flex-col',
+  'spotlight-2': 'w-[79%] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 flex flex-col',
+  'offers-2-3': 'w-[82%] shrink-0 snap-start md:w-auto md:shrink min-w-0 flex flex-col',
 };
 
 function getTrackStep(track: HTMLDivElement): number {
@@ -90,11 +99,11 @@ export default function ResponsiveCarousel({
   mode,
   className = '',
   trackClassName = '',
-  autoplayIntervalMs,
+  autoplayIntervalMs = null,
   showDots = true,
   showArrows = true,
   tone = 'light',
-  maxDots = 6,
+  maxDots = 8,
 }: ResponsiveCarouselProps) {
   const { L, isRTL } = useLocale();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -105,17 +114,21 @@ export default function ResponsiveCarousel({
     startScrollLeft: number;
     moved: boolean;
   }>({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+  // Track programmatic scroll so autoplay itself never triggers sticky `userStopped`.
+  const programmaticScrollRef = useRef(false);
 
   const items = useMemo(() => Children.toArray(children), [children]);
   const count = items.length;
 
   const [isScrollable, setIsScrollable] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [pageCount, setPageCount] = useState(1);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
-  const [isPausedByUser, setIsPausedByUser] = useState(false);
-  const [isInteracting, setIsInteracting] = useState(false);
-  const [isInView, setIsInView] = useState(true);
+  // Sticky per-section stop: once the user manually interacts, autoplay stays off for this session.
+  const [userStopped, setUserStopped] = useState(false);
+  const [isHovering, setIsHovering] = useState(false);
+  const [isInView, setIsInView] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -123,6 +136,10 @@ export default function ResponsiveCarousel({
   const [tabVisible, setTabVisible] = useState(() =>
     typeof document === 'undefined' ? true : document.visibilityState === 'visible',
   );
+
+  const stopAutoplayForSession = useCallback(() => {
+    setUserStopped(true);
+  }, []);
 
   const measure = useCallback(() => {
     const track = trackRef.current;
@@ -132,13 +149,16 @@ export default function ResponsiveCarousel({
     setIsScrollable(scrollable);
     if (!scrollable) {
       setActiveIndex(0);
+      setPageCount(1);
       setCanPrev(false);
       setCanNext(false);
       return;
     }
-    const offset = Math.abs(track.scrollLeft);
     const step = Math.max(1, getTrackStep(track));
-    const idx = Math.min(count - 1, Math.max(0, Math.round(offset / step)));
+    const maxIdx = Math.max(1, Math.round(maxScroll / step));
+    const offset = Math.abs(track.scrollLeft);
+    const idx = Math.min(maxIdx, Math.max(0, Math.round(offset / step)));
+    setPageCount(maxIdx + 1);
     setActiveIndex(idx);
     setCanPrev(offset > 8);
     setCanNext(offset < maxScroll - 8);
@@ -159,10 +179,13 @@ export default function ResponsiveCarousel({
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || typeof IntersectionObserver === 'undefined') return;
+    if (!root || typeof IntersectionObserver === 'undefined') {
+      setIsInView(true);
+      return;
+    }
     const observer = new IntersectionObserver(
-      ([entry]) => setIsInView(Boolean(entry?.isIntersecting)),
-      { threshold: 0.25 },
+      ([entry]) => setIsInView(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.3)),
+      { threshold: [0, 0.3, 0.6] },
     );
     observer.observe(root);
     return () => observer.disconnect();
@@ -172,7 +195,12 @@ export default function ResponsiveCarousel({
     measure();
     const track = trackRef.current;
     if (!track) return;
-    const onScroll = () => measure();
+    const onScroll = () => {
+      measure();
+      if (!programmaticScrollRef.current && dragStateRef.current.moved) {
+        stopAutoplayForSession();
+      }
+    };
     track.addEventListener('scroll', onScroll, { passive: true });
     let resizeObserver: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
@@ -185,81 +213,83 @@ export default function ResponsiveCarousel({
       resizeObserver?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [measure]);
+  }, [measure, stopAutoplayForSession]);
 
-  const scrollToIndex = useCallback(
-    (index: number) => {
+  const scrollToPosition = useCallback(
+    (index: number, isAutoplay = false) => {
       const track = trackRef.current;
       if (!track || count === 0) return;
-      const targetIndex = ((index % count) + count) % count;
-      const step = getTrackStep(track);
+      if (!isAutoplay) stopAutoplayForSession();
       const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-      const distance = Math.min(maxScroll, targetIndex * step);
+      const step = Math.max(1, getTrackStep(track));
+      const maxIdx = Math.max(0, Math.round(maxScroll / step));
+      const clampedIndex = Math.min(maxIdx, Math.max(0, index));
+      const distance = Math.min(maxScroll, clampedIndex * step);
+      programmaticScrollRef.current = true;
       track.scrollTo({
         left: isRTL ? -distance : distance,
         behavior: reducedMotion ? 'auto' : 'smooth',
       });
+      window.setTimeout(() => {
+        programmaticScrollRef.current = false;
+      }, 450);
     },
-    [count, isRTL, reducedMotion],
+    [count, isRTL, reducedMotion, stopAutoplayForSession],
   );
 
-  const stepBy = useCallback(
+  const stepManual = useCallback(
     (delta: number) => {
+      stopAutoplayForSession();
       const track = trackRef.current;
       if (!track) return;
       const step = getTrackStep(track);
-      const offset = Math.abs(track.scrollLeft);
-      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-      if (delta > 0 && offset >= maxScroll - 8) {
-        scrollToIndex(0);
-        return;
-      }
-      if (delta < 0 && offset <= 8) {
-        scrollToIndex(count - 1);
-        return;
-      }
+      programmaticScrollRef.current = true;
       track.scrollBy({
         left: (isRTL ? -1 : 1) * delta * step,
         behavior: reducedMotion ? 'auto' : 'smooth',
       });
+      window.setTimeout(() => {
+        programmaticScrollRef.current = false;
+      }, 450);
     },
-    [count, isRTL, reducedMotion, scrollToIndex],
+    [isRTL, reducedMotion, stopAutoplayForSession],
   );
 
-  const autoplayEnabled =
-    Boolean(autoplayIntervalMs) &&
-    isScrollable &&
-    count > 1 &&
-    !isPausedByUser &&
-    !isInteracting &&
-    !isDragging &&
-    !reducedMotion &&
-    isInView &&
-    tabVisible;
+  const activeAutoplay = shouldAutoplayRun({
+    autoplayMs: autoplayIntervalMs,
+    count,
+    isScrollable,
+    userStopped,
+    reducedMotion,
+    inView: isInView,
+    tabVisible,
+    isHovering: isHovering || isDragging,
+  });
 
   useEffect(() => {
-    if (!autoplayEnabled || !autoplayIntervalMs) return;
-    const delay = Math.max(5000, autoplayIntervalMs);
+    if (!activeAutoplay || !autoplayIntervalMs) return;
     const timer = window.setInterval(() => {
-      stepBy(1);
-    }, delay);
+      const maxIdx = Math.max(0, pageCount - 1);
+      const next = nextAutoplayIndex(activeIndex, maxIdx);
+      scrollToPosition(next, true);
+    }, autoplayIntervalMs);
     return () => window.clearInterval(timer);
-  }, [autoplayEnabled, autoplayIntervalMs, stepBy]);
+  }, [activeAutoplay, autoplayIntervalMs, activeIndex, pageCount, scrollToPosition]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!isScrollable) return;
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      stepBy(isRTL ? -1 : 1);
+      stepManual(isRTL ? -1 : 1);
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      stepBy(isRTL ? 1 : -1);
+      stepManual(isRTL ? 1 : -1);
     } else if (event.key === 'Home') {
       event.preventDefault();
-      scrollToIndex(0);
+      scrollToPosition(0, false);
     } else if (event.key === 'End') {
       event.preventDefault();
-      scrollToIndex(count - 1);
+      scrollToPosition(Math.max(0, pageCount - 1), false);
     }
   };
 
@@ -273,7 +303,6 @@ export default function ResponsiveCarousel({
       startScrollLeft: track.scrollLeft,
       moved: false,
     };
-    setIsInteracting(true);
     setIsDragging(true);
   };
 
@@ -284,6 +313,7 @@ export default function ResponsiveCarousel({
     const deltaX = event.clientX - dragStateRef.current.startX;
     if (Math.abs(deltaX) > 6) {
       dragStateRef.current.moved = true;
+      stopAutoplayForSession();
     }
     track.scrollLeft = dragStateRef.current.startScrollLeft - deltaX;
   };
@@ -292,17 +322,17 @@ export default function ResponsiveCarousel({
     if (!dragStateRef.current.active) return;
     dragStateRef.current.active = false;
     setIsDragging(false);
-    setIsInteracting(false);
-    // Keep moved flag just for the bubbling click event on the same tick.
     window.setTimeout(() => {
       dragStateRef.current.moved = false;
     }, 0);
   };
 
   const dark = tone === 'dark';
-  const controlClasses = dark
-    ? 'border-ivory/25 bg-emerald-deep/80 text-ivory hover:border-gold hover:text-gold-soft disabled:opacity-40'
-    : 'border-hairline bg-white text-emerald hover:border-emerald/45 hover:bg-emerald-mist disabled:opacity-40';
+  const arrowBase =
+    'inline-flex h-9 w-9 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:pointer-events-none disabled:opacity-35';
+  const arrowTheme = dark
+    ? 'border-ivory/25 bg-emerald-deep/90 text-ivory hover:border-gold hover:bg-gold hover:text-emerald-deep'
+    : 'border-hairline bg-white/95 text-emerald hover:border-emerald hover:bg-emerald hover:text-ivory';
 
   const offerGridClass =
     mode === 'offers-2-3'
@@ -313,60 +343,104 @@ export default function ResponsiveCarousel({
           : 'md:grid-cols-1'
       : '';
 
-  const showControls = isScrollable && count > 1 && (showArrows || Boolean(autoplayIntervalMs));
-  const shouldRenderDots = showDots && isScrollable && count > 1 && count <= maxDots;
+  const showControls = isScrollable && count > 1 && showArrows;
+  const shouldRenderDots = showDots && isScrollable && pageCount > 1 && pageCount <= maxDots;
 
   return (
     <div
       ref={rootRef}
-      className={`min-w-0 max-w-full ${className}`}
+      className={`group/carousel relative min-w-0 max-w-full ${className}`}
       role={isScrollable ? 'region' : undefined}
       aria-roledescription={isScrollable ? 'carousel' : undefined}
       aria-label={isScrollable ? ariaLabel : undefined}
-      onMouseEnter={() => setIsInteracting(true)}
+      onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => {
-        setIsInteracting(false);
+        setIsHovering(false);
         endDrag();
       }}
-      onFocus={() => setIsInteracting(true)}
+      onFocus={() => setIsHovering(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
-          setIsInteracting(false);
+          setIsHovering(false);
         }
       }}
-      onTouchStart={() => setIsInteracting(true)}
-      onTouchEnd={() => setIsInteracting(false)}
+      onTouchStart={() => stopAutoplayForSession()}
       onKeyDown={handleKeyDown}
     >
-      <div
-        ref={trackRef}
-        tabIndex={isScrollable ? 0 : undefined}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onClickCapture={(event) => {
-          if (dragStateRef.current.moved) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        }}
-        className={`-my-1 py-1 ${LAYOUT_TRACK_CLASSES[mode]} ${offerGridClass} ${
-          isScrollable ? (isDragging ? 'cursor-grabbing select-none' : 'cursor-grab') : ''
-        } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 rounded-[24px] ${trackClassName}`}
-      >
-        {items.map((child, index) => (
-          <div key={index} className={LAYOUT_ITEM_CLASSES[mode]}>
-            {child}
-          </div>
-        ))}
+      {/* Track container with subtle vertical padding so shadows/focus rings never clip */}
+      <div className="relative min-w-0">
+        {/* Desktop vertically centered edge arrows — never cover card text/prices */}
+        {showControls && (
+          <>
+            <button
+              type="button"
+              onClick={() => stepManual(-1)}
+              disabled={!canPrev}
+              aria-label={L({ en: 'Previous slide', ar: 'الشريحة السابقة' })}
+              className={`hidden lg:inline-flex absolute -start-4 top-1/2 z-20 -translate-y-1/2 ${arrowBase} ${arrowTheme}`}
+            >
+              {isRTL ? (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => stepManual(1)}
+              disabled={!canNext}
+              aria-label={L({ en: 'Next slide', ar: 'الشريحة التالية' })}
+              className={`hidden lg:inline-flex absolute -end-4 top-1/2 z-20 -translate-y-1/2 ${arrowBase} ${arrowTheme}`}
+            >
+              {isRTL ? (
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </>
+        )}
+
+        <div
+          ref={trackRef}
+          tabIndex={isScrollable ? 0 : undefined}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onClickCapture={(event) => {
+            if (dragStateRef.current.moved) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+          style={{ touchAction: isScrollable ? 'pan-x pan-y' : undefined }}
+          className={`-my-1 py-1 ${LAYOUT_TRACK_CLASSES[mode]} ${offerGridClass} ${
+            isScrollable ? (isDragging ? 'cursor-grabbing select-none' : 'cursor-grab') : ''
+          } rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 ${trackClassName}`}
+        >
+          {items.map((child, index) => (
+            <div key={index} className={LAYOUT_ITEM_CLASSES[mode]}>
+              {child}
+            </div>
+          ))}
+        </div>
       </div>
 
-      {(showControls || shouldRenderDots) && (
-        <div className="mt-4 flex items-center justify-between gap-3">
-          {shouldRenderDots ? (
-            <div className="flex items-center gap-1.5" role="group" aria-label={L({ en: 'Slide pagination', ar: 'التنقل بين الشرائح' })}>
-              {items.map((_, index) => {
+      {/* Compact refined indicators + mobile/tablet arrow row (NO pause/play button) */}
+      {(shouldRenderDots || showControls) && (
+        <div
+          className={`mt-4 flex items-center gap-3 ${
+            shouldRenderDots ? 'justify-between lg:justify-center' : 'justify-end lg:hidden'
+          }`}
+        >
+          {shouldRenderDots && (
+            <div
+              className="flex items-center gap-1.5"
+              role="group"
+              aria-label={L({ en: 'Slide pagination', ar: 'التنقل بين الشرائح' })}
+            >
+              {Array.from({ length: pageCount }).map((_, index) => {
                 const active = index === activeIndex;
                 return (
                   <button
@@ -374,76 +448,50 @@ export default function ResponsiveCarousel({
                     type="button"
                     aria-label={L({ en: `Go to slide ${index + 1}`, ar: `الانتقال إلى الشريحة ${index + 1}` })}
                     aria-current={active ? 'true' : undefined}
-                    onClick={() => scrollToIndex(index)}
-                    className={`h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                    onClick={() => scrollToPosition(index, false)}
+                    className={`h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                       active
                         ? dark
                           ? 'w-6 bg-gold'
                           : 'w-6 bg-emerald'
                         : dark
-                          ? 'w-2 bg-ivory/30 hover:bg-ivory/55'
-                          : 'w-2 bg-hairline hover:bg-emerald/45'
+                          ? 'w-1.5 bg-ivory/30 hover:bg-ivory/55'
+                          : 'w-1.5 bg-emerald/20 hover:bg-emerald/45'
                     }`}
                   />
                 );
               })}
             </div>
-          ) : (
-            <span />
           )}
 
           {showControls && (
-            <div className="flex items-center gap-2">
-              {Boolean(autoplayIntervalMs) && !reducedMotion && (
-                <button
-                  type="button"
-                  onClick={() => setIsPausedByUser((prev) => !prev)}
-                  aria-pressed={isPausedByUser}
-                  aria-label={
-                    isPausedByUser
-                      ? L({ en: 'Resume auto-scroll', ar: 'استئناف التمرير التلقائي' })
-                      : L({ en: 'Pause auto-scroll', ar: 'إيقاف التمرير التلقائي' })
-                  }
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${controlClasses}`}
-                >
-                  {isPausedByUser ? (
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              )}
-
-              {showArrows && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => stepBy(-1)}
-                    disabled={!canPrev && !autoplayIntervalMs}
-                    aria-label={L({ en: 'Previous slide', ar: 'الشريحة السابقة' })}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${controlClasses}`}
-                  >
-                    {isRTL ? (
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => stepBy(1)}
-                    disabled={!canNext && !autoplayIntervalMs}
-                    aria-label={L({ en: 'Next slide', ar: 'الشريحة التالية' })}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${controlClasses}`}
-                  >
-                    {isRTL ? (
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </>
-              )}
+            <div className="flex items-center gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => stepManual(-1)}
+                disabled={!canPrev}
+                aria-label={L({ en: 'Previous slide', ar: 'الشريحة السابقة' })}
+                className={`${arrowBase} ${arrowTheme}`}
+              >
+                {isRTL ? (
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => stepManual(1)}
+                disabled={!canNext}
+                aria-label={L({ en: 'Next slide', ar: 'الشريحة التالية' })}
+                className={`${arrowBase} ${arrowTheme}`}
+              >
+                {isRTL ? (
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
           )}
         </div>

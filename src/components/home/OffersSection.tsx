@@ -8,6 +8,7 @@ import { bundleIsVisible, isCampaignExpired } from '../../lib/promotions';
 import { findPromoRule, usePromoRules } from '../../lib/promoCodes';
 import { promoWindow, usageLeft } from '../../lib/promoRules.mjs';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { waLink, waMessages } from '../../lib/whatsapp';
 import Arrow from '../ui/Arrow';
 import ResponsiveCarousel from '../ui/ResponsiveCarousel';
@@ -296,6 +297,7 @@ export default function OffersSection() {
           mode="offers-2-3"
           tone="dark"
           className="mt-8"
+          autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.offersSection}
           ariaLabel={t('offers.title')}
         >
           {bundles.map((bundle) => {

@@ -3,6 +3,7 @@ import { Info, ShieldCheck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { birds } from '../../data/birds';
 import { useCatalog } from '../../lib/catalog';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { selectBirdShowcase } from '../../lib/homepageSelection.mjs';
 import BirdCard from '../ui/BirdCard';
 import ResponsiveCarousel from '../ui/ResponsiveCarousel';
@@ -11,7 +12,11 @@ import SectionHeading from '../ui/SectionHeading';
 export default function BirdsShowcase() {
   useCatalog();
   const { t } = useLocale();
-  const showcase = selectBirdShowcase(birds, 3);
+  const featured = selectBirdShowcase(birds, birds.length);
+  const additional = birds.filter(
+    (bird) => bird && bird.family && !featured.some((item) => item.id === bird.id),
+  );
+  const showcase = [...featured, ...additional].slice(0, 6);
 
   return (
     <section className="relative overflow-hidden bg-emerald py-16 sm:py-20">
@@ -34,9 +39,10 @@ export default function BirdsShowcase() {
         />
 
         <ResponsiveCarousel
-          mode="grid-3"
+          mode="carousel-3"
           tone="dark"
           className="mt-8"
+          autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.birdsShowcase}
           ariaLabel={t('birdsShowcase.title')}
         >
           {showcase.map((bird) => (

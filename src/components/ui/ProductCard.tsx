@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Heart, ShoppingBag, Star } from 'lucide-react';
+import { Check, Eye, Heart, ShoppingBag, Star } from 'lucide-react';
 import type { Product } from '../../types';
 import { categoryLabels } from '../../data/products';
 import { useLocale } from '../../context/LocaleContext';
@@ -99,7 +99,7 @@ function ProductCard({ product }: { product: Product }) {
         </Link>
 
         {(primaryBadge || discount > 0) && (
-          <div className="pointer-events-none absolute start-2.5 top-2.5 z-10 max-w-[calc(100%-5.75rem)] sm:start-3 sm:top-3 sm:max-w-[calc(100%-6.5rem)]">
+          <div className="pointer-events-none absolute start-2.5 top-2.5 z-10 max-w-[calc(100%-3.5rem)] sm:start-3 sm:top-3 sm:max-w-[calc(100%-4rem)]">
             {primaryBadge ? (
               <span className="inline-flex h-6 max-w-full items-center truncate rounded-full bg-emerald/92 px-2.5 text-[9.5px] font-semibold tracking-wide text-ivory shadow-sm backdrop-blur-sm sm:text-[10px]">
                 {L(primaryBadge)}
@@ -112,7 +112,7 @@ function ProductCard({ product }: { product: Product }) {
           </div>
         )}
 
-        <div className="absolute end-2.5 top-2.5 z-10 flex items-center gap-1.5 sm:end-3 sm:top-3">
+        <div className="absolute end-2.5 top-2.5 z-10 flex flex-col items-center gap-1.5 sm:end-3 sm:top-3">
           <button
             type="button"
             onClick={handleToggleWishlist}
@@ -126,6 +126,16 @@ function ProductCard({ product }: { product: Product }) {
           >
             <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${saved ? 'fill-terracotta' : ''}`} aria-hidden="true" />
           </button>
+
+          <Link
+            to={`/product/${product.id}`}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`${t('common.viewDetails')}: ${productName}`}
+            title={t('common.viewDetails')}
+            className="relative flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-ivory/92 text-emerald backdrop-blur-sm transition after:absolute after:-inset-1 after:content-[''] hover:border-emerald hover:bg-emerald hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:h-9 sm:w-9"
+          >
+            <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+          </Link>
 
           <button
             type="button"

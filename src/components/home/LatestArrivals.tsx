@@ -1,5 +1,6 @@
 import { useLocale } from '../../context/LocaleContext';
 import { useCatalog } from '../../lib/catalog';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { latestCatalogueItems } from '../../lib/liveCatalogue.mjs';
 import { birdById } from '../../data/birds';
 import BirdCard from '../ui/BirdCard';
@@ -31,7 +32,7 @@ export default function LatestArrivals() {
         <ResponsiveCarousel
           mode="grid-4"
           className="mt-8"
-          autoplayIntervalMs={6500}
+          autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.latestArrivals}
           ariaLabel={t('latest.title')}
         >
           {latest.map((item) => {

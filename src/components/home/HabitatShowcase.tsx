@@ -4,6 +4,7 @@ import { Ruler } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { sizeLabels } from '../../data/products';
 import { useCatalog } from '../../lib/catalog';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { formatSAR } from '../../lib/format';
 import { collectHighlightedProductIds, selectDistinctCategoryProducts } from '../../lib/homepageSelection.mjs';
 import Arrow from '../ui/Arrow';
@@ -16,7 +17,7 @@ export default function HabitatShowcase() {
 
   const curated = useMemo(() => {
     const excludeIds = collectHighlightedProductIds(products, 4, 0);
-    return selectDistinctCategoryProducts(products, 'cages-habitats', excludeIds, 3);
+    return selectDistinctCategoryProducts(products, 'cages-habitats', excludeIds, 6);
   }, [products]);
 
   if (curated.length === 0) return null;
@@ -32,8 +33,9 @@ export default function HabitatShowcase() {
         />
 
         <ResponsiveCarousel
-          mode="grid-3"
+          mode="carousel-3"
           className="mt-8"
+          autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.habitatShowcase}
           ariaLabel={t('habitats.title')}
         >
           {curated.map((product) => (

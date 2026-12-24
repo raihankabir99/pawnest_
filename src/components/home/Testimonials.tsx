@@ -5,6 +5,7 @@ import { useReviews } from '../../context/ReviewsContext';
 import { birdById } from '../../data/birds';
 import { productById } from '../../data/products';
 import { selectApprovedVisitorReviews } from '../../lib/homepageSelection.mjs';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import ResponsiveCarousel from '../ui/ResponsiveCarousel';
 import SectionHeading from '../ui/SectionHeading';
 
@@ -12,7 +13,7 @@ export default function Testimonials() {
   const { t, L } = useLocale();
   const { reviews: visitorReviews } = useReviews();
 
-  const { items: approved, totalCount, averageRating } = selectApprovedVisitorReviews(visitorReviews, 3);
+  const { items: approved, totalCount, averageRating } = selectApprovedVisitorReviews(visitorReviews, 6);
 
   // Never show seeded/fake reviews or fabricated ratings; hide gracefully when none are approved.
   if (approved.length === 0) return null;
@@ -43,8 +44,9 @@ export default function Testimonials() {
         />
 
         <ResponsiveCarousel
-          mode="grid-3"
+          mode="carousel-3"
           className="mt-8"
+          autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.testimonials}
           ariaLabel={t('reviews.title')}
           showDots
           showArrows

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Pause, Play, Sparkles } from 'lucide-react';
+import { MapPin, Sparkles } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
 import Arrow from '../ui/Arrow';
 import ResponsiveImage from '../ui/ResponsiveImage';
@@ -15,7 +16,7 @@ export default function Hero() {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isInteracting, setIsInteracting] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
+  const [userStopped, setUserStopped] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -30,6 +31,7 @@ export default function Hero() {
 
   const goToSlide = (index: number) => {
     if (!hasMultipleSlides) return;
+    setUserStopped(true);
     setActiveIndex((index + slides.length) % slides.length);
   };
 
@@ -79,17 +81,17 @@ export default function Hero() {
   }, []);
 
   useEffect(() => {
-    if (!hasMultipleSlides || !heroCarousel.autoplay || isPaused || isInteracting || reducedMotion || !tabVisible) {
+    if (!hasMultipleSlides || !heroCarousel.autoplay || userStopped || isInteracting || reducedMotion || !tabVisible) {
       return;
     }
 
-    const delay = Math.max(5000, heroCarousel.intervalMs || 6000);
+    const delay = Math.max(5000, heroCarousel.intervalMs || CAROUSEL_AUTOPLAY_MS.hero);
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, delay);
 
     return () => window.clearInterval(timer);
-  }, [hasMultipleSlides, slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, isPaused, isInteracting, reducedMotion, tabVisible]);
+  }, [hasMultipleSlides, slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, userStopped, isInteracting, reducedMotion, tabVisible]);
 
   return (
     <section
@@ -273,25 +275,6 @@ export default function Hero() {
 
           {hasMultipleSlides && (
             <div className="absolute bottom-3.5 end-3.5 z-10 flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/80 p-1.5 backdrop-blur-md">
-              {heroCarousel.autoplay && !reducedMotion && (
-                <button
-                  type="button"
-                  onClick={() => setIsPaused((prev) => !prev)}
-                  aria-pressed={isPaused}
-                  aria-label={
-                    isPaused
-                      ? L({ en: 'Resume banner rotation', ar: 'استئناف تبديل الشرائح' })
-                      : L({ en: 'Pause banner rotation', ar: 'إيقاف تبديل الشرائح' })
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
-                >
-                  {isPaused ? (
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => goToSlide(safeIndex - 1)}
@@ -320,25 +303,6 @@ export default function Hero() {
               {activeSlide ? L(activeSlide.title) : ''}
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
-              {heroCarousel.autoplay && !reducedMotion && (
-                <button
-                  type="button"
-                  onClick={() => setIsPaused((prev) => !prev)}
-                  aria-pressed={isPaused}
-                  aria-label={
-                    isPaused
-                      ? L({ en: 'Resume banner rotation', ar: 'استئناف تبديل الشرائح' })
-                      : L({ en: 'Pause banner rotation', ar: 'إيقاف تبديل الشرائح' })
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
-                >
-                  {isPaused ? (
-                    <Play className="h-3 w-3" aria-hidden="true" />
-                  ) : (
-                    <Pause className="h-3 w-3" aria-hidden="true" />
-                  )}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => goToSlide(safeIndex - 1)}

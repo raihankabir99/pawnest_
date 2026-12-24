@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Feather, Fish, Shell } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import type { AccessoryGroup } from '../../types';
 import Arrow from '../ui/Arrow';
 import ResponsiveCarousel from '../ui/ResponsiveCarousel';
@@ -87,7 +88,7 @@ export default function AccessoriesCabinet() {
         <div id="accessories-cabinet-title" className="mt-8">
           <ResponsiveCarousel
             mode="cabinet-3"
-            autoplayIntervalMs={6000}
+            autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.accessoriesCabinet}
             ariaLabel={L({ en: 'Accessories Cabinet', ar: 'خزانة الإكسسوارات لكل نوع' })}
           >
             {SHELVES.map((shelf) => {

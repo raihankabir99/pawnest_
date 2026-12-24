@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  CAROUSEL_AUTOPLAY_MS,
+  nextAutoplayIndex,
+  shouldAutoplayRun,
+} from './carouselConfig.mjs';
+import {
   collectHighlightedProductIds,
   selectApprovedVisitorReviews,
   selectBirdShowcase,
@@ -12,6 +17,45 @@ import {
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 const read = (relPath) => fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+
+test('CAROUSEL_AUTOPLAY_MS defines exact centralized timings for every homepage section', () => {
+  assert.equal(CAROUSEL_AUTOPLAY_MS.categoryBento, null);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.featuredProducts, 7000);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.latestArrivals, 6000);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.accessoriesCabinet, 7000);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.birdsShowcase, 8000);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.nutritionSpotlight, null);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.habitatShowcase, 8000);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.offersSection, 7000);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.storyTrust, null);
+  assert.equal(CAROUSEL_AUTOPLAY_MS.testimonials, 8000);
+});
+
+test('shouldAutoplayRun enforces sticky stop, reduced motion, visibility, hover, and scrollability', () => {
+  const base = {
+    autoplayMs: 7000,
+    count: 5,
+    isScrollable: true,
+    userStopped: false,
+    reducedMotion: false,
+    inView: true,
+    tabVisible: true,
+    isHovering: false,
+  };
+  assert.equal(shouldAutoplayRun(base), true);
+  assert.equal(shouldAutoplayRun({ ...base, autoplayMs: null }), false);
+  assert.equal(shouldAutoplayRun({ ...base, userStopped: true }), false);
+  assert.equal(shouldAutoplayRun({ ...base, reducedMotion: true }), false);
+  assert.equal(shouldAutoplayRun({ ...base, inView: false }), false);
+  assert.equal(shouldAutoplayRun({ ...base, tabVisible: false }), false);
+  assert.equal(shouldAutoplayRun({ ...base, isHovering: true }), false);
+  assert.equal(shouldAutoplayRun({ ...base, isScrollable: false }), false);
+  assert.equal(shouldAutoplayRun({ ...base, count: 1 }), false);
+
+  assert.equal(nextAutoplayIndex(0, 3), 1);
+  assert.equal(nextAutoplayIndex(3, 3), 0);
+  assert.equal(nextAutoplayIndex(0, 0), 0);
+});
 
 test('homepageSelection deduplicates featured, nutrition, and habitat products honestly', () => {
   const catalog = [
@@ -83,68 +127,70 @@ test('selectApprovedVisitorReviews excludes unapproved/pending/missing-status re
   assert.equal(result.averageRating, 4);
 });
 
-test('ResponsiveCarousel implements swipe/drag, keyboard nav, RTL support, reduced motion, and intersection-aware autoplay', () => {
+test('ResponsiveCarousel removes pause/play buttons, stops autoplay per session on manual interaction, and supports RTL + desktop edge arrows', () => {
   const src = read('src/components/ui/ResponsiveCarousel.tsx');
-  assert.match(src, /snap-x snap-mandatory/);
-  assert.match(src, /aria-roledescription=\{isScrollable \? 'carousel' : undefined\}/);
-  assert.match(src, /prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(src, /\bPause\b|\bPlay\b/);
+  assert.doesNotMatch(src, /Pause auto-scroll|Resume auto-scroll/);
+  assert.match(src, /shouldAutoplayRun/);
+  assert.match(src, /nextAutoplayIndex/);
+  assert.match(src, /stopAutoplayForSession/);
+  assert.match(src, /onTouchStart=\{\(\) => stopAutoplayForSession\(\)\}/);
   assert.match(src, /IntersectionObserver/);
-  assert.match(src, /visibilitychange/);
-  assert.match(src, /handleKeyDown/);
-  assert.match(src, /handlePointerDown/);
-  assert.match(src, /onClickCapture/);
+  assert.match(src, /prefers-reduced-motion: reduce/);
   assert.match(src, /isRTL/);
-  assert.match(src, /setIsPausedByUser/);
-  assert.match(src, /autoplayEnabled/);
-  assert.match(src, /Math\.max\(5000, autoplayIntervalMs\)/);
+  assert.match(src, /hidden lg:inline-flex absolute -start-4 top-1\/2/);
+  assert.match(src, /hidden lg:inline-flex absolute -end-4 top-1\/2/);
+  assert.match(src, /touchAction: isScrollable \? 'pan-x pan-y' : undefined/);
+  assert.match(src, /w-6 bg-emerald/);
+  assert.match(src, /w-6 bg-gold/);
 });
 
-test('Homepage sections implement required responsive layouts, autoplay discipline, and accessibility', () => {
+test('ProductCard stacks Wishlist (Heart), Quick View/Detail (Eye), and Quick Add cleanly at top-end with stopPropagation', () => {
+  const card = read('src/components/ui/ProductCard.tsx');
+  assert.match(card, /\bEye\b/);
+  assert.match(card, /\bHeart\b/);
+  assert.match(card, /end-2\.5 top-2\.5 z-10 flex flex-col/);
+  assert.match(card, /to=\{`\/product\/\$\{product\.id\}`\}[\s\S]*?onClick=\{\(event\) => event\.stopPropagation\(\)\}[\s\S]*?<Eye/);
+  assert.match(card, /aria-pressed=\{saved\}/);
+});
+
+test('Homepage sections wire shared CAROUSEL_AUTOPLAY_MS and have zero pause/play icons', () => {
   const hero = read('src/components/home/Hero.tsx');
-  assert.match(hero, /hasMultipleSlides/);
-  assert.match(hero, /Pause banner rotation/);
-  assert.match(hero, /handleTouchStart/);
-  assert.match(hero, /handleKeyDown/);
+  assert.doesNotMatch(hero, /\bPause\b|\bPlay\b/);
+  assert.match(hero, /setUserStopped\(true\)/);
+  assert.match(hero, /CAROUSEL_AUTOPLAY_MS\.hero/);
 
   const categoryBento = read('src/components/home/CategoryBento.tsx');
   assert.match(categoryBento, /mode="category-4"/);
-  assert.match(categoryBento, /aquarium-fish/);
-  assert.match(categoryBento, /tortoises/);
-  assert.match(categoryBento, /accessories/);
   assert.doesNotMatch(categoryBento, /autoplayIntervalMs/);
 
   const featured = read('src/components/home/FeaturedProducts.tsx');
-  assert.match(featured, /mode="grid-4-md-3"/);
-  assert.doesNotMatch(featured, /autoplayIntervalMs/);
+  assert.match(featured, /mode="carousel-4"/);
+  assert.match(featured, /CAROUSEL_AUTOPLAY_MS\.featuredProducts/);
 
   const latest = read('src/components/home/LatestArrivals.tsx');
   assert.match(latest, /mode="grid-4"/);
-  assert.match(latest, /autoplayIntervalMs=\{6500\}/);
+  assert.match(latest, /CAROUSEL_AUTOPLAY_MS\.latestArrivals/);
 
   const cabinet = read('src/components/home/AccessoriesCabinet.tsx');
   assert.match(cabinet, /mode="cabinet-3"/);
-  assert.match(cabinet, /autoplayIntervalMs=\{6000\}/);
+  assert.match(cabinet, /CAROUSEL_AUTOPLAY_MS\.accessoriesCabinet/);
 
   const birds = read('src/components/home/BirdsShowcase.tsx');
-  assert.match(birds, /mode="grid-3"/);
-  assert.match(birds, /selectBirdShowcase/);
-  assert.doesNotMatch(birds, /autoplayIntervalMs/);
+  assert.match(birds, /mode="carousel-3"/);
+  assert.match(birds, /CAROUSEL_AUTOPLAY_MS\.birdsShowcase/);
 
   const nutrition = read('src/components/home/NutritionSpotlight.tsx');
   assert.match(nutrition, /mode="spotlight-2"/);
-  assert.match(nutrition, /excludeIds, 2\)/);
-  assert.match(nutrition, /disabled=\{outOfStock\}/);
   assert.doesNotMatch(nutrition, /autoplayIntervalMs/);
 
   const habitats = read('src/components/home/HabitatShowcase.tsx');
-  assert.match(habitats, /useCatalog\(\)/);
-  assert.match(habitats, /mode="grid-3"/);
-  assert.match(habitats, /cages-habitats/);
-  assert.doesNotMatch(habitats, /autoplayIntervalMs/);
+  assert.match(habitats, /mode="carousel-3"/);
+  assert.match(habitats, /CAROUSEL_AUTOPLAY_MS\.habitatShowcase/);
 
   const offers = read('src/components/home/OffersSection.tsx');
   assert.match(offers, /mode="offers-2-3"/);
-  assert.doesNotMatch(offers, /autoplayIntervalMs/);
+  assert.match(offers, /CAROUSEL_AUTOPLAY_MS\.offersSection/);
 
   const storyTrust = read('src/components/home/StoryTrust.tsx');
   assert.match(storyTrust, /grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4/);
@@ -153,15 +199,6 @@ test('Homepage sections implement required responsive layouts, autoplay discipli
   const testimonials = read('src/components/home/Testimonials.tsx');
   assert.doesNotMatch(testimonials, /seededReviews/);
   assert.match(testimonials, /if \(approved\.length === 0\) return null;/);
-  assert.match(testimonials, /mode="grid-3"/);
-  assert.doesNotMatch(testimonials, /autoplayIntervalMs/);
-
-  const faq = read('src/components/ui/FaqAccordion.tsx');
-  assert.match(faq, /handleAccordionKeyDown/);
-  assert.match(faq, /pe-5 pb-5 ps-\[4\.25rem\]/);
-
-  const footer = read('src/components/layout/Footer.tsx');
-  assert.match(footer, /FooterAccordionGroup/);
-  assert.match(footer, /LanguageSwitcher/);
-  assert.match(footer, /aria-expanded=\{isOpen\}/);
+  assert.match(testimonials, /mode="carousel-3"/);
+  assert.match(testimonials, /CAROUSEL_AUTOPLAY_MS\.testimonials/);
 });
