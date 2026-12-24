@@ -16,8 +16,8 @@
   "license": "UNLICENSED",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && tsc -p tsconfig.api.json --noEmit && vite build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.api.json --noEmit",
     "test": "node --test src/lib/*.test.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "assets:images": "node scripts/generate-images.mjs",

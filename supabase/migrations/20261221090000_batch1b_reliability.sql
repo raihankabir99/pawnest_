@@ -123,42 +123,7 @@ end;
 $$;
 
 /** Minimal order projection returned strictly to the verified guest owner. */
-create or replace function public.guest_order_projection(p_order public.order_drafts)
-returns jsonb
-language sql
-immutable
-set search_path = public
-as $$
-  select jsonb_build_object(
-    'id', p_order.id,
-    'reference_code', p_order.reference_code,
-    'status', p_order.status,
-    'payment_status', coalesce(p_order.payment_status, 'unpaid'),
-    'fulfilment_method', coalesce(p_order.fulfilment_method, 'delivery'),
-    'delivery_zone', p_order.delivery_zone,
-    'delivery_city', p_order.delivery_city,
-    'delivery_area', p_order.delivery_area,
-    'delivery_address', p_order.delivery_address,
-    'pickup_showroom', p_order.pickup_showroom,
-    'pickup_date', p_order.pickup_date,
-    'pickup_time', p_order.pickup_time,
-    'customer_name', p_order.customer_name,
-    'customer_phone', p_order.customer_phone,
-    'notes', p_order.notes,
-    'items_json', coalesce(p_order.items_json, '{}'::jsonb),
-    'price_snapshot', coalesce(p_order.price_snapshot, '[]'::jsonb),
-    'subtotal', p_order.subtotal,
-    'delivery_fee', coalesce(p_order.delivery_fee, 0),
-    'discount_amount', coalesce(p_order.discount_amount, 0),
-    'promo_code', p_order.promo_code,
-    'promo_percent', coalesce(p_order.promo_percent, 0),
-    'eligible_subtotal', coalesce(p_order.eligible_subtotal, 0),
-    'total', coalesce(p_order.total, 0),
-    'version', coalesce(p_order.version, 1),
-    'created_at', p_order.created_at,
-    'updated_at', p_order.updated_at
-  );
-$$;
+
 
 /* ================================================================== *
  * 1. Promo reservation lifetime and active-usage rules
@@ -663,6 +628,43 @@ alter table public.order_drafts drop constraint if exists order_drafts_guest_tok
 alter table public.order_drafts
   add constraint order_drafts_guest_token_hash_format
   check (guest_token_hash is null or guest_token_hash ~ '^[0-9a-f]{64}$');
+
+create or replace function public.guest_order_projection(p_order public.order_drafts)
+returns jsonb
+language sql
+immutable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'id', (p_order).id,
+    'reference_code', (p_order).reference_code,
+    'status', (p_order).status,
+    'payment_status', coalesce((p_order).payment_status, 'unpaid'),
+    'fulfilment_method', coalesce((p_order).fulfilment_method, 'delivery'),
+    'delivery_zone', (p_order).delivery_zone,
+    'delivery_city', (p_order).delivery_city,
+    'delivery_area', (p_order).delivery_area,
+    'delivery_address', (p_order).delivery_address,
+    'pickup_showroom', (p_order).pickup_showroom,
+    'pickup_date', (p_order).pickup_date,
+    'pickup_time', (p_order).pickup_time,
+    'customer_name', (p_order).customer_name,
+    'customer_phone', (p_order).customer_phone,
+    'notes', (p_order).notes,
+    'items_json', coalesce((p_order).items_json, '{}'::jsonb),
+    'price_snapshot', coalesce((p_order).price_snapshot, '[]'::jsonb),
+    'subtotal', (p_order).subtotal,
+    'delivery_fee', coalesce((p_order).delivery_fee, 0),
+    'discount_amount', coalesce((p_order).discount_amount, 0),
+    'promo_code', (p_order).promo_code,
+    'promo_percent', coalesce((p_order).promo_percent, 0),
+    'eligible_subtotal', coalesce((p_order).eligible_subtotal, 0),
+    'total', coalesce((p_order).total, 0),
+    'version', coalesce((p_order).version, 1),
+    'created_at', (p_order).created_at,
+    'updated_at', (p_order).updated_at
+  );
+$$;
 
 create or replace function public.bump_order_version()
 returns trigger

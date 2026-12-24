@@ -15,7 +15,9 @@ import {
   type BotMessage,
 } from '../../lib/botStore';
 import { answerWithAseel, type AseelAction } from '../../lib/aseel';
-import { requestAiPhrasing, useAutomation } from '../../lib/automation';
+import { requestAseelReply, useAutomation } from '../../lib/automation';
+import { classifyDomain, detectLanguage } from '../../lib/aseelPolicy.mjs';
+import { useAseelAiConfig } from '../../lib/storeSettings';
 import { addInquiry } from '../../lib/inquiries';
 import { syncConversation, syncMiss } from '../../lib/cloud';
 import { conciergeHandoff, waLink, waMessages } from '../../lib/whatsapp';
@@ -60,11 +62,13 @@ export default function ChatBot() {
   const { t, L, lang, isRTL } = useLocale();
   const bot = useBotState();
   const { settings } = bot;
+  const globalAi = useAseelAiConfig();
   const automation = useAutomation();
   const [open, setOpen] = useState(false);
   const soundOn = useSoundEnabled();
   const [draft, setDraft] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [errorState, setErrorState] = useState<{ question: string; message: string } | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(() => readBotSession());
   const [messages, setMessages] = useState<BotMessage[]>(() => {
     const session = readBotSession();
@@ -76,10 +80,7 @@ export default function ChatBot() {
       {
         id: 'welcome',
         role: 'bot',
-        text:
-          lang === 'ar'
-            ? 'أهلاً، أنا أصيل — مساعد PawNest. اسألني عن أنواع الطيور أو البيوت أو التوصيل أو زيارة المعرض.'
-            : settings.welcome,
+        text: lang === 'ar' ? globalAi.welcomeAr : globalAi.welcomeEn || settings.welcome,
         at: new Date().toISOString(),
       },
     ];
@@ -94,6 +95,7 @@ export default function ChatBot() {
   const panelRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const inFlightRef = useRef(false);
 
   const hidden = location.pathname.startsWith('/admin');
   const activeConversation = useMemo(
@@ -270,8 +272,11 @@ export default function ChatBot() {
 
   const startNewChat = () => {
     window.clearTimeout(timer.current);
+    inFlightRef.current = false;
     setThinking(false);
+    setErrorState(null);
     setAnswerAction(null);
+    setHandoffLink(null);
     if (conversationId) setConversationResolved(conversationId, true);
     writeBotSession(null);
     setConversationId(null);
@@ -279,19 +284,19 @@ export default function ChatBot() {
       {
         id: `welcome-${Date.now()}`,
         role: 'bot',
-        text:
-          lang === 'ar'
-            ? 'أهلاً، أنا أصيل — مساعد PawNest. اسألني عن أنواع الطيور أو البيوت أو التوصيل أو زيارة المعرض.'
-            : settings.welcome,
+        text: lang === 'ar' ? globalAi.welcomeAr : globalAi.welcomeEn || settings.welcome,
         at: new Date().toISOString(),
       },
     ]);
     inputRef.current?.focus();
   };
 
-  const send = (raw?: string) => {
-    const text = (raw ?? draft).trim();
-    if (!text || thinking) return;
+  const send = (raw?: string, isRetry = false) => {
+    const text = (raw ?? draft).trim().slice(0, globalAi.maxInputChars);
+    if (!text || thinking || inFlightRef.current) return;
+
+    inFlightRef.current = true;
+    setErrorState(null);
 
     const at = new Date().toISOString();
     const visitorMessage: BotMessage = {
@@ -300,7 +305,9 @@ export default function ChatBot() {
       text,
       at,
     };
-    setMessages((prev) => [...prev, visitorMessage]);
+    if (!isRetry) {
+      setMessages((prev) => [...prev, visitorMessage]);
+    }
     setDraft('');
     setThinking(true);
     signalMascotBehavior('Listening');
@@ -312,97 +319,149 @@ export default function ChatBot() {
       activeId = created.id;
       setConversationId(created.id);
     }
-    appendBotMessage(activeId, { role: 'visitor', text });
+    if (!isRetry) {
+      appendBotMessage(activeId, { role: 'visitor', text });
+    }
 
     const conversation = activeId;
-    const history = [...messages, visitorMessage];
+    const history = (isRetry ? messages : [...messages, visitorMessage]).slice(-8);
     const path = `${location.pathname}${location.search}`;
-    syncTranscript(conversation, path);
+    if (!isRetry) syncTranscript(conversation, path);
 
-    // One grounded answer path: showroom record → catalogue → knowledge base →
-    // journal, each with its citation. Medical questions are refused upstream.
-    const grounded = answerWithAseel(text, bot.knowledge, new Date(), {
-      visitSlots: automation.actions.visitSlots,
-      lang,
-    });
+    const detectedLang = detectLanguage(text, lang);
+
+    // 1. Fast client-side UX policy check (server ALWAYS re-enforces independently).
+    const preCheck = classifyDomain(
+      text,
+      history.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+      detectedLang,
+    );
+
+    const grounded = preCheck.allowed
+      ? answerWithAseel(text, bot.knowledge, new Date(), {
+          visitSlots: automation.actions.visitSlots,
+          lang: detectedLang === 'ar' ? 'ar' : 'en',
+        })
+      : null;
 
     timer.current = window.setTimeout(() => {
       void (async () => {
-        let answer = grounded
-          ? grounded.text
-          : lang === 'ar'
-            ? `لست متأكدًا من ذلك، ولن أخمّن. سأوصلك بأخصائي يمكنه الإجابة بشكل صحيح.\n\nيرد الأخصائي خلال يوم عمل في المعرض. يمكنك أيضًا حجز زيارة خاصة في معرض الهفوف.`
-            : `${settings.fallback}\n\n${settings.handoff}`;
-        let phrased = false;
+        try {
+          let answer = '';
+          let sources: string[] = [];
+          let usedAi = false;
+          let refused = false;
+          let aiFailed = false;
 
-        // AI-assisted phrasing is optional and strictly additive: it may only
-        // rephrase a grounded answer, and it is dropped on any doubt — a
-        // refusal, an empty reply, a changed price or a timeout.
-        if (grounded && grounded.source !== 'guard') {
-          const candidate = await requestAiPhrasing({
-            question: text,
-            grounded: grounded.text,
-            source: grounded.source,
-            history: history.slice(-4).map((message) => ({
-              role: message.role,
-              text: message.text,
-            })),
-          });
-          if (candidate) {
-            answer = candidate;
-            phrased = true;
+          if (!preCheck.allowed && preCheck.refusal) {
+            answer = preCheck.refusal;
+            refused = true;
+            sources = ['PawNest policy'];
+          } else {
+            // Keep medical refusals untouched by AI phrasing; for ALL other
+            // in-scope PawNest/pet-care questions (even with NO local KB match),
+            // invoke `/api/aseel-ai` when globally enabled.
+            if (grounded?.source === 'guard') {
+              answer = grounded.text;
+              sources = grounded.citations.map((citation) => citation.label);
+            } else {
+              const aiReply = globalAi.enabled
+                ? await requestAseelReply({
+                    question: text,
+                    lang: detectedLang,
+                    ...(grounded ? { grounded: grounded.text, source: grounded.source } : {}),
+                    sessionId: conversation,
+                    history: history.slice(-6).map((message) => ({
+                      role: message.role,
+                      text: message.text,
+                    })),
+                  })
+                : null;
+
+              if (aiReply?.ok && aiReply.answer) {
+                answer = aiReply.answer;
+                refused = Boolean(aiReply.refused);
+                usedAi = !refused && aiReply.provider !== 'policy-guard';
+                sources = Array.from(
+                  new Set([
+                    ...(grounded?.citations.map((c) => c.label) ?? []),
+                    ...(aiReply.citations ?? []),
+                  ]),
+                );
+              } else if (grounded) {
+                answer = grounded.text;
+                sources = grounded.citations.map((citation) => citation.label);
+              } else {
+                aiFailed = Boolean(globalAi.enabled && aiReply && !aiReply.ok);
+                answer =
+                  detectedLang === 'ar'
+                    ? 'لست متأكدًا من ذلك الآن، ولن أخمّن. سأوصلك بأخصائي باونست عبر واتساب للحصول على إجابة دقيقة.\n\nيمكنك أيضًا المحاولة مرة أخرى.'
+                    : detectedLang === 'bn'
+                      ? 'এই মুহূর্তে নিশ্চিত উত্তর দিতে পারছি না। সঠিক তথ্যের জন্য আমাদের PawNest টিমের সঙ্গে WhatsApp-এ যোগাযোগ করুন অথবা আবার চেষ্টা করুন।'
+                      : `${settings.fallback}\n\n${settings.handoff}`;
+              }
+            }
           }
-        }
 
-        const sources = grounded?.citations.map((citation) => citation.label) ?? [];
-        if (phrased) sources.push('AI-assisted phrasing');
-        const reply: BotMessage = {
-          id: `bot-${Date.now()}`,
-          role: 'bot',
-          text: answer,
-          at: new Date().toISOString(),
-          ...(grounded?.entryId ? { entryId: grounded.entryId } : {}),
-          ...(sources.length > 0 ? { sources } : {}),
-        };
-        setMessages((prev) => [...prev, reply]);
-        signalMascotBehavior('Talk');
-        window.setTimeout(() => signalMascotBehavior('Idle'), 1500);
-        appendBotMessage(conversation, {
-          role: 'bot',
-          text: answer,
-          ...(grounded?.entryId ? { entryId: grounded.entryId } : {}),
-          ...(sources.length > 0 ? { sources } : {}),
-        });
-        setAnswerAction(grounded?.action ?? null);
+          const reply: BotMessage = {
+            id: `bot-${Date.now()}`,
+            role: 'bot',
+            text: answer,
+            at: new Date().toISOString(),
+            ...(grounded?.entryId ? { entryId: grounded.entryId } : {}),
+            ...(sources.length > 0 ? { sources } : {}),
+          };
+          setMessages((prev) => [...prev, reply]);
+          signalMascotBehavior('Talk');
+          window.setTimeout(() => signalMascotBehavior('Idle'), 1500);
+          appendBotMessage(conversation, {
+            role: 'bot',
+            text: answer,
+            ...(grounded?.entryId ? { entryId: grounded.entryId } : {}),
+            ...(sources.length > 0 ? { sources } : {}),
+          });
+          setAnswerAction(!refused ? (grounded?.action ?? null) : null);
 
-        if (!grounded) {
-          // A real handoff instead of a dead end: the question, the recent
-          // messages and the page travel to the specialist in one WhatsApp link.
-          flagHumanHandoff(conversation);
-          if (automation.actions.missLogging) {
-            recordBotMiss(text, path);
-            void syncMiss(text, path);
+          if (aiFailed) {
+            setErrorState({
+              question: text,
+              message:
+                detectedLang === 'ar'
+                  ? 'تعذّر الاتصال بمحرك أصيل مؤقتًا.'
+                  : detectedLang === 'bn'
+                    ? 'Aseel AI-এর সাথে এই মুহূর্তে সংযোগ করা যায়নি।'
+                    : 'Aseel AI could not be reached just now.',
+            });
           }
-          setDraftSaved(false);
-          setHandoffLink({
-            href: waLink(conciergeHandoff(text, handoffTranscript(history, settings.name), path)),
-            path,
-          });
-          track('chat_fallback', { question: text, path });
-        } else {
-          setHandoffLink(null);
-          track('chat_answer', {
-            source: grounded.source,
-            entryId: grounded.entryId ?? null,
-            path,
-          });
+
+          if (!grounded && !usedAi && !refused) {
+            flagHumanHandoff(conversation);
+            if (automation.actions.missLogging) {
+              recordBotMiss(text, path);
+              void syncMiss(text, path);
+            }
+            setDraftSaved(false);
+            setHandoffLink({
+              href: waLink(conciergeHandoff(text, handoffTranscript(history, settings.name), path)),
+              path,
+            });
+            track('chat_fallback', { question: text, path });
+          } else {
+            setHandoffLink(null);
+            track('chat_answer', {
+              source: refused ? 'policy_refusal' : usedAi ? 'aseel_ai' : grounded?.source ?? 'grounded',
+              entryId: grounded?.entryId ?? null,
+              path,
+            });
+          }
+          syncTranscript(conversation, path);
+          if (bot.mascot.sound && bot.mascot.voice) playBirdCall();
+        } finally {
+          inFlightRef.current = false;
+          setThinking(false);
         }
-        syncTranscript(conversation, path);
-        // The reply arrives in Aseel's own voice, once per answer.
-        if (bot.mascot.sound && bot.mascot.voice) playBirdCall();
-        setThinking(false);
       })();
-    }, 720);
+    }, 320);
   };
 
   const showQuickReplies = messages.filter((message) => message.role === 'visitor').length === 0;
@@ -543,6 +602,19 @@ export default function ChatBot() {
               </div>
             )}
 
+            {errorState && !thinking && (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-xl border border-gold/40 bg-sand/70 px-3 py-2 text-[10.5px] text-ink">
+                <span>{errorState.message}</span>
+                <button
+                  type="button"
+                  onClick={() => send(errorState.question, true)}
+                  className="shrink-0 rounded-full border border-emerald/30 bg-white px-2.5 py-1 text-[10px] font-semibold text-emerald transition hover:bg-emerald hover:text-ivory"
+                >
+                  {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
+                </button>
+              </div>
+            )}
+
             {answerAction && !handoffLink && !thinking && (
               <Link
                 to={answerAction.href}
@@ -666,6 +738,7 @@ export default function ChatBot() {
               <input
                 ref={inputRef}
                 value={draft}
+                maxLength={globalAi.maxInputChars}
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder={lang === 'ar' ? 'اسأل عن طائر أو بيت أو زيارة…' : 'Ask about a bird, habitat or visit…'}
                 aria-label={lang === 'ar' ? 'رسالة إلى خدمة العملاء' : 'Message the concierge'}

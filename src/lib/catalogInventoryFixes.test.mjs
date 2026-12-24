@@ -119,19 +119,19 @@ test('historical price snapshot and fulfilment method are protected', () => {
   assert.ok(migration2.includes('and fulfilment_method = v_fulfilment'));
 });
 
-test('staff updates send mutable fields only while insert keeps full fulfilment fields', () => {
+test('staff order writes use RPCs only and create RPC receives full fulfilment fields', () => {
   const functionStart = cloud.indexOf('export async function syncOrderRecord');
   const functionEnd = cloud.indexOf('const SYNCED_KEY', functionStart);
   assert.ok(functionStart > -1 && functionEnd > functionStart);
   const body = cloud.slice(functionStart, functionEnd);
-  const split = body.indexOf('const ensured = ensureDatabaseId(order, uuid);');
-  assert.ok(split > -1);
-  const updateBlock = body.slice(0, split);
-  const insertBlock = body.slice(split);
-  assert.match(updateBlock, /\.update\(orderStaffColumns\(order\)\)/);
+  const updateBlock = body.slice(0, body.indexOf('// A desk-created row'));
+  const createBlock = body.slice(body.indexOf('const insertRow:'), body.indexOf('const createRpc ='));
+  assert.match(updateBlock, /staffOrderApplyRpc\(order, action\)/);
+  assert.doesNotMatch(updateBlock, /\.from\(['"]order_drafts['"]\)\s*\.update/);
   assert.doesNotMatch(updateBlock, /orderFulfilmentColumns/);
-  assert.match(insertBlock, /\.\.\.orderStaffColumns\(order\)/);
-  assert.match(insertBlock, /\.\.\.orderFulfilmentColumns\(order\)/);
+  assert.match(createBlock, /\.\.\.orderStaffColumns\(order\)/);
+  assert.match(createBlock, /\.\.\.orderFulfilmentColumns\(order\)/);
+  assert.match(body, /staffOrderCreateRpc\(order, remoteId, insertRow\)/);
 });
 
 test('legitimate order status transitions stay available in the database', () => {

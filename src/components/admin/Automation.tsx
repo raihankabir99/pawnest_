@@ -1,365 +1,704 @@
-import { useState } from 'react';
-import { CheckCircle2, Lock, Plug, ShieldCheck, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Activity,
+  CheckCircle2,
+  Lock,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import {
   GUARDED_ACTIONS,
   SAFE_ACTION_OPTIONS,
   automationStatus,
-  requestAiPhrasing,
-  updateAutomation,
+  fetchAseelStatus,
+  testAseelConnection,
   useAutomation,
-  validateEndpoint,
+  type AseelStatusResponse,
 } from '../../lib/automation';
+import { saveAseelAiConfig, useAseelAiConfig } from '../../lib/storeSettings';
+import { getStaffRole } from '../../lib/cloud';
+import { canManageStoreSettings } from '../../lib/roles.mjs';
 import { Field, Panel, Pill } from './ui';
 
-const SAMPLE_QUESTION = 'Do you deliver to Khobar?';
-const SAMPLE_GROUNDED =
-  'Yes — we deliver supplies and habitats across Al Ahsa, Dammam, Khobar and Riyadh, with free delivery on larger orders. Live birds are handed over in person or delivered by a member of our team after the visit.';
-
 /**
- * The desk's AI & automation field. It edits non-secret configuration only:
- * mode, endpoint, model and the safe action switches. Guarded actions are
- * listed so the boundary is visible, and are never editable here.
+ * Global Aseel Universal AI & automation control panel.
+ *
+ * Non-secret policy/routing settings are stored globally in Supabase
+ * `public.store_settings` (`settings_json.aseelAi`) and enforced for all
+ * visitors. API keys live strictly in Vercel server environment variables.
  */
 export default function AutomationView() {
-  const config = useAutomation();
-  const status = automationStatus(config);
-  const [form, setForm] = useState({
-    endpoint: config.endpoint,
-    model: config.model,
-    maxReplyChars: config.maxReplyChars,
-    citeSources: config.citeSources,
-  });
-  const [problem, setProblem] = useState('');
-  const [savedAt, setSavedAt] = useState('');
-  const [testing, setTesting] = useState(false);
-  const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
+  const globalAi = useAseelAiConfig();
+  const automation = useAutomation();
+  const status = automationStatus(automation);
 
-  const saveEndpoint = () => {
-    const issue = validateEndpoint(form.endpoint);
-    if (issue) {
-      setProblem(issue);
-      return;
-    }
-    updateAutomation({
-      endpoint: form.endpoint.trim().replace(/\/$/, ''),
-      model: form.model.trim(),
-      maxReplyChars: form.maxReplyChars,
-      citeSources: form.citeSources,
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [roleChecked, setRoleChecked] = useState(false);
+  const [serverStatus, setServerStatus] = useState<AseelStatusResponse | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(false);
+
+  const [form, setForm] = useState({
+    enabled: globalAi.enabled,
+    routingMode: globalAi.routingMode,
+    economicalFirst: globalAi.economicalFirst,
+    allowEscalation: globalAi.allowEscalation,
+    fallbackEnabled: globalAi.fallbackEnabled,
+    providerPriority: globalAi.providerPriority,
+    disabledProviders: globalAi.disabledProviders,
+    preferredProvider: globalAi.preferredProvider,
+    preferredModel: globalAi.preferredModel,
+    maxReplyChars: globalAi.maxReplyChars,
+    maxInputChars: globalAi.maxInputChars,
+    dailyRequestLimit: globalAi.dailyRequestLimit,
+    monthlyRequestLimit: globalAi.monthlyRequestLimit,
+    citeSources: globalAi.citeSources,
+    welcomeEn: globalAi.welcomeEn,
+    welcomeAr: globalAi.welcomeAr,
+    languages: globalAi.languages,
+    safeActions: { ...globalAi.safeActions },
+  });
+
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  useEffect(() => {
+    setForm({
+      enabled: globalAi.enabled,
+      routingMode: globalAi.routingMode,
+      economicalFirst: globalAi.economicalFirst,
+      allowEscalation: globalAi.allowEscalation,
+      fallbackEnabled: globalAi.fallbackEnabled,
+      providerPriority: globalAi.providerPriority,
+      disabledProviders: globalAi.disabledProviders,
+      preferredProvider: globalAi.preferredProvider,
+      preferredModel: globalAi.preferredModel,
+      maxReplyChars: globalAi.maxReplyChars,
+      maxInputChars: globalAi.maxInputChars,
+      dailyRequestLimit: globalAi.dailyRequestLimit,
+      monthlyRequestLimit: globalAi.monthlyRequestLimit,
+      citeSources: globalAi.citeSources,
+      welcomeEn: globalAi.welcomeEn,
+      welcomeAr: globalAi.welcomeAr,
+      languages: globalAi.languages,
+      safeActions: { ...globalAi.safeActions },
     });
-    setProblem('');
-    setSavedAt(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+  }, [globalAi]);
+
+  const refreshStatus = async (discover = false) => {
+    setLoadingStatus(true);
+    const next = await fetchAseelStatus(discover);
+    setServerStatus(next);
+    setLoadingStatus(false);
+  };
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const role = await getStaffRole();
+      if (!active) return;
+      const admin = canManageStoreSettings(role);
+      setIsAdmin(admin);
+      setRoleChecked(true);
+      if (admin) void refreshStatus(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveGlobalSettings = async () => {
+    if (!isAdmin) return;
+    setSaving(true);
+    setSaveMessage(null);
+    const res = await saveAseelAiConfig(form);
+    setSaving(false);
+    if (res.ok && res.synced) {
+      setSaveMessage({
+        ok: true,
+        text: `Published globally to Supabase at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`,
+      });
+    } else {
+      setSaveMessage({
+        ok: false,
+        text: res.error || 'Could not publish settings.',
+      });
+    }
   };
 
   const runTest = async () => {
     setTesting(true);
-    setTest(null);
+    setTestResult(null);
     const started = performance.now();
-    const reply = await requestAiPhrasing({
-      question: SAMPLE_QUESTION,
-      grounded: SAMPLE_GROUNDED,
-      source: 'knowledge',
-    });
+    const reply = await testAseelConnection();
     const ms = Math.round(performance.now() - started);
     setTesting(false);
-    setTest(
-      reply
-        ? {
-            ok: true,
-            message: `Phrased in ${ms} ms — ${reply.length} characters, prices and guardrails intact.`,
-          }
-        : {
-            ok: false,
-            message:
-              'No usable reply — Aseel keeps the grounded answer. Check the endpoint, its CORS headers and the model key on the server.',
-          },
-    );
+    if (reply.ok && reply.answer) {
+      setTestResult({
+        ok: true,
+        message: `OK (${ms} ms) via ${reply.provider ?? 'provider'} / ${reply.model ?? 'model'}${reply.failoverUsed ? ' (failover used)' : ''} — ${reply.answer.length} chars.`,
+      });
+      void refreshStatus(false);
+    } else {
+      setTestResult({
+        ok: false,
+        message: reply.error || 'Connection test failed. Verify provider env vars on Vercel.',
+      });
+    }
   };
+
+  const toggleLang = (code: 'en' | 'ar' | 'bn') => {
+    if (!isAdmin) return;
+    const exists = form.languages.includes(code);
+    if (exists && form.languages.length === 1) return;
+    setForm({
+      ...form,
+      languages: exists
+        ? form.languages.filter((l) => l !== code)
+        : [...form.languages, code],
+    });
+  };
+
+  const toggleProviderDisabled = (providerId: string) => {
+    if (!isAdmin) return;
+    const exists = form.disabledProviders.includes(providerId);
+    setForm({
+      ...form,
+      disabledProviders: exists
+        ? form.disabledProviders.filter((id) => id !== providerId)
+        : [...form.disabledProviders, providerId],
+    });
+  };
+
+  const togglePriority = (providerId: string) => {
+    if (!isAdmin) return;
+    const exists = form.providerPriority.includes(providerId);
+    setForm({
+      ...form,
+      providerPriority: exists
+        ? form.providerPriority.filter((id) => id !== providerId)
+        : [...form.providerPriority, providerId],
+    });
+  };
+
+  const availableModels = serverStatus?.availableModels ?? [];
+  const providers = serverStatus?.providers ?? [];
+  const configuredCount = serverStatus?.configuredProvidersCount ?? 0;
+  const usage = serverStatus?.usage;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-hairline bg-white px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Pill tone={status.effective === 'ai-assisted' ? 'gold' : 'emerald'}>{status.label}</Pill>
+          <Pill tone={form.enabled ? 'emerald' : 'gold'}>
+            {form.enabled ? status.label : 'AI disabled'}
+          </Pill>
+          <Pill tone={configuredCount > 0 ? 'emerald' : 'gold'}>
+            {configuredCount > 0 ? `${configuredCount} provider${configuredCount === 1 ? '' : 's'} active` : 'No active server provider'}
+          </Pill>
           <span className="text-[10.5px] text-stone">
-            {status.effective === 'ai-assisted'
-              ? `Grounded answers, rephrased by ${config.model}.`
-              : 'Answers come from the catalogue, knowledge base and journal.'}
+            Global Supabase settings (`store_settings.aseelAi`).
           </span>
         </div>
-        <a
-          href="#automation-contract"
-          className="text-[10.5px] font-semibold text-emerald underline underline-offset-4"
-        >
-          Endpoint contract
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void refreshStatus(true)}
+            disabled={!isAdmin || loadingStatus}
+            className="btn-outline px-3 py-1.5 text-[10.5px] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3 w-3 ${loadingStatus ? 'animate-spin' : ''}`} aria-hidden="true" />
+            {loadingStatus ? 'Discovering…' : 'Refresh models'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runTest()}
+            disabled={!isAdmin || testing || !form.enabled}
+            className="btn-outline px-3 py-1.5 text-[10.5px] disabled:opacity-50"
+          >
+            <Plug className="h-3 w-3" aria-hidden="true" />
+            {testing ? 'Testing…' : 'Test connection'}
+          </button>
+        </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
-        <Panel
-          title="Conversation mode"
-          description="Grounded means no model call at all — the safest setting for a kiosk."
+      {roleChecked && !isAdmin && (
+        <div role="alert" className="rounded-2xl border border-gold/40 bg-sand/70 px-4 py-3 text-[11px] text-stone">
+          Read-only view: only an authenticated <strong>Admin</strong> account can modify and publish global Aseel AI settings.
+        </div>
+      )}
+
+      {testResult && (
+        <p
+          role="status"
+          className={`rounded-xl border px-4 py-2.5 text-[11px] leading-relaxed ${
+            testResult.ok
+              ? 'border-emerald/25 bg-emerald-mist text-emerald'
+              : 'border-gold/40 bg-sand/70 text-stone'
+          }`}
         >
-          <div className="grid gap-2 p-5 sm:grid-cols-2">
-            {(
-              [
-                {
-                  id: 'grounded' as const,
-                  title: 'Grounded only',
-                  body: 'Aseel answers from the showroom record, the live catalogue, your knowledge base and the care journal. Nothing leaves the browser unless a form is submitted.',
-                },
-                {
-                  id: 'ai-assisted' as const,
-                  title: 'AI-assisted phrasing',
-                  body: 'The same grounded answer is sent to your own endpoint to be rephrased. Facts, prices, the stock caveat and medical refusals are protected and kept.',
-                },
-              ]
-            ).map((option) => {
-              const active = config.mode === option.id;
+          {testResult.message}
+        </p>
+      )}
+
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+        <Panel
+          title="Engine & routing policy"
+          description="Applies globally to all visitors. Aseel enforces PawNest-only domain, promo confidentiality, and privacy rules on the server."
+        >
+          <div className="grid gap-4 p-5 sm:grid-cols-2">
+            <label className="flex items-start justify-between gap-3 rounded-2xl border border-hairline px-4 py-3 sm:col-span-2">
+              <div>
+                <p className="text-[12px] font-bold text-ink">Enable Aseel Universal AI</p>
+                <p className="mt-0.5 text-[10.5px] text-stone">
+                  When off, Aseel replies from local PawNest catalogue, showroom and KB records only.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={form.enabled}
+                disabled={!isAdmin}
+                onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+                className="mt-1 h-4 w-4 accent-emerald"
+              />
+            </label>
+
+            {(['auto', 'manual'] as const).map((mode) => {
+              const active = form.routingMode === mode;
               return (
                 <button
-                  key={option.id}
+                  key={mode}
                   type="button"
+                  disabled={!isAdmin}
                   aria-pressed={active}
-                  onClick={() => updateAutomation({ mode: option.id })}
-                  className={`rounded-2xl border px-4 py-3 text-start transition ${
-                    active
-                      ? 'border-emerald bg-emerald-mist'
-                      : 'border-hairline bg-white hover:border-emerald/40'
+                  onClick={() => setForm({ ...form, routingMode: mode })}
+                  className={`rounded-2xl border px-4 py-3 text-start transition disabled:opacity-60 ${
+                    active ? 'border-emerald bg-emerald-mist' : 'border-hairline bg-white hover:border-emerald/40'
                   }`}
                 >
                   <span className="flex items-center gap-2 text-[12px] font-bold text-ink">
                     {active ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald" aria-hidden="true" />
                     ) : (
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-hairline"
-                        aria-hidden="true"
-                      />
+                      <span className="h-3.5 w-3.5 rounded-full border border-hairline" aria-hidden="true" />
                     )}
-                    {option.title}
+                    {mode === 'auto' ? 'Auto smart routing' : 'Manual preferred model'}
                   </span>
                   <span className="mt-1 block text-[10.5px] leading-relaxed text-stone">
-                    {option.body}
+                    {mode === 'auto'
+                      ? 'Automatically picks an available multilingual model, preferring economical tiers first.'
+                      : 'Tries your chosen provider/model first, with optional failover if unavailable.'}
                   </span>
                 </button>
               );
             })}
+
+            {form.routingMode === 'manual' && (
+              <>
+                <Field label="Preferred provider" hint="Must be configured on Vercel env vars.">
+                  <select
+                    value={form.preferredProvider}
+                    disabled={!isAdmin}
+                    onChange={(e) => setForm({ ...form, preferredProvider: e.target.value, preferredModel: '' })}
+                    className="input-field text-[11.5px]"
+                  >
+                    <option value="">Any configured provider</option>
+                    {providers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} {p.configured ? '(configured)' : '(not set)'}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Preferred model" hint="Only verified non-deprecated models are accepted.">
+                  <select
+                    value={form.preferredModel}
+                    disabled={!isAdmin}
+                    onChange={(e) => setForm({ ...form, preferredModel: e.target.value })}
+                    className="input-field font-mono text-[11px]"
+                  >
+                    <option value="">Automatic choice</option>
+                    {availableModels
+                      .filter((m) => !form.preferredProvider || m.provider === form.preferredProvider)
+                      .map((m) => (
+                        <option key={`${m.provider}:${m.id}`} value={m.id}>
+                          {m.id} ({m.costTier})
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              </>
+            )}
+
+            <div className="space-y-2.5 sm:col-span-2">
+              <label className="flex items-start gap-2 text-[11px] text-ink">
+                <input
+                  type="checkbox"
+                  checked={form.economicalFirst}
+                  disabled={!isAdmin}
+                  onChange={(e) => setForm({ ...form, economicalFirst: e.target.checked })}
+                  className="mt-0.5 h-3.5 w-3.5 accent-emerald"
+                />
+                <span>
+                  <strong>Economical-first routing</strong> — prioritize lower-cost models for everyday questions.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-[11px] text-ink">
+                <input
+                  type="checkbox"
+                  checked={form.allowEscalation}
+                  disabled={!isAdmin}
+                  onChange={(e) => setForm({ ...form, allowEscalation: e.target.checked })}
+                  className="mt-0.5 h-3.5 w-3.5 accent-emerald"
+                />
+                <span>
+                  <strong>Allow complex escalation</strong> — allow standard-tier models for multi-part comparisons when economical-first is off.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-[11px] text-ink">
+                <input
+                  type="checkbox"
+                  checked={form.fallbackEnabled}
+                  disabled={!isAdmin}
+                  onChange={(e) => setForm({ ...form, fallbackEnabled: e.target.checked })}
+                  className="mt-0.5 h-3.5 w-3.5 accent-emerald"
+                />
+                <span>
+                  <strong>Automatic failover</strong> — switch to the next eligible model/provider on rate limits or outages while keeping all policy guards.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-[11px] text-ink">
+                <input
+                  type="checkbox"
+                  checked={form.citeSources}
+                  disabled={!isAdmin}
+                  onChange={(e) => setForm({ ...form, citeSources: e.target.checked })}
+                  className="mt-0.5 h-3.5 w-3.5 accent-emerald"
+                />
+                <span>
+                  <strong>Cite public sources</strong> — reference PawNest catalogue, delivery zones, FAQs or care guides.
+                </span>
+              </label>
+            </div>
           </div>
-          <p className="border-t border-hairline px-5 py-3 text-[10.5px] leading-relaxed text-stone">
-            {status.detail}
-          </p>
         </Panel>
 
-        <Panel title="Safe actions" description="What Aseel may do on its own. All local-first.">
-          <ul className="divide-y divide-hairline">
-            {SAFE_ACTION_OPTIONS.map((option) => {
-              const on = config.actions[option.key];
-              return (
-                <li key={option.key} className="flex items-start justify-between gap-4 px-5 py-3">
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-semibold text-ink">{option.label}</p>
-                    <p className="mt-0.5 text-[10.5px] leading-relaxed text-stone">{option.hint}</p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={on}
-                    aria-label={`${option.label}: ${on ? 'on' : 'off'}`}
-                    onClick={() =>
-                      updateAutomation({
-                        actions: { ...config.actions, [option.key]: !on },
-                      })
-                    }
-                    className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${
-                      on ? 'bg-emerald' : 'bg-hairline'
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                        on ? 'start-[22px]' : 'start-0.5'
-                      }`}
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Panel>
+        <div className="space-y-4">
+          <Panel
+            title="Configured providers"
+            description="Detected from server environment variables only. No secrets are ever shown or stored here."
+          >
+            {providers.length === 0 ? (
+              <p className="px-5 py-4 text-[11px] text-stone">
+                {serverStatus?.error || (isAdmin ? 'Status unavailable — ensure /api/aseel-ai is deployed.' : 'Admin authorization required to view provider status.')}
+              </p>
+            ) : (
+              <ul className="divide-y divide-hairline">
+                {providers.map((provider) => {
+                  const isDisabled = form.disabledProviders.includes(provider.id);
+                  const priorityIndex = form.providerPriority.indexOf(provider.id);
+                  return (
+                    <li key={provider.id} className="space-y-2 px-5 py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-semibold text-ink">{provider.name}</p>
+                          <p className="font-mono text-[9.5px] text-stone">
+                            Env: {provider.envVars.join(', ')}
+                          </p>
+                        </div>
+                        <Pill tone={provider.configured && !isDisabled ? 'emerald' : 'gold'}>
+                          {isDisabled ? 'Disabled' : provider.configured ? 'Configured' : 'Not set'}
+                        </Pill>
+                      </div>
+                      {isAdmin && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleProviderDisabled(provider.id)}
+                            className="rounded-full border border-hairline px-2.5 py-0.5 text-[10px] font-semibold text-stone transition hover:border-emerald hover:text-emerald"
+                          >
+                            {isDisabled ? 'Re-enable' : 'Disable'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => togglePriority(provider.id)}
+                            className="rounded-full border border-hairline px-2.5 py-0.5 text-[10px] font-semibold text-stone transition hover:border-emerald hover:text-emerald"
+                          >
+                            {priorityIndex >= 0 ? `Priority #${priorityIndex + 1} (remove)` : 'Add to priority'}
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel
+            title="Usage & budget status"
+            description="Atomic reservations run per serverless instance. Not a hard distributed spending cap."
+          >
+            <div className="space-y-2 p-5 text-[11px] text-stone">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                  <Activity className="h-3.5 w-3.5 text-emerald" aria-hidden="true" />
+                  Requests today
+                </span>
+                <span className="font-mono text-ink">
+                  {usage ? `${usage.dailyRequests} / ${form.dailyRequestLimit}` : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Requests this month</span>
+                <span className="font-mono text-ink">
+                  {usage ? `${usage.monthlyRequests} / ${form.monthlyRequestLimit}` : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Provider attempts (failed)</span>
+                <span className="font-mono text-ink">
+                  {usage ? `${usage.totalProviderAttempts ?? 0} (${usage.failedAttempts ?? 0})` : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Tokens tracked (day / month)</span>
+                <span className="font-mono text-ink">
+                  {usage ? `${usage.dailyTokens} / ${usage.monthlyTokens}` : '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-hairline pt-2">
+                <span>Estimated cost</span>
+                <span className="text-[10.5px] text-stone">Verify in provider dashboard</span>
+              </div>
+            </div>
+          </Panel>
+        </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
         <Panel
-          title="Endpoint & reply policy"
-          description="A non-secret address of your own AI function. The model key stays on the server."
+          title="Limits, welcome copy & languages"
+          description="Public-safe values delivered to customer browsers via store settings."
         >
           <div className="grid gap-3 p-5 sm:grid-cols-2">
-            <Field
-              label="AI function endpoint"
-              hint="POST, JSON in and JSON out. Leave empty to keep grounded-only answers."
-              className="sm:col-span-2"
-            >
-              <input
-                value={form.endpoint}
-                onChange={(event) => {
-                  setForm({ ...form, endpoint: event.target.value });
-                  setProblem('');
-                }}
-                placeholder="https://<project>.supabase.co/functions/v1/paw-nest-ai"
-                spellCheck={false}
-                dir="ltr"
-                className="input-field font-mono text-[11px]"
-              />
-            </Field>
-            <Field label="Model name" hint="Sent to your function; it decides what to run.">
-              <input
-                value={form.model}
-                onChange={(event) => setForm({ ...form, model: event.target.value })}
-                spellCheck={false}
-                dir="ltr"
-                className="input-field font-mono text-[11px]"
-              />
-            </Field>
-            <Field label="Maximum reply length" hint="Characters. 200–2000.">
+            <Field label="Max reply characters" hint="200–2000">
               <input
                 type="number"
                 min={200}
                 max={2000}
                 step={50}
+                disabled={!isAdmin}
                 value={form.maxReplyChars}
-                onChange={(event) =>
-                  setForm({ ...form, maxReplyChars: Number(event.target.value) })
-                }
+                onChange={(e) => setForm({ ...form, maxReplyChars: Number(e.target.value) })}
                 className="input-field text-[12px]"
               />
             </Field>
-            <label className="flex items-start gap-2 text-[10.5px] leading-relaxed text-stone sm:col-span-2">
+            <Field label="Max input characters" hint="100–1000">
               <input
-                type="checkbox"
-                checked={form.citeSources}
-                onChange={(event) => setForm({ ...form, citeSources: event.target.checked })}
-                className="mt-0.5 h-3.5 w-3.5 accent-emerald"
+                type="number"
+                min={100}
+                max={1000}
+                step={50}
+                disabled={!isAdmin}
+                value={form.maxInputChars}
+                onChange={(e) => setForm({ ...form, maxInputChars: Number(e.target.value) })}
+                className="input-field text-[12px]"
               />
-              Ask the model to keep the citation wording, so the source line under a reply still
-              matches the catalogue, knowledge base or journal entry behind it.
-            </label>
-          </div>
-          {problem && (
-            <p role="alert" className="px-5 pb-2 text-[10.5px] leading-relaxed text-terracotta">
-              {problem}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-3">
-            <span className="text-[10px] text-stone">
-              {savedAt ? `Saved at ${savedAt}` : 'Shown to this browser only until saved.'}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void runTest()}
-                disabled={testing || !config.endpoint}
-                className="btn-outline px-3 py-1.5 text-[10.5px]"
-              >
-                <Plug className="h-3 w-3" aria-hidden="true" />
-                {testing ? 'Testing…' : 'Test saved settings'}
-              </button>
-              <button type="button" onClick={saveEndpoint} className="btn-primary px-4 py-2 text-[11px]">
-                Save endpoint
-              </button>
+            </Field>
+            <Field label="Daily request cap" hint="10–50,000">
+              <input
+                type="number"
+                min={10}
+                max={50000}
+                disabled={!isAdmin}
+                value={form.dailyRequestLimit}
+                onChange={(e) => setForm({ ...form, dailyRequestLimit: Number(e.target.value) })}
+                className="input-field text-[12px]"
+              />
+            </Field>
+            <Field label="Monthly request cap" hint="100–500,000">
+              <input
+                type="number"
+                min={100}
+                max={500000}
+                disabled={!isAdmin}
+                value={form.monthlyRequestLimit}
+                onChange={(e) => setForm({ ...form, monthlyRequestLimit: Number(e.target.value) })}
+                className="input-field text-[12px]"
+              />
+            </Field>
+            <Field label="Public welcome (English)" className="sm:col-span-2">
+              <textarea
+                rows={2}
+                disabled={!isAdmin}
+                value={form.welcomeEn}
+                onChange={(e) => setForm({ ...form, welcomeEn: e.target.value })}
+                className="input-field text-[11.5px]"
+              />
+            </Field>
+            <Field label="Public welcome (Arabic)" className="sm:col-span-2">
+              <textarea
+                rows={2}
+                dir="rtl"
+                disabled={!isAdmin}
+                value={form.welcomeAr}
+                onChange={(e) => setForm({ ...form, welcomeAr: e.target.value })}
+                className="input-field text-[11.5px]"
+              />
+            </Field>
+            <div className="sm:col-span-2">
+              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-stone">
+                Active policy languages
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {(['en', 'ar', 'bn'] as const).map((code) => {
+                  const active = form.languages.includes(code);
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      disabled={!isAdmin}
+                      onClick={() => toggleLang(code)}
+                      className={`rounded-full border px-3 py-1 text-[10.5px] font-semibold uppercase transition ${
+                        active
+                          ? 'border-emerald bg-emerald text-ivory'
+                          : 'border-hairline bg-white text-stone'
+                      }`}
+                    >
+                      {code}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-          {test && (
-            <p
-              role="status"
-              className={`mx-5 mb-4 rounded-xl border px-3 py-2 text-[10.5px] leading-relaxed ${
-                test.ok
-                  ? 'border-emerald/25 bg-emerald-mist text-emerald'
-                  : 'border-gold/40 bg-sand/70 text-stone'
-              }`}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-3">
+            <span className={`text-[10.5px] ${saveMessage?.ok ? 'text-emerald' : 'text-stone'}`}>
+              {saveMessage?.text ||
+                (globalAi.updatedAt
+                  ? `Last published ${new Date(globalAi.updatedAt).toLocaleString('en-GB')}`
+                  : 'Using safe defaults until published by Admin.')}
+            </span>
+            <button
+              type="button"
+              disabled={!isAdmin || saving}
+              onClick={() => void saveGlobalSettings()}
+              className="btn-primary px-4 py-2 text-[11px] disabled:opacity-50"
             >
-              {test.message}
-            </p>
-          )}
+              {saving ? 'Publishing…' : 'Publish global AI settings'}
+            </button>
+          </div>
         </Panel>
 
         <div className="space-y-4">
-          <Panel
-            title="Guarded actions"
-            description="Deliberately not switchable here — they need a staff session on the server."
-          >
+          <Panel title="Safe actions" description="Local-first actions Aseel may prepare for visitors.">
+            <ul className="divide-y divide-hairline">
+              {SAFE_ACTION_OPTIONS.map((option) => {
+                const on = form.safeActions[option.key];
+                return (
+                  <li key={option.key} className="flex items-start justify-between gap-4 px-5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[11.5px] font-semibold text-ink">{option.label}</p>
+                      <p className="mt-0.5 text-[10px] leading-relaxed text-stone">{option.hint}</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      disabled={!isAdmin}
+                      aria-checked={on}
+                      aria-label={`${option.label}: ${on ? 'on' : 'off'}`}
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          safeActions: { ...form.safeActions, [option.key]: !on },
+                        })
+                      }
+                      className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${
+                        on ? 'bg-emerald' : 'bg-hairline'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                          on ? 'start-[22px]' : 'start-0.5'
+                        }`}
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+
+          <Panel title="Guarded actions" description="Locked in code and server policy.">
             <ul className="divide-y divide-hairline">
               {GUARDED_ACTIONS.map((action) => (
                 <li key={action.label} className="flex items-start gap-2.5 px-5 py-3">
                   <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone" aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="text-[11.5px] font-semibold text-ink">{action.label}</p>
-                    <p className="mt-0.5 text-[10.5px] leading-relaxed text-stone">{action.reason}</p>
+                    <p className="text-[11px] font-semibold text-ink">{action.label}</p>
+                    <p className="mt-0.5 text-[10px] leading-relaxed text-stone">{action.reason}</p>
                   </div>
                 </li>
               ))}
             </ul>
             <p className="flex items-start gap-2 border-t border-hairline px-5 py-3 text-[10px] leading-relaxed text-stone">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
-              Aseel prepares, a person confirms. WhatsApp stays the customer’s own send, and the desk
-              confirms stock and orders in the chat.
+              Promo codes, private orders, customer PII and API keys are never sent to AI models or exposed here.
             </p>
-          </Panel>
-
-          <Panel
-            title="Where the key lives"
-            description="Never in this browser — not in localStorage, not in the build."
-          >
-            <div className="space-y-2 p-5 text-[10.5px] leading-relaxed text-stone">
-              <p className="flex items-start gap-2">
-                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
-                Put the model key in the endpoint’s own secrets (for Supabase, that is{' '}
-                <code className="font-mono text-[10px] text-emerald">supabase secrets set</code> on
-                the function). This panel only stores the address it is reached at.
-              </p>
-              <p>
-                Anything that looks like a key or token is refused by this field, so a copied URL
-                cannot leak a credential into the kiosk cache.
-              </p>
-            </div>
           </Panel>
         </div>
       </div>
 
-      <Panel
-        title="Endpoint contract"
-        description="Implement this in your function; nothing else is requested from it."
-      >
-        <div id="automation-contract" className="grid gap-3 p-5 text-[10.5px] leading-relaxed text-stone lg:grid-cols-2">
-          <div>
-            <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-stone">
-              Request · POST JSON
-            </p>
-            <pre className="overflow-x-auto rounded-xl bg-ivory p-3 font-mono text-[10px] leading-relaxed text-ink">
-{`{
-  "question": "…",
-  "grounded": "the answer Aseel already trusts",
-  "source": "catalog | knowledge | journal | showroom",
-  "model": "pawnest-aseel",
-  "maxChars": 600,
-  "policy": { "citeSources": true, "keepGuardrails": true },
-  "history": [{ "role": "visitor", "text": "…" }]
-}`}
-            </pre>
+      {availableModels.length > 0 && (
+        <Panel
+          title="Available verified models"
+          description="Only models matching currently configured server providers are listed. Deprecated models are excluded."
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-[11px]">
+              <thead className="border-b border-hairline bg-ivory text-[9.5px] uppercase tracking-[0.12em] text-stone">
+                <tr>
+                  <th className="px-4 py-2.5 text-start">Model</th>
+                  <th className="px-4 py-2.5 text-start">Provider</th>
+                  <th className="px-4 py-2.5 text-start">Tier</th>
+                  <th className="px-4 py-2.5 text-start">Discovery</th>
+                  <th className="px-4 py-2.5 text-start">Languages</th>
+                  <th className="px-4 py-2.5 text-start">Pricing</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {availableModels.map((m) => (
+                  <tr key={`${m.provider}:${m.id}`}>
+                    <td className="px-4 py-2.5 font-mono text-[10.5px] text-ink">{m.id}</td>
+                    <td className="px-4 py-2.5 text-stone">{m.provider}</td>
+                    <td className="px-4 py-2.5">
+                      <Pill tone={m.costTier === 'economical' ? 'emerald' : 'gold'}>{m.costTier}</Pill>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Pill tone={m.liveConfirmed ? 'emerald' : 'gold'}>
+                        {m.liveConfirmed ? 'Live-verified' : 'Unverified'}
+                      </Pill>
+                    </td>
+                    <td className="px-4 py-2.5 uppercase text-stone">{m.supportedLanguages.join(', ')}</td>
+                    <td className="px-4 py-2.5 text-stone">
+                      {m.pricingVerified ? 'Verified' : 'See provider dashboard'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div>
-            <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-stone">
-              Response
-            </p>
-            <pre className="overflow-x-auto rounded-xl bg-ivory p-3 font-mono text-[10px] leading-relaxed text-ink">
-{`{ "answer": "rephrased answer only" }`}
-            </pre>
-            <p className="mt-2">
-              A reply that drops a quoted price, or arrives empty, late or with an error, is
-              discarded — the visitor sees the grounded answer instead. The medical refusal is never
-              sent to the endpoint at all.
-            </p>
-          </div>
-        </div>
-      </Panel>
+          <p className="flex items-start gap-2 border-t border-hairline px-5 py-3 text-[10px] text-stone">
+            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
+            Configure server-only keys in Vercel Environment Variables (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`). Never prefix AI keys with `VITE_`.
+          </p>
+        </Panel>
+      )}
     </div>
   );
 }

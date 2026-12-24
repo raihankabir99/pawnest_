@@ -560,12 +560,17 @@ export async function submitOrderDraft(order: StoredOrder): Promise<SubmissionRe
       }
       const response = call.value as { data?: unknown; error?: { code?: string; message?: string } | null };
       if (response?.error) {
-        if (isMissingFunction(response.error, 'order_draft_submit')) {
-          // Project without the Batch 1B migration: direct insert fallback.
-          return deliver('order_draft', order);
-        }
-        if (response.error.code === 'PGRST202' || response.error.code === '404') {
-          return deliver('order_draft', order);
+        if (isMissingFunction(response.error, 'order_draft_submit') || response.error.code === '404') {
+          // The guest submit RPC is the only authorized insert path.
+          return {
+            transport: 'supabase',
+            ok: false,
+            status: 'rejected',
+            error: 'checkout_service_unavailable',
+            code: 'checkout_service_unavailable',
+            errorKind: 'server',
+            retryable: false,
+          };
         }
         return {
           transport: 'supabase',
