@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Sparkles } from 'lucide-react';
+import { MapPin, Pause, Play, Sparkles } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
 import Arrow from '../ui/Arrow';
 import ResponsiveImage from '../ui/ResponsiveImage';
 
 export default function Hero() {
-  const { t, L } = useLocale();
+  const { t, L, isRTL } = useLocale();
   const { heroCarousel } = useStorefrontConfig();
 
   const visibleSlides = heroCarousel.slides.filter((slide) => slide.visible);
@@ -15,6 +15,8 @@ export default function Hero() {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isInteracting, setIsInteracting] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -24,6 +26,42 @@ export default function Hero() {
 
   const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
   const activeSlide = slides[safeIndex];
+  const hasMultipleSlides = slides.length > 1;
+
+  const goToSlide = (index: number) => {
+    if (!hasMultipleSlides) return;
+    setActiveIndex((index + slides.length) % slides.length);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!hasMultipleSlides) return;
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      goToSlide(safeIndex + (isRTL ? -1 : 1));
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      goToSlide(safeIndex + (isRTL ? 1 : -1));
+    }
+  };
+
+  const handleTouchStart = (event: TouchEvent<HTMLElement>) => {
+    if (!hasMultipleSlides) return;
+    touchStartXRef.current = event.touches[0]?.clientX ?? null;
+    setIsInteracting(true);
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLElement>) => {
+    if (!hasMultipleSlides) return;
+    const startX = touchStartXRef.current;
+    const endX = event.changedTouches[0]?.clientX ?? null;
+    touchStartXRef.current = null;
+    setIsInteracting(false);
+    if (startX === null || endX === null) return;
+    const delta = endX - startX;
+    if (Math.abs(delta) < 48) return;
+    const direction = delta < 0 ? 1 : -1;
+    goToSlide(safeIndex + (isRTL ? -direction : direction));
+  };
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,20 +79,25 @@ export default function Hero() {
   }, []);
 
   useEffect(() => {
-    if (slides.length <= 1 || !heroCarousel.autoplay || isInteracting || reducedMotion || !tabVisible) {
+    if (!hasMultipleSlides || !heroCarousel.autoplay || isPaused || isInteracting || reducedMotion || !tabVisible) {
       return;
     }
 
-    const delay = Math.max(3000, heroCarousel.intervalMs || 5500);
+    const delay = Math.max(5000, heroCarousel.intervalMs || 6000);
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, delay);
 
     return () => window.clearInterval(timer);
-  }, [slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, isInteracting, reducedMotion, tabVisible]);
+  }, [hasMultipleSlides, slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, isPaused, isInteracting, reducedMotion, tabVisible]);
 
   return (
-    <section className="relative overflow-hidden bg-ivory">
+    <section
+      className="relative overflow-hidden bg-ivory"
+      onKeyDown={handleKeyDown}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       {/* Mobile borderless background slide with subtle dark scrim for readable contrast */}
       {activeSlide && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden="true">
@@ -211,7 +254,7 @@ export default function Hero() {
               <p className="mt-0.5 text-[10.5px] leading-snug text-stone">
                 {L(activeSlide.specLabel)} · {L(activeSlide.specDetail)}
               </p>
-              <div className="mt-2.5 border-t border-hairline pt-2">
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline pt-2">
                 <Link
                   to={activeSlide.ctaHref || '/shop'}
                   className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1 text-[10px] font-semibold text-gold-soft transition hover:bg-emerald-deep"
@@ -219,10 +262,107 @@ export default function Hero() {
                   <span>{L(activeSlide.ctaLabel)}</span>
                   <Arrow className="h-3 w-3" />
                 </Link>
+                {hasMultipleSlides && (
+                  <span className="text-[10px] font-semibold tabular-nums text-stone" aria-live="polite">
+                    {safeIndex + 1}/{slides.length}
+                  </span>
+                )}
               </div>
             </div>
           )}
+
+          {hasMultipleSlides && (
+            <div className="absolute bottom-3.5 end-3.5 z-10 flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/80 p-1.5 backdrop-blur-md">
+              {heroCarousel.autoplay && !reducedMotion && (
+                <button
+                  type="button"
+                  onClick={() => setIsPaused((prev) => !prev)}
+                  aria-pressed={isPaused}
+                  aria-label={
+                    isPaused
+                      ? L({ en: 'Resume banner rotation', ar: 'استئناف تبديل الشرائح' })
+                      : L({ en: 'Pause banner rotation', ar: 'إيقاف تبديل الشرائح' })
+                  }
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
+                >
+                  {isPaused ? (
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => goToSlide(safeIndex - 1)}
+                aria-label={L({ en: 'Previous banner', ar: 'الشريحة السابقة' })}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
+              >
+                <span className="inline-flex rotate-180">
+                  <Arrow className="h-3.5 w-3.5" />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => goToSlide(safeIndex + 1)}
+                aria-label={L({ en: 'Next banner', ar: 'الشريحة التالية' })}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
+              >
+                <Arrow className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </div>
+
+        {hasMultipleSlides && (
+          <div className="flex items-center justify-between gap-3 border-t border-ivory/15 pt-3 lg:hidden">
+            <span className="truncate text-[11px] font-medium text-ivory/90">
+              {activeSlide ? L(activeSlide.title) : ''}
+            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {heroCarousel.autoplay && !reducedMotion && (
+                <button
+                  type="button"
+                  onClick={() => setIsPaused((prev) => !prev)}
+                  aria-pressed={isPaused}
+                  aria-label={
+                    isPaused
+                      ? L({ en: 'Resume banner rotation', ar: 'استئناف تبديل الشرائح' })
+                      : L({ en: 'Pause banner rotation', ar: 'إيقاف تبديل الشرائح' })
+                  }
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
+                >
+                  {isPaused ? (
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <Pause className="h-3 w-3" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => goToSlide(safeIndex - 1)}
+                aria-label={L({ en: 'Previous banner', ar: 'الشريحة السابقة' })}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
+              >
+                <span className="inline-flex rotate-180">
+                  <Arrow className="h-3 w-3" />
+                </span>
+              </button>
+              <span className="min-w-[28px] text-center text-[10.5px] font-semibold tabular-nums text-gold-soft" aria-live="polite">
+                {safeIndex + 1}/{slides.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => goToSlide(safeIndex + 1)}
+                aria-label={L({ en: 'Next banner', ar: 'الشريحة التالية' })}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
+              >
+                <Arrow className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

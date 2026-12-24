@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   CalendarClock,
   ChevronDown,
@@ -166,6 +166,7 @@ export default function FaqAccordion({ id = 'faq', className = '', headingAs = '
   const { t, L } = useLocale();
   const baseId = useId();
   const [openId, setOpenId] = useState<string | null>(STOREFRONT_FAQS[0].id);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const cmsFaqs = useFaqs();
   // Published CMS entries replace the shipped list; drafts never reach visitors.
   const published = visibleFaqs(cmsFaqs);
@@ -181,6 +182,20 @@ export default function FaqAccordion({ id = 'faq', className = '', headingAs = '
 
   const SectionHeadingTag = headingAs;
   const QuestionHeadingTag = headingAs === 'h2' ? 'h3' : 'h4';
+
+  const handleAccordionKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const total = entries.length;
+    if (total === 0) return;
+    let nextIndex = -1;
+    if (event.key === 'ArrowDown') nextIndex = (index + 1) % total;
+    else if (event.key === 'ArrowUp') nextIndex = (index - 1 + total) % total;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = total - 1;
+    if (nextIndex >= 0) {
+      event.preventDefault();
+      buttonRefs.current[nextIndex]?.focus();
+    }
+  };
 
   return (
     <div id={id} className={`scroll-mt-24 ${className}`}>
@@ -198,7 +213,7 @@ export default function FaqAccordion({ id = 'faq', className = '', headingAs = '
       </div>
 
       <div className="mt-7 divide-y divide-hairline overflow-hidden rounded-[22px] border border-hairline bg-white">
-        {entries.map((item) => {
+        {entries.map((item, index) => {
           const isOpen = openId === item.id;
           const buttonId = `${baseId}-btn-${item.id}`;
           const panelId = `${baseId}-panel-${item.id}`;
@@ -208,10 +223,14 @@ export default function FaqAccordion({ id = 'faq', className = '', headingAs = '
             <div key={item.id}>
               <QuestionHeadingTag className="m-0">
                 <button
+                  ref={(el) => {
+                    buttonRefs.current[index] = el;
+                  }}
                   id={buttonId}
                   type="button"
                   aria-expanded={isOpen}
                   aria-controls={panelId}
+                  onKeyDown={(event) => handleAccordionKeyDown(event, index)}
                   onClick={() => setOpenId((prev) => (prev === item.id ? null : item.id))}
                   className="flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-4 text-start text-[13px] font-bold text-ink transition hover:bg-sand/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold sm:px-6 sm:py-4.5 sm:text-[13.5px]"
                 >
@@ -240,7 +259,7 @@ export default function FaqAccordion({ id = 'faq', className = '', headingAs = '
                 role="region"
                 aria-labelledby={buttonId}
                 hidden={!isOpen}
-                className="px-5 pb-5 ps-[4.25rem] text-[12.5px] leading-[1.85] text-stone sm:px-6 sm:pb-6 sm:ps-[4.5rem]"
+                className="pe-5 pb-5 ps-[4.25rem] text-start text-[12.5px] leading-[1.85] text-stone sm:pe-6 sm:pb-6 sm:ps-[4.5rem]"
               >
                 <p>{L(item.answer)}</p>
               </div>

@@ -19,7 +19,7 @@ function BirdCard({ bird }: { bird: Bird }) {
   const comparing = isComparing(bird.id);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-500 hover:-translate-y-1 hover:border-gold/40 hover:shadow-card">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-500 hover:-translate-y-1 hover:border-gold/40 hover:shadow-card motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <div className="relative aspect-[4/5] overflow-hidden bg-sand">
         <Link to={`/birds/${bird.id}`} aria-label={L(bird.name)} className="block h-full w-full">
           <ResponsiveImage
@@ -105,7 +105,7 @@ function BirdCard({ bird }: { bird: Bird }) {
           </div>
         </dl>
 
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-auto flex items-center gap-2 pt-4">
           <a
             href={waLink(waMessages.bird(L(bird.name)))}
             target="_blank"

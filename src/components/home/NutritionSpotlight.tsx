@@ -1,23 +1,36 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Leaf, Plus, Stethoscope } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { useStore } from '../../context/StoreContext';
 import { useCatalog } from '../../lib/catalog';
 import { formatSAR } from '../../lib/format';
+import { collectHighlightedProductIds, selectDistinctCategoryProducts } from '../../lib/homepageSelection.mjs';
 import Arrow from '../ui/Arrow';
+import ResponsiveCarousel from '../ui/ResponsiveCarousel';
 
 export default function NutritionSpotlight() {
-  const { t, L, lang } = useLocale();
+  const { t, L } = useLocale();
   const { addToCart, notify, openCart } = useStore();
   const { products } = useCatalog();
 
-  const lineup = products.filter((product) => product.category === 'food-nutrition').slice(0, 3);
+  const lineup = useMemo(() => {
+    const excludeIds = collectHighlightedProductIds(products, 4, 4);
+    return selectDistinctCategoryProducts(products, 'food-nutrition', excludeIds, 2);
+  }, [products]);
 
   const addNutritionSet = () => {
-    lineup.forEach((product) => addToCart(product.id));
+    const available = lineup.filter((product) => product.stock > 0);
+    if (available.length === 0) {
+      notify(t('common.outOfStock'));
+      return;
+    }
+    available.forEach((product) => addToCart(product.id));
     notify(t('toast.addedToCart'));
     openCart();
   };
+
+  if (lineup.length === 0) return null;
 
   return (
     <section className="bg-sand py-16 sm:py-20">
@@ -27,9 +40,10 @@ export default function NutritionSpotlight() {
             <div className="aspect-[4/5] sm:aspect-[5/5]">
               <img
                 src="/images/nutrition-bowls.jpg"
-                alt={
-                  'Ceramic bowls of pellets, nuts and dried fruit on travertine'
-                }
+                alt={L({
+                  en: 'Ceramic bowls of pellets, nuts and dried fruit on travertine',
+                  ar: 'أطباق سيراميك من الحبيبات والمكسرات والفواكه المجففة على الحجر',
+                })}
                 loading="lazy"
                 decoding="async"
                 className="h-full w-full object-cover"
@@ -42,7 +56,7 @@ export default function NutritionSpotlight() {
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <p className="mb-3 flex items-center gap-2.5 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-ink">
             <span className="h-px w-7 bg-gold/60" aria-hidden="true" />
             {t('nutrition.eyebrow')}
@@ -52,43 +66,78 @@ export default function NutritionSpotlight() {
           </h2>
           <p className="mt-3 max-w-xl text-pretty text-[13px] leading-relaxed text-stone">{t('nutrition.subtitle')}</p>
 
-          <ul className="mt-6 divide-y divide-hairline border-y border-hairline">
-            {lineup.map((product) => (
-              <li key={product.id} className="flex items-center gap-3 py-3.5">
-                <Link to={`/product/${product.id}`} className="shrink-0">
-                  <img
-                    src={product.images[0]}
-                    alt={L(product.name)}
-                    loading="lazy"
-                    className="h-14 w-14 rounded-xl border border-hairline object-cover"
-                  />
-                </Link>
-                <div className="min-w-0 flex-1">
-                  <Link
-                    to={`/product/${product.id}`}
-                    className="line-clamp-1 text-[12.5px] font-semibold text-ink transition hover:text-emerald"
-                  >
-                    {L(product.name)}
-                  </Link>
-                  <p className="mt-0.5 line-clamp-1 text-[11px] text-stone">{L(product.shortDescription)}</p>
-                  <span className="text-[11.5px] font-bold tabular-nums text-emerald">
-                    {formatSAR(product.price)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    addToCart(product.id);
-                    notify(t('toast.addedToCart'));
-                  }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald/25 text-emerald transition hover:bg-emerald hover:text-ivory"
-                  aria-label={`${t('common.addToCart')}: ${L(product.name)}`}
+          <ResponsiveCarousel
+            mode="spotlight-2"
+            className="mt-6"
+            showDots={false}
+            ariaLabel={t('nutrition.title')}
+          >
+            {lineup.map((product) => {
+              const outOfStock = product.stock <= 0;
+              return (
+                <article
+                  key={product.id}
+                  className="flex h-full flex-col overflow-hidden rounded-[20px] border border-hairline bg-white transition hover:border-gold/45 hover:shadow-card"
                 >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
+                  <Link to={`/product/${product.id}`} className="relative aspect-[4/3] overflow-hidden bg-sand">
+                    <img
+                      src={product.images[0]}
+                      alt={L(product.name)}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition duration-500 hover:scale-[1.03]"
+                    />
+                    <span
+                      className={`absolute end-2.5 top-2.5 rounded-full px-2.5 py-0.5 text-[9.5px] font-semibold backdrop-blur ${
+                        outOfStock
+                          ? 'bg-ivory/95 text-terracotta'
+                          : 'bg-ivory/90 text-emerald'
+                      }`}
+                    >
+                      {outOfStock ? t('common.outOfStock') : t('common.inStock')}
+                    </span>
+                  </Link>
+                  <div className="flex flex-1 flex-col p-3.5">
+                    <Link
+                      to={`/product/${product.id}`}
+                      className="line-clamp-2 min-h-[2.5em] text-[12.5px] font-semibold leading-snug text-ink transition hover:text-emerald"
+                    >
+                      {L(product.name)}
+                    </Link>
+                    <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-stone">
+                      {L(product.shortDescription)}
+                    </p>
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-hairline/75 pt-3">
+                      <span className="text-[12.5px] font-bold tabular-nums text-emerald">
+                        {formatSAR(product.price)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={outOfStock}
+                        onClick={() => {
+                          if (outOfStock) return;
+                          addToCart(product.id);
+                          notify(t('toast.addedToCart'));
+                        }}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
+                          outOfStock
+                            ? 'cursor-not-allowed border-hairline bg-ivory/75 text-stone/50'
+                            : 'border-emerald/25 text-emerald hover:bg-emerald hover:text-ivory'
+                        }`}
+                        aria-label={
+                          outOfStock
+                            ? `${t('common.outOfStock')}: ${L(product.name)}`
+                            : `${t('common.addToCart')}: ${L(product.name)}`
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </ResponsiveCarousel>
 
           <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-gold/35 bg-ivory/70 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>

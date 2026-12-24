@@ -10,6 +10,7 @@ import { promoWindow, usageLeft } from '../../lib/promoRules.mjs';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
 import { waLink, waMessages } from '../../lib/whatsapp';
 import Arrow from '../ui/Arrow';
+import ResponsiveCarousel from '../ui/ResponsiveCarousel';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import SectionHeading from '../ui/SectionHeading';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
@@ -291,13 +292,18 @@ export default function OffersSection() {
           </article>
         )}
 
-        <div className="mt-8 grid gap-4 lg:grid-cols-3">
+        <ResponsiveCarousel
+          mode="offers-2-3"
+          tone="dark"
+          className="mt-8"
+          ariaLabel={t('offers.title')}
+        >
           {bundles.map((bundle) => {
             const saving = discountPercent(bundle.price, bundle.compareAt);
             return (
               <article
                 key={bundle.id}
-                className="flex flex-col overflow-hidden rounded-[22px] border border-ivory/12 bg-emerald text-ivory"
+                className="flex h-full flex-col overflow-hidden rounded-[22px] border border-ivory/12 bg-emerald text-ivory"
               >
                 <div className="relative aspect-[16/10] overflow-hidden">
                   <ResponsiveImage
@@ -372,7 +378,7 @@ export default function OffersSection() {
               </article>
             );
           })}
-        </div>
+        </ResponsiveCarousel>
       </div>
     </section>
   );

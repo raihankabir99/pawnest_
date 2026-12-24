@@ -3,6 +3,7 @@ import { Feather, Fish, Shell } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import type { AccessoryGroup } from '../../types';
 import Arrow from '../ui/Arrow';
+import ResponsiveCarousel from '../ui/ResponsiveCarousel';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import SectionHeading from '../ui/SectionHeading';
 
@@ -83,16 +84,21 @@ export default function AccessoriesCabinet() {
           }}
         />
 
-        <div id="accessories-cabinet-title" className="mt-8 grid gap-5 lg:grid-cols-3">
-          {SHELVES.map((shelf) => {
-            const Icon = shelf.icon;
-            const tags = lang === 'ar' ? shelf.highlights.ar : shelf.highlights.en;
-            return (
-              <Link
-                key={shelf.group}
-                to={shelf.href}
-                className="group flex flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-300 hover:border-gold/55 hover:shadow-card"
-              >
+        <div id="accessories-cabinet-title" className="mt-8">
+          <ResponsiveCarousel
+            mode="cabinet-3"
+            autoplayIntervalMs={6000}
+            ariaLabel={L({ en: 'Accessories Cabinet', ar: 'خزانة الإكسسوارات لكل نوع' })}
+          >
+            {SHELVES.map((shelf) => {
+              const Icon = shelf.icon;
+              const tags = lang === 'ar' ? shelf.highlights.ar : shelf.highlights.en;
+              return (
+                <Link
+                  key={shelf.group}
+                  to={shelf.href}
+                  className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-300 hover:border-gold/55 hover:shadow-card"
+                >
                 <div className="relative aspect-[16/10] overflow-hidden bg-sand">
                   <ResponsiveImage
                     src={shelf.image}
@@ -131,6 +137,7 @@ export default function AccessoriesCabinet() {
               </Link>
             );
           })}
+          </ResponsiveCarousel>
         </div>
       </div>
     </section>

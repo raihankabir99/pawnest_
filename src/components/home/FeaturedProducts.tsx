@@ -2,6 +2,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { useCatalog } from '../../lib/catalog';
 import { featuredCatalogueItems } from '../../lib/liveCatalogue.mjs';
 import ProductCard from '../ui/ProductCard';
+import ResponsiveCarousel from '../ui/ResponsiveCarousel';
 import SectionHeading from '../ui/SectionHeading';
 
 export default function FeaturedProducts() {
@@ -39,11 +40,15 @@ export default function FeaturedProducts() {
           action={{ label: t('featured.viewAll'), to: '/shop' }}
         />
 
-        <div className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <ResponsiveCarousel
+          mode="grid-4-md-3"
+          className="mt-8"
+          ariaLabel={t('featured.title')}
+        >
           {distinctFeatured.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
-        </div>
+        </ResponsiveCarousel>
       </div>
     </section>
   );
