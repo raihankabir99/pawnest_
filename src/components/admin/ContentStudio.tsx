@@ -41,8 +41,15 @@ import { formatDate } from '../../lib/format';
 import { EmptyState, Panel, Pill, Segmented } from './ui';
 import AdminImageUpload from './AdminImageUpload';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
+import { localizeCause, localizeError, type Bilingual, type Translate } from './adminMessages';
 
 type Tab = 'articles' | 'about' | 'faq';
+
+function localizeValidation(messages: string[], L: Translate): string[] {
+  return messages.map((message) =>
+    localizeError(message, { en: 'Check this field.', ar: 'تحقق من هذا الحقل.' }, L),
+  );
+}
 
 const blankArticle = (): Article => ({
   id: `cms-${Date.now()}`,
@@ -77,10 +84,18 @@ export default function ContentStudio() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  const report = (result: { synced: boolean; error?: string }, local: string) => {
+  const report = (result: { synced: boolean; error?: string }, local: Bilingual) => {
     setError('');
-    if (result.synced) setNotice(`${local} — published to Supabase.`);
-    else setNotice(`${local} — ${result.error ?? 'saved on this device only.'}`);
+    if (result.synced) {
+      setNotice(L({ en: `${local.en} — published to Supabase.`, ar: `${local.ar} — تم النشر في Supabase.` }));
+    } else {
+      setNotice(
+        L({
+          en: `${local.en} — ${result.error ?? 'saved on this device only.'}`,
+          ar: `${local.ar} — ${result.error ? localizeError(result.error, { en: 'Could not publish.', ar: 'تعذّر النشر.' }, L) : 'حُفظ على هذا الجهاز فقط.'}`,
+        }),
+      );
+    }
   };
 
   return (
@@ -101,9 +116,9 @@ export default function ContentStudio() {
           value={tab}
           onChange={setTab}
           options={[
-            { id: 'articles', label: 'Care Journal' },
-            { id: 'about', label: 'About & trust' },
-            { id: 'faq', label: 'FAQ' },
+            { id: 'articles', label: L({ en: 'Care Journal', ar: 'مجلة العناية' }) },
+            { id: 'about', label: L({ en: 'About & trust', ar: 'من نحن والثقة' }) },
+            { id: 'faq', label: L({ en: 'FAQ', ar: 'الأسئلة الشائعة' }) },
           ]}
         />
       </div>
@@ -136,11 +151,7 @@ export default function ContentStudio() {
  * Care Journal
  * ------------------------------------------------------------------ */
 
-function ArticleStudio({
-  onReport,
-}: {
-  onReport: (result: { synced: boolean; error?: string }, local: string) => void;
-}) {
+function ArticleStudio({ onReport }: { onReport: (result: { synced: boolean; error?: string }, local: Bilingual) => void }) {
   const { L } = useLocale();
   const cms = useCmsArticles();
   const [editing, setEditing] = useState<Article | null>(null);
@@ -232,7 +243,7 @@ function ArticleStudio({
       publishedAt: draft.publishedAt || new Date().toISOString().slice(0, 10),
     };
     const found = validateArticle(next);
-    setErrors(found);
+    setErrors(localizeValidation(found, L));
     if (found.length > 0) return;
     savingRef.current = true;
     setSaving(true);
@@ -240,7 +251,12 @@ function ArticleStudio({
       const result = await saveCmsArticle(next);
       setEditing(next);
       setBaseline(JSON.stringify(next));
-      onReport(result, status === 'published' ? `${next.title.en} published` : `${next.title.en} saved as draft`);
+      onReport(
+        result,
+        status === 'published'
+          ? { en: `${next.title.en} published`, ar: `تم نشر «${next.title.en}»` }
+          : { en: `${next.title.en} saved as draft`, ar: `حُفظ «${next.title.en}» كمسودة` },
+      );
       void recordActivity({
         action: status === 'published' ? 'article.publish' : 'article.save',
         targetType: 'article',
@@ -248,7 +264,9 @@ function ArticleStudio({
         detail: next.title.en,
       });
     } catch (cause) {
-      setErrors([cause instanceof Error ? cause.message : 'The article could not be saved.']);
+      setErrors([
+        localizeCause(cause, { en: 'The article could not be saved.', ar: 'تعذّر حفظ المقال.' }, L),
+      ]);
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -260,7 +278,7 @@ function ArticleStudio({
     setDeletingId(article.id);
     try {
       const result = await deleteCmsArticle(article.id);
-      onReport(result, 'Article deleted');
+      onReport(result, { en: 'Article deleted', ar: 'تم حذف المقال' });
       if (editing?.id === article.id) {
         setEditing(null);
         setBaseline('');
@@ -312,13 +330,17 @@ function ArticleStudio({
             className="btn-primary px-3 py-1.5 text-[10.5px]"
           >
             <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
-            New article
+            {L({ en: 'New article', ar: 'مقال جديد' })}
           </button>
         }
       >
         {rows.length === 0 ? (
           <div className="p-5">
-            <EmptyState icon={BookOpen} title="No articles" body="Create the first Care Journal article." />
+            <EmptyState
+              icon={BookOpen}
+              title={L({ en: 'No articles', ar: 'لا توجد مقالات' })}
+              body={L({ en: 'Create the first Care Journal article.', ar: 'أنشئ أول مقال في مجلة العناية.' })}
+            />
           </div>
         ) : (
           <ul className="divide-y divide-hairline">
@@ -329,27 +351,36 @@ function ArticleStudio({
                   <div className="min-w-0">
                     <p className="truncate text-[12.5px] font-bold text-ink">{article.title.en}</p>
                     <p className="mt-0.5 text-[10.5px] text-stone">
-                      {article.slug || 'no slug'} · {article.readMinutes} min
-                      {source === 'seed' ? ' · shipped' : ` · ${formatDate(article.updatedAt ?? article.publishedAt)}`}
+                      {article.slug || L({ en: 'no slug', ar: 'دون رابط مختصر' })} ·{' '}
+                      {L({ en: `${article.readMinutes} min`, ar: `${article.readMinutes} دقيقة قراءة` })}
+                      {source === 'seed'
+                        ? ` · ${L({ en: 'shipped', ar: 'نسخة أصلية' })}`
+                        : ` · ${formatDate(article.updatedAt ?? article.publishedAt)}`}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Pill tone={live ? 'emerald' : article.status === 'draft' ? 'gold' : 'stone'}>
-                      {live ? 'published' : article.status === 'draft' ? 'draft' : 'seed'}
+                      {live
+                        ? L({ en: 'published', ar: 'منشور' })
+                        : article.status === 'draft'
+                          ? L({ en: 'draft', ar: 'مسودة' })
+                          : L({ en: 'seed', ar: 'أصلي' })}
                     </Pill>
                     <button
                       type="button"
                       onClick={() => (source === 'seed' ? openSeedCopy(article) : openArticle(article))}
                       className="rounded-full border border-hairline px-2.5 py-1 text-[10px] font-semibold text-stone hover:border-emerald hover:text-emerald"
                     >
-                      {source === 'seed' ? 'Edit a copy' : 'Edit'}
+                      {source === 'seed'
+                        ? L({ en: 'Edit a copy', ar: 'تعديل نسخة' })
+                        : L({ en: 'Edit', ar: 'تعديل' })}
                     </button>
                     {source === 'cms' && (
                       <button
                         type="button"
                         disabled={deletingId === article.id}
                         onClick={() => requestDelete(article)}
-                        aria-label={`Delete ${article.title.en}`}
+                        aria-label={`${L({ en: 'Delete', ar: 'حذف' })} ${article.title.en}`}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -372,7 +403,11 @@ function ArticleStudio({
       >
         {!editing ? (
           <div className="p-5">
-            <EmptyState icon={BookOpen} title="Nothing open" body="Pick an article, or start a new one." />
+            <EmptyState
+              icon={BookOpen}
+              title={L({ en: 'Nothing open', ar: 'لا يوجد مقال مفتوح' })}
+              body={L({ en: 'Pick an article, or start a new one.', ar: 'اختر مقالًا أو ابدأ مقالًا جديدًا.' })}
+            />
           </div>
         ) : (
           <div className="space-y-3 p-4">
@@ -397,8 +432,9 @@ function ArticleStudio({
             )}
 
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <Field label="Title (EN)">
+              <Field label={L({ en: 'Title (EN)', ar: 'العنوان (بالإنجليزية)' })}>
                 <input
+                  dir="ltr"
                   value={editing.title.en}
                   onChange={(event) =>
                     setEditing({ ...editing, title: { ...editing.title, en: event.target.value } })
@@ -406,7 +442,7 @@ function ArticleStudio({
                   className="input-field !py-1.5 text-[11.5px]"
                 />
               </Field>
-              <Field label="Title (AR)">
+              <Field label={L({ en: 'Title (AR)', ar: 'العنوان (بالعربية)' })}>
                 <input
                   dir="rtl"
                   value={editing.title.ar ?? ''}
@@ -416,7 +452,7 @@ function ArticleStudio({
                   className="input-field !py-1.5 text-[11.5px]"
                 />
               </Field>
-              <Field label="Slug">
+              <Field label={L({ en: 'Slug', ar: 'الرابط المختصر' })}>
                 <input
                   dir="ltr"
                   value={editing.slug}
@@ -427,8 +463,9 @@ function ArticleStudio({
                   placeholder="african-grey-for-beginners"
                 />
               </Field>
-              <Field label="Category (EN)">
+              <Field label={L({ en: 'Category (EN)', ar: 'التصنيف (بالإنجليزية)' })}>
                 <input
+                  dir="ltr"
                   value={editing.category.en}
                   onChange={(event) =>
                     setEditing({ ...editing, category: { ...editing.category, en: event.target.value } })
@@ -436,9 +473,10 @@ function ArticleStudio({
                   className="input-field !py-1.5 text-[11.5px]"
                 />
               </Field>
-              <Field label="Read minutes">
+              <Field label={L({ en: 'Read minutes', ar: 'دقائق القراءة' })}>
                 <input
                   type="number"
+                  dir="ltr"
                   min={1}
                   max={120}
                   value={editing.readMinutes}
@@ -448,9 +486,10 @@ function ArticleStudio({
                   className="input-field !py-1.5 text-[11.5px]"
                 />
               </Field>
-              <Field label="Publish date">
+              <Field label={L({ en: 'Publish date', ar: 'تاريخ النشر' })}>
                 <input
                   type="date"
+                  dir="ltr"
                   value={editing.publishedAt}
                   onChange={(event) => setEditing({ ...editing, publishedAt: event.target.value })}
                   className="input-field !py-1.5 text-[11.5px]"
@@ -473,9 +512,10 @@ function ArticleStudio({
             />
 
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <Field label="Excerpt (EN)">
+              <Field label={L({ en: 'Excerpt (EN)', ar: 'المقتطف (بالإنجليزية)' })}>
                 <textarea
                   rows={2}
+                  dir="ltr"
                   value={editing.excerpt.en}
                   onChange={(event) =>
                     setEditing({ ...editing, excerpt: { ...editing.excerpt, en: event.target.value } })
@@ -483,7 +523,7 @@ function ArticleStudio({
                   className="input-field resize-none !py-1.5 text-[11.5px]"
                 />
               </Field>
-              <Field label="Excerpt (AR)">
+              <Field label={L({ en: 'Excerpt (AR)', ar: 'المقتطف (بالعربية)' })}>
                 <textarea
                   rows={2}
                   dir="rtl"
@@ -498,7 +538,7 @@ function ArticleStudio({
 
             <div className="rounded-xl border border-hairline">
               <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
-                <p className="text-[11px] font-bold text-ink">Sections</p>
+                <p className="text-[11px] font-bold text-ink">{L({ en: 'Sections', ar: 'الفقرات' })}</p>
                 <button
                   type="button"
                   onClick={() =>
@@ -510,7 +550,7 @@ function ArticleStudio({
                   className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald"
                 >
                   <Plus className="h-3 w-3" aria-hidden="true" />
-                  Add section
+                  {L({ en: 'Add section', ar: 'إضافة فقرة' })}
                 </button>
               </div>
               <div className="divide-y divide-hairline">
@@ -518,7 +558,7 @@ function ArticleStudio({
                   <div key={index} className="space-y-2 p-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone">
-                        Section {index + 1}
+                        {L({ en: `Section ${index + 1}`, ar: `الفقرة ${index + 1}` })}
                       </p>
                       <button
                         type="button"
@@ -528,14 +568,15 @@ function ArticleStudio({
                             sections: editing.sections.filter((_, position) => position !== index),
                           })
                         }
-                        aria-label={`Remove section ${index + 1}`}
+                        aria-label={L({ en: `Remove section ${index + 1}`, ar: `حذف الفقرة ${index + 1}` })}
                         className="text-[10px] font-semibold text-terracotta"
                       >
-                        Remove
+                        {L({ en: 'Remove', ar: 'حذف' })}
                       </button>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <input
+                        dir="ltr"
                         value={section.heading.en}
                         onChange={(event) => {
                           const sections = editing.sections.slice();
@@ -545,7 +586,7 @@ function ArticleStudio({
                           };
                           setEditing({ ...editing, sections });
                         }}
-                        placeholder="Heading (EN)"
+                        placeholder={L({ en: 'Heading (EN)', ar: 'العنوان الفرعي (بالإنجليزية)' })}
                         className="input-field !py-1.5 text-[11.5px]"
                       />
                       <input
@@ -559,19 +600,20 @@ function ArticleStudio({
                           };
                           setEditing({ ...editing, sections });
                         }}
-                        placeholder="Heading (AR)"
+                        placeholder={L({ en: 'Heading (AR)', ar: 'العنوان الفرعي (بالعربية)' })}
                         className="input-field !py-1.5 text-[11.5px]"
                       />
                     </div>
                     <textarea
                       rows={3}
+                      dir="ltr"
                       value={section.body.en}
                       onChange={(event) => {
                         const sections = editing.sections.slice();
                         sections[index] = { ...section, body: { ...section.body, en: event.target.value } };
                         setEditing({ ...editing, sections });
                       }}
-                      placeholder="Body (EN)"
+                      placeholder={L({ en: 'Body (EN)', ar: 'النص (بالإنجليزية)' })}
                       className="input-field resize-none !py-1.5 text-[11.5px]"
                     />
                     <textarea
@@ -583,7 +625,7 @@ function ArticleStudio({
                         sections[index] = { ...section, body: { ...section.body, ar: event.target.value } };
                         setEditing({ ...editing, sections });
                       }}
-                      placeholder="Body (AR)"
+                      placeholder={L({ en: 'Body (AR)', ar: 'النص (بالعربية)' })}
                       className="input-field resize-none !py-1.5 text-[11.5px]"
                     />
                   </div>
@@ -660,9 +702,10 @@ function AboutStudio({
   onReport,
   onError,
 }: {
-  onReport: (result: { synced: boolean; error?: string }, local: string) => void;
+  onReport: (result: { synced: boolean; error?: string }, local: Bilingual) => void;
   onError: (message: string) => void;
 }) {
+  const { L } = useLocale();
   const content = useSiteContent();
   const [draft, setDraft] = useState<SiteContent>(content);
   const [paragraphsEn, setParagraphsEn] = useState(content.storyParagraphs.map((item) => item.en).join('\n\n'));
@@ -687,36 +730,45 @@ function AboutStudio({
       en,
       ...(arLines[index] ? { ar: arLines[index] } : {}),
     }));
+    onError('');
     setSaving(true);
     const result = await saveSiteContent({ ...draft, storyParagraphs });
     setSaving(false);
-    setSaved(result.synced ? 'Published.' : result.error ?? 'Saved on this device only.');
-    onReport(result, 'About & trust copy saved');
+    setSaved(
+      result.synced
+        ? L({ en: 'Published.', ar: 'تم النشر.' })
+        : localizeError(result.error, { en: 'Saved on this device only.', ar: 'حُفظ على هذا الجهاز فقط.' }, L),
+    );
+    onReport(result, { en: 'About & trust copy saved', ar: 'تم حفظ نصوص «من نحن» والثقة' });
     void recordActivity({ action: 'site_content.save', targetType: 'site_content', targetId: 'global' });
   };
 
   return (
     <Panel
-      title="About, brand story and trust"
-      description="Shown on the About page. Empty story paragraphs fall back to the shipped bilingual copy."
+      title={L({ en: 'About, brand story and trust', ar: 'من نحن وقصة العلامة والثقة' })}
+      description={L({
+        en: 'Shown on the About page. Empty story paragraphs fall back to the shipped bilingual copy.',
+        ar: 'تظهر في صفحة «من نحن». وعند ترك فقرات القصة فارغة تُستخدم النسخة الأصلية باللغتين.',
+      })}
       action={
         <button type="button" disabled={saving} onClick={() => void save()} className="btn-primary px-3 py-1.5 text-[10.5px]">
           {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Save className="h-3 w-3" aria-hidden="true" />}
-          Save & publish
+          {L({ en: 'Save & publish', ar: 'حفظ ونشر' })}
         </button>
       }
     >
       <div className="space-y-3 p-4">
         {saved && <p role="status" className="rounded-lg bg-emerald-mist px-3 py-2 text-[10.5px] text-emerald">{saved}</p>}
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <Field label="Brand name (EN)">
+          <Field label={L({ en: 'Brand name (EN)', ar: 'اسم العلامة (بالإنجليزية)' })}>
             <input
+              dir="ltr"
               value={draft.brandName.en}
               onChange={(event) => patchBilingual('brandName', 'en', event.target.value)}
               className="input-field !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Brand name (AR)">
+          <Field label={L({ en: 'Brand name (AR)', ar: 'اسم العلامة (بالعربية)' })}>
             <input
               dir="rtl"
               value={draft.brandName.ar ?? ''}
@@ -724,15 +776,16 @@ function AboutStudio({
               className="input-field !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Tagline (EN)">
+          <Field label={L({ en: 'Tagline (EN)', ar: 'العبارة المختصرة (بالإنجليزية)' })}>
             <textarea
               rows={2}
+              dir="ltr"
               value={draft.tagline.en}
               onChange={(event) => patchBilingual('tagline', 'en', event.target.value)}
               className="input-field resize-none !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Tagline (AR)">
+          <Field label={L({ en: 'Tagline (AR)', ar: 'العبارة المختصرة (بالعربية)' })}>
             <textarea
               rows={2}
               dir="rtl"
@@ -741,14 +794,15 @@ function AboutStudio({
               className="input-field resize-none !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Story title (EN)">
+          <Field label={L({ en: 'Story title (EN)', ar: 'عنوان القصة (بالإنجليزية)' })}>
             <input
+              dir="ltr"
               value={draft.storyTitle.en}
               onChange={(event) => patchBilingual('storyTitle', 'en', event.target.value)}
               className="input-field !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Story title (AR)">
+          <Field label={L({ en: 'Story title (AR)', ar: 'عنوان القصة (بالعربية)' })}>
             <input
               dir="rtl"
               value={draft.storyTitle.ar ?? ''}
@@ -758,15 +812,16 @@ function AboutStudio({
           </Field>
         </div>
 
-        <Field label="Story paragraphs (EN — separate with a blank line)">
+        <Field label={L({ en: 'Story paragraphs (EN — separate with a blank line)', ar: 'فقرات القصة (بالإنجليزية — افصل بينها بسطر فارغ)' })}>
           <textarea
             rows={4}
+            dir="ltr"
             value={paragraphsEn}
             onChange={(event) => setParagraphsEn(event.target.value)}
             className="input-field resize-y !py-1.5 text-[11.5px]"
           />
         </Field>
-        <Field label="Story paragraphs (AR — same order)">
+        <Field label={L({ en: 'Story paragraphs (AR — same order)', ar: 'فقرات القصة (بالعربية — بالترتيب نفسه)' })}>
           <textarea
             rows={4}
             dir="rtl"
@@ -777,44 +832,49 @@ function AboutStudio({
         </Field>
 
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <Field label="Standards title (EN)">
+          <Field label={L({ en: 'Standards title (EN)', ar: 'عنوان المعايير (بالإنجليزية)' })}>
             <input
+              dir="ltr"
               value={draft.standardsTitle.en}
               onChange={(event) => patchBilingual('standardsTitle', 'en', event.target.value)}
               className="input-field !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Standards intro (EN)">
+          <Field label={L({ en: 'Standards intro (EN)', ar: 'مقدمة المعايير (بالإنجليزية)' })}>
             <input
+              dir="ltr"
               value={draft.standardsIntro.en}
               onChange={(event) => patchBilingual('standardsIntro', 'en', event.target.value)}
               className="input-field !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Trust title (EN)">
+          <Field label={L({ en: 'Trust title (EN)', ar: 'عنوان الثقة (بالإنجليزية)' })}>
             <input
+              dir="ltr"
               value={draft.trustTitle.en}
               onChange={(event) => patchBilingual('trustTitle', 'en', event.target.value)}
               className="input-field !py-1.5 text-[11.5px]"
             />
           </Field>
-          <Field label="Trust intro (EN)">
+          <Field label={L({ en: 'Trust intro (EN)', ar: 'مقدمة الثقة (بالإنجليزية)' })}>
             <input
+              dir="ltr"
               value={draft.trustIntro.en}
               onChange={(event) => patchBilingual('trustIntro', 'en', event.target.value)}
               className="input-field !py-1.5 text-[11.5px]"
             />
           </Field>
         </div>
-        <Field label="Showroom note (EN)">
+        <Field label={L({ en: 'Showroom note (EN)', ar: 'ملاحظة المعرض (بالإنجليزية)' })}>
           <textarea
             rows={2}
+            dir="ltr"
             value={draft.showroomNote.en}
             onChange={(event) => patchBilingual('showroomNote', 'en', event.target.value)}
             className="input-field resize-none !py-1.5 text-[11.5px]"
           />
         </Field>
-        <Field label="Showroom note (AR)">
+        <Field label={L({ en: 'Showroom note (AR)', ar: 'ملاحظة المعرض (بالعربية)' })}>
           <textarea
             rows={2}
             dir="rtl"
@@ -824,7 +884,10 @@ function AboutStudio({
           />
         </Field>
         <p className="text-[10px] text-stone">
-          About studio values are validated on save. A failed Supabase write keeps the device copy and shows the error.
+          {L({
+            en: 'About studio values are validated on save. A failed Supabase write keeps the device copy and shows the error.',
+            ar: 'تُتحقق قيم استوديو «من نحن» عند الحفظ. وإذا فشل الحفظ في Supabase تبقى النسخة المحلية ويظهر الخطأ.',
+          })}
         </p>
       </div>
     </Panel>
@@ -839,9 +902,10 @@ function FaqStudio({
   onReport,
   onError,
 }: {
-  onReport: (result: { synced: boolean; error?: string }, local: string) => void;
+  onReport: (result: { synced: boolean; error?: string }, local: Bilingual) => void;
   onError: (message: string) => void;
 }) {
+  const { L } = useLocale();
   const stored = useFaqs();
   const [entries, setEntries] = useState<FaqItem[]>(stored);
   const [errors, setErrors] = useState<string[]>([]);
@@ -857,14 +921,15 @@ function FaqStudio({
     const problems: string[] = [];
     for (const entry of entries) {
       const found = validateFaq(entry);
-      if (found.length > 0) problems.push(`${entry.question.en || entry.id}: ${found.join('; ')}`);
+      if (found.length > 0)
+        problems.push(`${entry.question.en || entry.id}: ${localizeValidation(found, L).join('; ')}`);
     }
     setErrors(problems);
     if (problems.length > 0) return;
     setSaving(true);
     const result = await saveFaqs(entries);
     setSaving(false);
-    onReport(result, 'FAQ saved');
+    onReport(result, { en: 'FAQ saved', ar: 'تم حفظ الأسئلة الشائعة' });
     void recordActivity({
       action: 'faq.save',
       targetType: 'faq',
@@ -874,8 +939,11 @@ function FaqStudio({
 
   return (
     <Panel
-      title="FAQ management"
-      description="Order and publish bilingual answers. The About page shows published entries in this order."
+      title={L({ en: 'FAQ management', ar: 'إدارة الأسئلة الشائعة' })}
+      description={L({
+        en: 'Order and publish bilingual answers. The About page shows published entries in this order.',
+        ar: 'رتّب الإجابات باللغتين وانشرها. وتعرض صفحة «من نحن» المدخلات المنشورة بهذا الترتيب.',
+      })}
       action={
         <div className="flex items-center gap-2">
           <button
@@ -897,11 +965,11 @@ function FaqStudio({
             className="btn-outline px-3 py-1.5 text-[10.5px]"
           >
             <Plus className="h-3 w-3" aria-hidden="true" />
-            Add
+            {L({ en: 'Add', ar: 'إضافة' })}
           </button>
           <button type="button" disabled={saving} onClick={() => void save()} className="btn-primary px-3 py-1.5 text-[10.5px]">
             {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Save className="h-3 w-3" aria-hidden="true" />}
-            Save all
+            {L({ en: 'Save all', ar: 'حفظ الكل' })}
           </button>
         </div>
       }
@@ -919,15 +987,18 @@ function FaqStudio({
           <div className="text-center">
             <EmptyState
               icon={HelpCircle}
-              title="No custom FAQ yet"
-              body="Load the shipped bilingual FAQ, then edit, reorder, publish or hide entries."
+              title={L({ en: 'No custom FAQ yet', ar: 'لا توجد أسئلة شائعة مخصصة بعد' })}
+              body={L({
+                en: 'Load the shipped bilingual FAQ, then edit, reorder, publish or hide entries.',
+                ar: 'حمّل الأسئلة الشائعة الأصلية باللغتين، ثم عدّل المدخلات أو أعد ترتيبها أو انشرها أو أخفها.',
+              })}
             />
             <button
               type="button"
               onClick={() => setEntries(seedFaqItems())}
               className="btn-outline mt-3 px-4 py-2 text-[11px]"
             >
-              Load default FAQ
+              {L({ en: 'Load default FAQ', ar: 'تحميل الأسئلة الشائعة الافتراضية' })}
             </button>
           </div>
         ) : (
@@ -941,17 +1012,18 @@ function FaqStudio({
                     <Pill tone={entry.status === 'published' ? 'emerald' : 'gold'}>
                       {entry.status === 'published' ? (
                         <>
-                          <Eye className="h-3 w-3" aria-hidden="true" /> published
+                          <Eye className="h-3 w-3" aria-hidden="true" />
+                          {L({ en: 'published', ar: 'منشور' })}
                         </>
                       ) : (
-                        'draft'
+                        L({ en: 'draft', ar: 'مسودة' })
                       )}
                     </Pill>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => setEntries(moveFaq(entries, entry.id, 'up'))}
-                        aria-label="Move up"
+                        aria-label={L({ en: 'Move up', ar: 'نقل للأعلى' })}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone"
                       >
                         <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -959,7 +1031,7 @@ function FaqStudio({
                       <button
                         type="button"
                         onClick={() => setEntries(moveFaq(entries, entry.id, 'down'))}
-                        aria-label="Move down"
+                        aria-label={L({ en: 'Move down', ar: 'نقل للأسفل' })}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone"
                       >
                         <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -969,16 +1041,16 @@ function FaqStudio({
                         onChange={(event) =>
                           update(entry.id, { status: event.target.value as FaqItem['status'] })
                         }
-                        aria-label="Publish state"
+                        aria-label={L({ en: 'Publish state', ar: 'حالة النشر' })}
                         className="rounded-full border border-hairline bg-white px-2 py-1 text-[10px] font-semibold text-ink"
                       >
-                        <option value="draft">Draft</option>
-                        <option value="published">Published</option>
+                        <option value="draft">{L({ en: 'Draft', ar: 'مسودة' })}</option>
+                        <option value="published">{L({ en: 'Published', ar: 'منشور' })}</option>
                       </select>
                       <button
                         type="button"
                         onClick={() => setEntries(entries.filter((item) => item.id !== entry.id))}
-                        aria-label="Delete FAQ"
+                        aria-label={L({ en: 'Delete FAQ', ar: 'حذف السؤال' })}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline text-stone hover:border-terracotta hover:text-terracotta"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -987,11 +1059,12 @@ function FaqStudio({
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <input
+                      dir="ltr"
                       value={entry.question.en}
                       onChange={(event) =>
                         update(entry.id, { question: { ...entry.question, en: event.target.value } })
                       }
-                      placeholder="Question (EN)"
+                      placeholder={L({ en: 'Question (EN)', ar: 'السؤال (بالإنجليزية)' })}
                       className="input-field !py-1.5 text-[11.5px]"
                     />
                     <input
@@ -1007,11 +1080,12 @@ function FaqStudio({
                   <div className="grid gap-2 sm:grid-cols-2">
                     <textarea
                       rows={2}
+                      dir="ltr"
                       value={entry.answer.en}
                       onChange={(event) =>
                         update(entry.id, { answer: { ...entry.answer, en: event.target.value } })
                       }
-                      placeholder="Answer (EN)"
+                      placeholder={L({ en: 'Answer (EN)', ar: 'الإجابة (بالإنجليزية)' })}
                       className="input-field resize-none !py-1.5 text-[11.5px]"
                     />
                     <textarea

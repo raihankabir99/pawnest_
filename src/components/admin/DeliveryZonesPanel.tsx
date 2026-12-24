@@ -35,6 +35,7 @@ import {
 } from '../../lib/deliveryZoneRules.mjs';
 import type { DeliveryZone } from '../../types';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
+import { localizeError } from './adminMessages';
 
 const field = 'input-field !py-1.5 text-[11.5px]';
 const smallBtn =
@@ -134,7 +135,13 @@ export default function DeliveryZonesPanel() {
     try {
       const result = await saveDeliveryZone(draft, { isNew: creating });
       if (!result.ok) {
-        setError(result.error ?? L({ en: 'The delivery zone could not be saved.', ar: 'تعذّر حفظ نطاق التوصيل.' }));
+        setError(
+          localizeError(
+            result.error,
+            { en: 'The delivery zone could not be saved.', ar: 'تعذّر حفظ نطاق التوصيل.' },
+            L,
+          ),
+        );
         return;
       }
       const zoneId = draft.id.trim().toLowerCase();
@@ -143,7 +150,16 @@ export default function DeliveryZonesPanel() {
           creating
             ? L({ en: 'Delivery zone added to the shared database.', ar: 'أُضيف نطاق التوصيل إلى قاعدة البيانات المشتركة.' })
             : L({ en: 'Delivery zone saved to the shared database.', ar: 'حُفظ نطاق التوصيل في قاعدة البيانات المشتركة.' }),
-          result.warning ? L({ en: result.warning, ar: 'حُفظ التغيير، لكن تعذّر تحديث القائمة الحية على هذا الجهاز.' }) : '',
+          result.warning
+            ? localizeError(
+                result.warning,
+                {
+                  en: 'Saved, but the live zone list could not be refreshed on this device.',
+                  ar: 'حُفظ التغيير، لكن تعذّر تحديث القائمة الحية على هذا الجهاز.',
+                },
+                L,
+              )
+            : '',
         ]
           .filter(Boolean)
           .join(' '),
@@ -208,7 +224,13 @@ export default function DeliveryZonesPanel() {
     try {
       const result = await setDeliveryZoneActive(zone.id, active);
       if (!result.ok) {
-        setError(result.error ?? L({ en: 'The delivery zone could not be updated.', ar: 'تعذّر تحديث نطاق التوصيل.' }));
+        setError(
+          localizeError(
+            result.error,
+            { en: 'The delivery zone could not be updated.', ar: 'تعذّر تحديث نطاق التوصيل.' },
+            L,
+          ),
+        );
         return;
       }
       const updated: DeliveryZone = { ...zone, active };
@@ -218,7 +240,16 @@ export default function DeliveryZonesPanel() {
           active
             ? L({ en: 'Delivery zone reactivated.', ar: 'أُعيد تفعيل نطاق التوصيل.' })
             : L({ en: 'Delivery zone deactivated. Existing orders keep their saved details.', ar: 'أُوقف نطاق التوصيل. تحتفظ الطلبات الحالية بتفاصيلها المحفوظة.' }),
-          result.warning ? L({ en: result.warning, ar: 'حُفظ التغيير، لكن تعذّر تحديث القائمة الحية على هذا الجهاز.' }) : '',
+          result.warning
+            ? localizeError(
+                result.warning,
+                {
+                  en: 'Saved, but the live zone list could not be refreshed on this device.',
+                  ar: 'حُفظ التغيير، لكن تعذّر تحديث القائمة الحية على هذا الجهاز.',
+                },
+                L,
+              )
+            : '',
         ]
           .filter(Boolean)
           .join(' '),
@@ -365,7 +396,7 @@ export default function DeliveryZonesPanel() {
                 value={form.id}
                 disabled={!isNew}
                 onChange={(event) => setForm({ ...form, id: event.target.value.toLowerCase() })}
-                placeholder="e.g. abha"
+                placeholder={L({ en: 'e.g. abha', ar: 'مثال: abha' })}
                 className={field}
               />
               <span className="mt-1 block text-[10px] text-stone">
@@ -537,9 +568,9 @@ export default function DeliveryZonesPanel() {
                       {zone.eta.ar ? <span dir="rtl">{zone.eta.ar}</span> : <span className="text-stone">{L({ en: 'No Arabic ETA', ar: 'لا توجد مدة توصيل عربية' })}</span>}
                     </p>
                     <p className="mt-1 text-[11px] text-stone">
-                      {L({ en: 'Fee', ar: 'الرسوم' })} <strong className="font-semibold tabular-nums text-emerald">{zone.fee} SAR</strong>
+                      {L({ en: 'Fee', ar: 'الرسوم' })} <strong className="font-semibold tabular-nums text-emerald">{zone.fee} {L({ en: 'SAR', ar: 'ر.س' })}</strong>
                       {' · '}
-                      {L({ en: 'Free over', ar: 'مجاني فوق' })} <strong className="font-semibold tabular-nums text-emerald">{zone.freeOver} SAR</strong>
+                      {L({ en: 'Free over', ar: 'مجاني فوق' })} <strong className="font-semibold tabular-nums text-emerald">{zone.freeOver} {L({ en: 'SAR', ar: 'ر.س' })}</strong>
                       {' · '}
                       {zone.eta.en}
                     </p>

@@ -12,6 +12,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { validateImageFile } from '../../lib/catalogRules.mjs';
 import { uploadAdminImage } from '../../lib/adminImages';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
+import { localizeError } from './adminMessages';
 
 const uploadInputId = () => `admin-image-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -53,24 +54,8 @@ export default function AdminImageUpload({
     setBroken(false);
   }, [value]);
 
-  const errorText = (raw: string) => {
-    if (/JPEG|PNG|WebP|AVIF/i.test(raw)) {
-      return L({
-        en: raw,
-        ar: 'الصور المسموحة: JPEG أو PNG أو WebP أو AVIF فقط.',
-      });
-    }
-    if (/5 MB/i.test(raw)) {
-      return L({ en: raw, ar: 'حجم الصورة أكبر من 5 ميغابايت.' });
-    }
-    if (/empty|unreadable/i.test(raw)) {
-      return L({ en: raw, ar: 'ملف الصورة فارغ أو غير قابل للقراءة.' });
-    }
-    if (/Sign in/i.test(raw)) {
-      return L({ en: raw, ar: 'سجّل الدخول بحساب مدير أولًا.' });
-    }
-    return raw;
-  };
+  const errorText = (raw: string | undefined) =>
+    localizeError(raw, { en: 'Image upload failed.', ar: 'فشل رفع الصورة.' }, L);
 
   const handleFile = async (file: File | null) => {
     if (!file || busy) return;
@@ -94,7 +79,7 @@ export default function AdminImageUpload({
         }),
       );
     } catch (cause) {
-      setError(errorText(cause instanceof Error ? cause.message : 'Image upload failed.'));
+      setError(errorText(cause instanceof Error ? cause.message : undefined));
     } finally {
       setUploading(false);
       onBusyChange?.(false);
@@ -264,7 +249,7 @@ export default function AdminImageUpload({
                 setError('');
               }}
               aria-label={L({ en: 'Existing image link', ar: 'رابط الصورة الحالي' })}
-              placeholder="/images/... or https://..."
+              placeholder={L({ en: '/images/... or https://...', ar: '/images/... أو https://...' })}
               className="input-field mt-1.5 !py-1.5 text-[11px]"
             />
           </details>

@@ -38,7 +38,7 @@ test('Admin uses its own header with one mobile menu control and a standalone au
 test('Product editor keeps one form state across four tabs with validation and save guards', () => {
   const manager = read('src/components/admin/ProductManager.tsx');
   for (const label of ['Basic Details', 'Images', 'Variants & Inventory', 'SEO & Visibility']) {
-    assert.match(manager, new RegExp(`label: '${label.replace('&', '&')}'`));
+    assert.match(manager, new RegExp(`label: \\{ en: '${label}', ar: '[^']+' \\}`));
   }
   assert.match(manager, /const \[form, setForm\] = useState<ProductInput \| null>\(null\)/);
   assert.match(manager, /const \[editorTab, setEditorTab\] = useState<EditorTab>\('basic'\)/);
@@ -49,7 +49,7 @@ test('Product editor keeps one form state across four tabs with validation and s
   assert.match(manager, /editorTab === 'visibility' &&/);
   assert.match(manager, /submittingRef\.current/);
   assert.match(manager, /window\.addEventListener\('beforeunload'/);
-  assert.match(manager, /window\.confirm\(DISCARD_MESSAGE\)/);
+  assert.match(manager, /window\.confirm\(L\(DISCARD_MESSAGE\)\)/);
   assert.match(manager, /'Saving…'/);
   assert.match(manager, /role="alert"/);
   assert.match(manager, /English product name is required\./);

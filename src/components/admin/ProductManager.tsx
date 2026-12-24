@@ -71,10 +71,19 @@ import {
 } from '../../lib/liveCatalogue.mjs';
 import { familyLabels, temperamentLabels, vocalLabels, birdSizeLabels } from '../../data/birds';
 import type { BirdSize, CatalogueItemType } from '../../types';
+import { localizeCause, localizeError } from './adminMessages';
 
 const field = 'input-field !py-1.5 text-[11.5px]';
 const area = 'input-field min-h-[64px] !py-1.5 text-[11.5px]';
 const smallBtn = 'inline-flex min-h-[30px] items-center justify-center gap-1 rounded-full border border-hairline px-2.5 py-1 text-[10px] font-semibold';
+
+const MOVEMENT_LABELS: Record<string, string> = {
+  adjustment: 'تسوية',
+  sale: 'بيع',
+  order: 'طلب',
+  return: 'مرتجع',
+  restock: 'إعادة تعبئة',
+};
 
 const ITEM_TYPE_LABELS: Record<CatalogueItemType, { en: string; ar: string }> = {
   product: { en: 'Product / Accessory / Food', ar: 'منتج / إكسسوار / غذاء' },
@@ -145,14 +154,14 @@ function liveFormFromRow(row: AdminProductRow): LivePetInput {
 
 type EditorTab = 'basic' | 'images' | 'inventory' | 'visibility';
 
-const EDITOR_TABS: Array<{ id: EditorTab; label: string; icon: typeof FileText }> = [
-  { id: 'basic', label: 'Basic Details', icon: FileText },
-  { id: 'images', label: 'Images', icon: ImageIcon },
-  { id: 'inventory', label: 'Variants & Inventory', icon: Boxes },
-  { id: 'visibility', label: 'SEO & Visibility', icon: Eye },
+const EDITOR_TABS: Array<{ id: EditorTab; label: { en: string; ar: string }; icon: typeof FileText }> = [
+  { id: 'basic', label: { en: 'Basic Details', ar: 'التفاصيل الأساسية' }, icon: FileText },
+  { id: 'images', label: { en: 'Images', ar: 'الصور' }, icon: ImageIcon },
+  { id: 'inventory', label: { en: 'Variants & Inventory', ar: 'المتغيرات والمخزون' }, icon: Boxes },
+  { id: 'visibility', label: { en: 'SEO & Visibility', ar: 'محركات البحث والظهور' }, icon: Eye },
 ];
 
-const DISCARD_MESSAGE = 'Discard unsaved changes?';
+const DISCARD_MESSAGE = { en: 'Discard unsaved changes?', ar: 'تجاهل التغييرات غير المحفوظة؟' };
 
 function emptyForm(categoryId: string): ProductInput {
   return {
@@ -227,16 +236,17 @@ function StockEditor({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { L } = useLocale();
 
   const apply = async () => {
     setError('');
     const value = Number(delta);
     if (!Number.isInteger(value) || value === 0) {
-      setError('Enter a non-zero whole number.');
+      setError(L({ en: 'Enter a non-zero whole number.', ar: 'أدخل عددًا صحيحًا غير صفر.' }));
       return;
     }
     if (reason.trim().length < 2) {
-      setError('Reason is required.');
+      setError(L({ en: 'Reason is required.', ar: 'السبب مطلوب.' }));
       return;
     }
     setBusy(true);
@@ -244,9 +254,17 @@ function StockEditor({
       const result = await adjustStock(productId, variantId, value, reason);
       setDelta('');
       setReason('');
-      onDone(`${label}: stock ${result.previousQuantity} → ${result.newQuantity} (${result.movementType}).`);
+      const movement = result.movementType
+        ? L({ en: result.movementType, ar: MOVEMENT_LABELS[result.movementType] ?? result.movementType })
+        : '';
+      onDone(
+        L({
+          en: `${label}: stock ${result.previousQuantity} → ${result.newQuantity}${movement ? ` (${movement})` : ''}.`,
+          ar: `${label}: المخزون ${result.previousQuantity} → ${result.newQuantity}${movement ? ` (${movement})` : ''}.`,
+        }),
+      );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Stock change failed.');
+      setError(localizeCause(cause, { en: 'Stock change failed.', ar: 'فشل تعديل المخزون.' }, L));
     } finally {
       setBusy(false);
     }
@@ -257,7 +275,7 @@ function StockEditor({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11.5px] font-semibold text-ink">{label}</p>
         <span className="rounded-full bg-sand px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-emerald">
-          On hand: {stock}
+          {L({ en: `On hand: ${stock}`, ar: `المتوفر حاليًا: ${stock}` })}
         </span>
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-[90px_1fr_auto]">
@@ -266,15 +284,15 @@ function StockEditor({
           step={1}
           value={delta}
           onChange={(event) => setDelta(event.target.value)}
-          placeholder="+/- qty"
-          aria-label={`${label} stock change`}
+          placeholder={L({ en: '+/- qty', ar: '+/- الكمية' })}
+          aria-label={L({ en: `${label} stock change`, ar: `${label} تغيير المخزون` })}
           className={field}
         />
         <input
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          placeholder="Reason, e.g. stock count"
-          aria-label={`${label} reason`}
+          placeholder={L({ en: 'Reason, e.g. stock count', ar: 'السبب، مثل جرد المخزون' })}
+          aria-label={L({ en: `${label} reason`, ar: `${label} السبب` })}
           className={field}
         />
         <button
@@ -284,7 +302,7 @@ function StockEditor({
           className="rounded-full bg-emerald px-3 py-1.5 text-[10.5px] font-semibold text-ivory disabled:opacity-60"
         >
           {busy ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" aria-hidden="true" /> : null}
-          Adjust stock
+          {L({ en: 'Adjust stock', ar: 'تعديل المخزون' })}
         </button>
       </div>
       {error && <p className="mt-1.5 text-[10px] text-terracotta">{error}</p>}
@@ -294,6 +312,18 @@ function StockEditor({
 
 export default function ProductManager() {
   const { L } = useLocale();
+  const statusLabel = (value: string): string =>
+    value === 'active'
+      ? L({ en: 'active', ar: 'نشط' })
+      : value === 'archived'
+        ? L({ en: 'archived', ar: 'مؤرشف' })
+        : L({ en: 'draft', ar: 'مسودة' });
+  const tierLabel = (value: string): string =>
+    value === 'entry'
+      ? L({ en: 'entry', ar: 'اقتصادية' })
+      : value === 'mid'
+        ? L({ en: 'mid', ar: 'متوسطة' })
+        : L({ en: 'premium', ar: 'ممتازة' });
   const catalog = useCatalog();
   const [snap, setSnap] = useState<AdminCatalogSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -326,7 +356,7 @@ export default function ProductManager() {
       setError('');
       return next;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load the catalogue.');
+      setError(localizeCause(cause, { en: 'Could not load the catalogue.', ar: 'تعذّر تحميل الكتالوج.' }, L));
       return null;
     } finally {
       setLoading(false);
@@ -362,11 +392,11 @@ export default function ProductManager() {
       await syncPublic();
       setNotice(message);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Action failed.');
+      setError(localizeCause(cause, { en: 'Action failed.', ar: 'فشل الإجراء.' }, L));
     } finally {
       setBusy(false);
     }
-  }, [reload, syncPublic]);
+  }, [reload, syncPublic, L]);
 
   const products = snap?.products ?? [];
   const imagesFor = useCallback(
@@ -394,7 +424,7 @@ export default function ProductManager() {
     });
   }, [products, query, typeFilter, categoryFilter, snap]);
 
-  const confirmDiscard = () => !hasUnsavedChanges || window.confirm(DISCARD_MESSAGE);
+  const confirmDiscard = () => !hasUnsavedChanges || window.confirm(L(DISCARD_MESSAGE));
 
   const openEditor = (nextForm: ProductInput, newFlag: boolean, id: string | null) => {
     setTab('products');
@@ -432,24 +462,24 @@ export default function ProductManager() {
     if (!form || busy || submittingRef.current) return;
     if (!form.nameEn.trim()) {
       setEditorTab('basic');
-      setError('English product name is required.');
+      setError(L({ en: 'English product name is required.', ar: 'اسم المنتج بالإنجليزية مطلوب.' }));
       return;
     }
     if (!form.categoryId) {
       setEditorTab('basic');
-      setError('Choose a category.');
+      setError(L({ en: 'Choose a category.', ar: 'اختر تصنيفًا.' }));
       return;
     }
     if (!form.sku.trim()) {
       setEditorTab('basic');
-      setError('SKU is required.');
+      setError(L({ en: 'SKU is required.', ar: 'رمز SKU مطلوب.' }));
       return;
     }
     if (form.status === 'active') {
       const imageCount = savedId ? imagesFor(savedId).length : 0;
       if (imageCount === 0) {
         setEditorTab('images');
-        setError('Add at least one image before publishing this product.');
+        setError(L({ en: 'Add at least one image before publishing this product.', ar: 'أضف صورة واحدة على الأقل قبل نشر هذا المنتج.' }));
         return;
       }
     }
@@ -463,7 +493,7 @@ export default function ProductManager() {
         setIsNew(false);
         setForm(nextForm);
         setInitialSnapshot(JSON.stringify(nextForm));
-      }, wasNew ? 'Product created.' : 'Product saved.');
+      }, wasNew ? L({ en: 'Product created.', ar: 'تم إنشاء المنتج.' }) : L({ en: 'Product saved.', ar: 'تم حفظ المنتج.' }));
       if (wasNew) setEditorTab('images');
     } finally {
       submittingRef.current = false;
@@ -496,9 +526,9 @@ export default function ProductManager() {
       });
       await reload();
       await syncPublic();
-      setNotice('Image uploaded.');
+      setNotice(L({ en: 'Image uploaded.', ar: 'تم رفع الصورة.' }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Image upload failed.');
+      setError(localizeCause(cause, { en: 'Image upload failed.', ar: 'فشل رفع الصورة.' }, L));
     } finally {
       setImageBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -513,9 +543,9 @@ export default function ProductManager() {
       await replaceProductImage(image, file);
       await reload();
       await syncPublic();
-      setNotice('Image replaced.');
+      setNotice(L({ en: 'Image replaced.', ar: 'تم استبدال الصورة.' }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Image replacement failed.');
+      setError(localizeCause(cause, { en: 'Image replacement failed.', ar: 'فشل استبدال الصورة.' }, L));
     } finally {
       setImageBusy(false);
     }
@@ -528,14 +558,14 @@ export default function ProductManager() {
     if (index < 0 || target < 0 || target >= list.length) return;
     const next = list.slice();
     [next[index], next[target]] = [next[target], next[index]];
-    await run(() => reorderProductImages(productId, next.map((image) => image.id)), 'Image order saved.');
+    await run(() => reorderProductImages(productId, next.map((image) => image.id)), L({ en: 'Image order saved.', ar: 'تم حفظ ترتيب الصور.' }));
   };
 
   const removeImage = async (image: AdminImageRow) => {
     if (imageBusy) return;
     if (
       !window.confirm(
-        'Remove this image from the product? If another product uses the same file, the file is kept.',
+        L({ en: 'Remove this image from the product? If another product uses the same file, the file is kept.', ar: 'إزالة هذه الصورة من المنتج؟ إذا كان منتج آخر يستخدم الملف نفسه، فسيُحتفظ بالملف.' }),
       )
     )
       return;
@@ -546,9 +576,9 @@ export default function ProductManager() {
       const result = await deleteProductImage(image);
       await reload();
       await syncPublic();
-      setNotice(result.warning ?? 'Image deleted.');
+      setNotice(localizeError(result.warning, { en: 'Image deleted.', ar: 'تم حذف الصورة.' }, L));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Image delete failed.');
+      setError(localizeCause(cause, { en: 'Image delete failed.', ar: 'فشل حذف الصورة.' }, L));
     } finally {
       setImageBusy(false);
     }
@@ -558,7 +588,7 @@ export default function ProductManager() {
     return (
       <p className="flex items-center gap-2 rounded-2xl border border-hairline bg-white p-4 text-[11.5px] text-stone">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        Loading catalogue…
+        {L({ en: 'Loading catalogue…', ar: 'جارٍ تحميل الكتالوج…' })}
       </p>
     );
   }
@@ -567,23 +597,20 @@ export default function ProductManager() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">Catalogue</p>
-          <h2 className="mt-1 text-[20px] font-bold text-emerald">Catalogue manager</h2>
+          <p className="eyebrow">{L({ en: 'Catalogue', ar: 'الكتالوج' })}</p>
+          <h2 className="mt-1 text-[20px] font-bold text-emerald">{L({ en: 'Catalogue manager', ar: 'إدارة الكتالوج' })}</h2>
           <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-stone">
-            Add and edit every catalogue item in one place: Birds, Tortoises, Aquarium Fish, Other Live Pets and
-            ordinary Products. Published items appear automatically in Shop; Birds also appear on the Birds page,
-            featured items on Home, and the newest items in Latest Arrivals. Stock changes use the approved
-            inventory functions only.
+            {L({ en: 'Add and edit every catalogue item in one place: Birds, Tortoises, Aquarium Fish, Other Live Pets and ordinary Products. Published items appear automatically in Shop; Birds also appear on the Birds page, featured items on Home, and the newest items in Latest Arrivals. Stock changes use the approved inventory functions only.', ar: 'أضف وعدّل كل عنصر في الكتالوج من مكان واحد: الطيور والسلاحف وأسماك الزينة والحيوانات الأليفة الأخرى والمنتجات العادية. تظهر العناصر المنشورة تلقائيًا في المتجر، وتظهر الطيور أيضًا في صفحة الطيور، والعناصر المميزة في الرئيسية، وأحدث العناصر في قسم أحدث الإضافات. وتستخدم تغييرات المخزون دوال المخزون المعتمدة فقط.' })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void reload()} disabled={loading || busy} className="btn-outline px-3 py-2 text-[11px]">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            Refresh
+            {L({ en: 'Refresh', ar: 'تحديث' })}
           </button>
           <button type="button" onClick={startNew} disabled={busy} className="btn-primary px-4 py-2 text-[11px]">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Add new item
+            {L({ en: 'Add new item', ar: 'إضافة عنصر جديد' })}
           </button>
         </div>
       </div>
@@ -593,14 +620,14 @@ export default function ProductManager() {
           <p>{error || catalog.error}</p>
           {catalog.error && (
             <p className="mt-1 text-[10px] text-stone">
-              Catalogue source: {catalog.source === 'static' ? 'local fallback' : 'live database'}.
-              {catalog.fallbackReason ? ` Fallback: ${catalog.fallbackReason}.` : ''}
+              {L({ en: `Catalogue source: ${catalog.source === 'static' ? 'local fallback' : 'live database'}.`, ar: `مصدر الكتالوج: ${catalog.source === 'static' ? 'النسخة المحلية' : 'قاعدة البيانات المباشرة'}.` })}
+              {catalog.fallbackReason ? ` ${L({ en: 'Fallback: ', ar: 'الرجوع إلى البديل: ' })}${catalog.fallbackReason}.` : ''}
             </p>
           )}
           {catalog.error && (
             <button type="button" onClick={() => void refreshCatalog()} disabled={catalog.loading} className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-terracotta/35 px-3 py-1.5 font-semibold disabled:opacity-50">
               <RefreshCw className={`h-3 w-3 ${catalog.loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-              Retry public catalogue
+              {L({ en: 'Retry public catalogue', ar: 'إعادة محاولة تحميل الكتالوج العام' })}
             </button>
           )}
         </div>
@@ -618,7 +645,7 @@ export default function ProductManager() {
           className={`rounded-full px-4 py-2 text-[11px] font-semibold ${tab === 'products' ? 'bg-emerald text-ivory' : 'border border-hairline bg-white text-stone'}`}
         >
           <Package className="mr-1.5 inline h-3.5 w-3.5" aria-hidden="true" />
-          Products ({products.length})
+          {L({ en: 'Products', ar: 'المنتجات' })} ({products.length})
         </button>
         <button
           type="button"
@@ -626,41 +653,41 @@ export default function ProductManager() {
           className={`rounded-full px-4 py-2 text-[11px] font-semibold ${tab === 'categories' ? 'bg-emerald text-ivory' : 'border border-hairline bg-white text-stone'}`}
         >
           <FolderPlus className="mr-1.5 inline h-3.5 w-3.5" aria-hidden="true" />
-          Categories ({snap?.categories.length ?? 0})
+          {L({ en: 'Categories', ar: 'التصنيفات' })} ({snap?.categories.length ?? 0})
         </button>
       </div>
 
       {tab === 'categories' && snap && (
         <div className="rounded-2xl border border-hairline bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[13px] font-bold text-ink">Categories</h3>
+            <h3 className="text-[13px] font-bold text-ink">{L({ en: 'Categories', ar: 'التصنيفات' })}</h3>
             <button
               type="button"
               onClick={() => setCatForm({ nameEn: '', nameAr: '', visible: true, sortOrder: snap.categories.length + 1 })}
               className="btn-outline px-3 py-1.5 text-[10.5px]"
             >
               <Plus className="h-3 w-3" aria-hidden="true" />
-              New category
+              {L({ en: 'New category', ar: 'تصنيف جديد' })}
             </button>
           </div>
 
           {catForm && (
             <div className="mt-3 grid items-end gap-2 rounded-xl border border-hairline bg-ivory/50 p-3 sm:grid-cols-[1fr_1fr_90px_auto_auto]">
               <label className="block">
-                <span className="field-label">English name</span>
-                <input value={catForm.nameEn} onChange={(event) => setCatForm({ ...catForm, nameEn: event.target.value })} className={field} />
+                <span className="field-label">{L({ en: 'English name', ar: 'الاسم بالإنجليزية' })}</span>
+                <input dir="ltr" value={catForm.nameEn} onChange={(event) => setCatForm({ ...catForm, nameEn: event.target.value })} className={field} />
               </label>
               <label className="block">
-                <span className="field-label">Arabic name</span>
+                <span className="field-label">{L({ en: 'Arabic name', ar: 'الاسم بالعربية' })}</span>
                 <input dir="rtl" value={catForm.nameAr} onChange={(event) => setCatForm({ ...catForm, nameAr: event.target.value })} className={field} />
               </label>
               <label className="block">
-                <span className="field-label">Order</span>
-                <input type="number" value={catForm.sortOrder} onChange={(event) => setCatForm({ ...catForm, sortOrder: Number(event.target.value) || 0 })} className={field} />
+                <span className="field-label">{L({ en: 'Order', ar: 'الترتيب' })}</span>
+                <input type="number" dir="ltr" value={catForm.sortOrder} onChange={(event) => setCatForm({ ...catForm, sortOrder: Number(event.target.value) || 0 })} className={field} />
               </label>
               <label className="flex items-center gap-2 pb-2 text-[11px] text-ink">
                 <input type="checkbox" checked={catForm.visible} onChange={(event) => setCatForm({ ...catForm, visible: event.target.checked })} className="h-4 w-4 accent-emerald" />
-                Visible
+                {L({ en: 'Visible', ar: 'ظاهر' })}
               </label>
               <div className="flex gap-1.5">
                 <button
@@ -669,13 +696,13 @@ export default function ProductManager() {
                   onClick={() => void run(async () => {
                     await saveCategory(catForm);
                     setCatForm(null);
-                  }, 'Category saved.')}
+                  }, L({ en: 'Category saved.', ar: 'تم حفظ التصنيف.' }))}
                   className="btn-primary px-3 py-1.5 text-[10.5px]"
                 >
-                  Save
+                  {L({ en: 'Save', ar: 'حفظ' })}
                 </button>
                 <button type="button" onClick={() => setCatForm(null)} className="btn-outline px-3 py-1.5 text-[10.5px]">
-                  Cancel
+                  {L({ en: 'Cancel', ar: 'إلغاء' })}
                 </button>
               </div>
             </div>
@@ -689,7 +716,7 @@ export default function ProductManager() {
                     {category.name_en} {category.name_ar ? <span className="text-stone">· {category.name_ar}</span> : null}
                   </p>
                   <p className="mt-0.5 text-[10px] text-stone" dir="ltr">
-                    {category.id} · order {category.sort_order} · {category.archived_at ? 'Archived' : category.visible ? 'Visible' : 'Hidden'}
+                    {category.id} · {L({ en: 'order', ar: 'الترتيب' })} {category.sort_order} · {category.archived_at ? L({ en: 'Archived', ar: 'مؤرشف' }) : category.visible ? L({ en: 'Visible', ar: 'ظاهر' }) : L({ en: 'Hidden', ar: 'مخفي' })}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -698,26 +725,26 @@ export default function ProductManager() {
                     onClick={() => setCatForm({ id: category.id, nameEn: category.name_en, nameAr: category.name_ar ?? '', visible: category.visible, sortOrder: category.sort_order })}
                     className={smallBtn}
                   >
-                    <Pencil className="h-3 w-3" aria-hidden="true" /> Edit
+                    <Pencil className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Edit', ar: 'تعديل' })}
                   </button>
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void run(() => setCategoryArchived(category.id, !category.archived_at), category.archived_at ? 'Category restored.' : 'Category archived.')}
+                    onClick={() => void run(() => setCategoryArchived(category.id, !category.archived_at), category.archived_at ? L({ en: 'Category restored.', ar: 'تمت استعادة التصنيف.' }) : L({ en: 'Category archived.', ar: 'تمت أرشفة التصنيف.' }))}
                     className={smallBtn}
                   >
-                    <Archive className="h-3 w-3" aria-hidden="true" /> {category.archived_at ? 'Restore' : 'Archive'}
+                    <Archive className="h-3 w-3" aria-hidden="true" /> {category.archived_at ? L({ en: 'Restore', ar: 'استعادة' }) : L({ en: 'Archive', ar: 'أرشفة' })}
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => {
-                      if (!window.confirm('Delete this category? Categories used by products cannot be deleted.')) return;
-                      void run(() => deleteCategory(category.id), 'Category deleted.');
+                      if (!window.confirm(L({ en: 'Delete this category? Categories used by products cannot be deleted.', ar: 'حذف هذا التصنيف؟ لا يمكن حذف التصنيفات المستخدمة في المنتجات.' }))) return;
+                      void run(() => deleteCategory(category.id), L({ en: 'Category deleted.', ar: 'تم حذف التصنيف.' }));
                     }}
                     className={`${smallBtn} text-terracotta`}
                   >
-                    <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete
+                    <Trash2 className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Delete', ar: 'حذف' })}
                   </button>
                 </div>
               </li>
@@ -733,15 +760,15 @@ export default function ProductManager() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3 sm:px-5">
                 <div className="min-w-0">
                   <h3 className="truncate text-[14px] font-bold text-emerald">
-                    {isNew ? 'New catalogue item' : `Edit: ${form.nameEn || form.id}`}
+                    {isNew ? L({ en: 'New catalogue item', ar: 'عنصر كتالوج جديد' }) : `${L({ en: 'Edit', ar: 'تعديل' })}: ${form.nameEn || form.id}`}
                   </h3>
                   <p className="mt-0.5 text-[10px] text-stone">
-                    {savedProduct ? `Status: ${savedProduct.status}` : 'Not saved yet'}
-                    {hasUnsavedChanges ? ' · Unsaved changes' : ''}
+                    {savedProduct ? `${L({ en: 'Status', ar: 'الحالة' })}: ${statusLabel(savedProduct.status)}` : L({ en: 'Not saved yet', ar: 'لم يُحفظ بعد' })}
+                    {hasUnsavedChanges ? ` · ${L({ en: 'Unsaved changes', ar: 'تغييرات غير محفوظة' })}` : ''}
                   </p>
                 </div>
                 <button type="button" onClick={() => closeEditor()} disabled={busy} className="btn-outline px-3 py-1.5 text-[10.5px] disabled:opacity-50">
-                  Cancel
+                  {L({ en: 'Cancel', ar: 'إلغاء' })}
                 </button>
               </div>
 
@@ -753,7 +780,7 @@ export default function ProductManager() {
 
               <div
                 role="tablist"
-                aria-label="Product editor sections"
+                aria-label={L({ en: 'Product editor sections', ar: 'أقسام محرّر المنتج' })}
                 className="hide-scrollbar mt-3 flex gap-1.5 overflow-x-auto border-b border-hairline px-4 sm:px-5"
               >
                 {EDITOR_TABS.map((entry) => {
@@ -775,7 +802,7 @@ export default function ProductManager() {
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {entry.label}
+                      {L(entry.label)}
                     </button>
                   );
                 })}
@@ -790,7 +817,7 @@ export default function ProductManager() {
                 {editorTab === 'basic' && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block sm:col-span-2">
-                      <span className="field-label">Item type *</span>
+                      <span className="field-label">{L({ en: 'Item type *', ar: 'نوع العنصر *' })}</span>
                       <select
                         value={form.itemType}
                         onChange={(event) => {
@@ -814,38 +841,37 @@ export default function ProductManager() {
                         ))}
                       </select>
                       <span className="mt-1 block text-[10px] text-stone">
-                        Birds, tortoises, aquarium fish and other live pets are live-pet types. Accessories, food and
-                        habitats stay under Product. Live pets use product-level availability, never size variants.
+                        {L({ en: 'Birds, tortoises, aquarium fish and other live pets are live-pet types. Accessories, food and habitats stay under Product. Live pets use product-level availability, never size variants.', ar: 'الطيور والسلاحف وأسماك الزينة والحيوانات الأليفة الأخرى هي أنواع الحيوانات الحية. أما الإكسسوارات والغذاء والبيئات فتبقى ضمن المنتجات. وتستخدم الحيوانات الحية توفر المنتج نفسه، ولا تستخدم متغيرات المقاس أبدًا.' })}
                       </span>
                     </label>
                     <label className="block">
-                      <span className="field-label">Product ID / URL slug</span>
+                      <span className="field-label">{L({ en: 'Product ID / URL slug', ar: 'معرّف المنتج / رابط الصفحة المختصر' })}</span>
                       <input
                         dir="ltr"
                         value={form.id}
                         disabled={!isNew}
                         onChange={(event) => setForm({ ...form, id: suggestedProductId(event.target.value) })}
-                        placeholder="e.g. olive-wood-ladder"
+                        placeholder={L({ en: 'e.g. olive-wood-ladder', ar: 'مثال: olive-wood-ladder' })}
                         className={field}
                       />
-                      <span className="mt-1 block text-[10px] text-stone">Lowercase letters, numbers and hyphens. This cannot change after creation.</span>
+                      <span className="mt-1 block text-[10px] text-stone">{L({ en: 'Lowercase letters, numbers and hyphens. This cannot change after creation.', ar: 'أحرف إنجليزية صغيرة وأرقام وشرطات فقط. ولا يمكن تغييره بعد الإنشاء.' })}</span>
                     </label>
                     <label className="block">
-                      <span className="field-label">SKU *</span>
+                      <span className="field-label">{L({ en: 'SKU *', ar: 'رمز SKU *' })}</span>
                       <input dir="ltr" value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} className={field} />
                     </label>
 
                     <label className="block">
-                      <span className="field-label">English name *</span>
+                      <span className="field-label">{L({ en: 'English name *', ar: 'الاسم بالإنجليزية *' })}</span>
                       <input value={form.nameEn} onChange={(event) => setForm({ ...form, nameEn: event.target.value })} className={field} />
                     </label>
                     <label className="block">
-                      <span className="field-label">Arabic name</span>
+                      <span className="field-label">{L({ en: 'Arabic name', ar: 'الاسم بالعربية' })}</span>
                       <input dir="rtl" value={form.nameAr} onChange={(event) => setForm({ ...form, nameAr: event.target.value })} className={field} />
                     </label>
 
                     <label className="block">
-                      <span className="field-label">Category *</span>
+                      <span className="field-label">{L({ en: 'Category *', ar: 'التصنيف *' })}</span>
                       <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })} className={field}>
                         {(snap?.categories ?? []).filter((category) => !category.archived_at).map((category) => (
                           <option key={category.id} value={category.id}>{category.name_en}</option>
@@ -864,11 +890,11 @@ export default function ProductManager() {
                     </label>
 
                     <label className="block">
-                      <span className="field-label">Regular price (SAR)</span>
+                      <span className="field-label">{L({ en: 'Regular price (SAR)', ar: 'السعر العادي (ريال)' })}</span>
                       <input type="number" min={0} step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: Number(event.target.value) || 0 })} className={field} />
                     </label>
                     <label className="block">
-                      <span className="field-label">Compare-at price (optional)</span>
+                      <span className="field-label">{L({ en: 'Compare-at price (optional)', ar: 'السعر قبل الخصم (اختياري)' })}</span>
                       <input
                         type="number"
                         min={0}
@@ -882,69 +908,69 @@ export default function ProductManager() {
                     {form.itemType === 'product' ? (
                       <>
                         <label className="block">
-                          <span className="field-label">Species group (optional)</span>
+                          <span className="field-label">{L({ en: 'Species group (optional)', ar: 'مجموعة الفصيلة (اختياري)' })}</span>
                           <select value={form.speciesGroup} onChange={(event) => setForm({ ...form, speciesGroup: event.target.value })} className={field}>
-                            <option value="">None</option>
-                            <option value="aquarium-fish">Aquarium fish</option>
-                            <option value="tortoises">Tortoises</option>
-                            <option value="accessories">Accessories</option>
+                            <option value="">{L({ en: 'None', ar: 'بدون' })}</option>
+                            <option value="aquarium-fish">{L({ en: 'Aquarium fish', ar: 'أسماك الزينة' })}</option>
+                            <option value="tortoises">{L({ en: 'Tortoises', ar: 'السلاحف' })}</option>
+                            <option value="accessories">{L({ en: 'Accessories', ar: 'الإكسسوارات' })}</option>
                           </select>
                         </label>
                         <label className="block">
-                          <span className="field-label">Accessory group (optional)</span>
+                          <span className="field-label">{L({ en: 'Accessory group (optional)', ar: 'مجموعة الإكسسوارات (اختياري)' })}</span>
                           <select value={form.accessoryGroup} onChange={(event) => setForm({ ...form, accessoryGroup: event.target.value })} className={field}>
-                            <option value="">None</option>
-                            <option value="birds">Birds</option>
-                            <option value="aquarium">Aquarium</option>
-                            <option value="tortoises">Tortoises</option>
+                            <option value="">{L({ en: 'None', ar: 'بدون' })}</option>
+                            <option value="birds">{L({ en: 'Birds', ar: 'الطيور' })}</option>
+                            <option value="aquarium">{L({ en: 'Aquarium', ar: 'الأحواض المائية' })}</option>
+                            <option value="tortoises">{L({ en: 'Tortoises', ar: 'السلاحف' })}</option>
                           </select>
                         </label>
                       </>
                     ) : (
                       <div className="rounded-xl border border-hairline bg-ivory/50 px-3 py-2.5 text-[10.5px] leading-relaxed text-stone sm:col-span-2">
-                        Live pet saved under <strong className="font-semibold text-ink">{L(ITEM_TYPE_LABELS[form.itemType])}</strong>.
-                        Availability uses product-level stock so each animal is one countable item, never a size variant.
+                        {L({ en: 'Live pet saved under', ar: 'يُحفظ الحيوان الحي تحت' })} <strong className="font-semibold text-ink">{L(ITEM_TYPE_LABELS[form.itemType])}</strong>.{' '}
+                        {L({ en: 'Availability uses product-level stock so each animal is one countable item, never a size variant.', ar: 'يستخدم التوفر مخزون المنتج نفسه، فيكون كل حيوان عنصرًا واحدًا قابلًا للعد، وليس متغير مقاس.' })}
                       </div>
                     )}
 
                     <label className="block sm:col-span-2">
-                      <span className="field-label">Short description — English</span>
-                      <textarea value={form.shortEn} onChange={(event) => setForm({ ...form, shortEn: event.target.value })} className={area} />
+                      <span className="field-label">{L({ en: 'Short description — English', ar: 'الوصف المختصر — الإنجليزية' })}</span>
+                      <textarea dir="ltr" value={form.shortEn} onChange={(event) => setForm({ ...form, shortEn: event.target.value })} className={area} />
                     </label>
                     <label className="block sm:col-span-2">
-                      <span className="field-label">Short description — Arabic</span>
+                      <span className="field-label">{L({ en: 'Short description — Arabic', ar: 'الوصف المختصر — العربية' })}</span>
                       <textarea dir="rtl" value={form.shortAr} onChange={(event) => setForm({ ...form, shortAr: event.target.value })} className={area} />
                     </label>
                     <label className="block sm:col-span-2">
-                      <span className="field-label">Full description — English</span>
-                      <textarea value={form.descEn} onChange={(event) => setForm({ ...form, descEn: event.target.value })} className={area} />
+                      <span className="field-label">{L({ en: 'Full description — English', ar: 'الوصف الكامل — الإنجليزية' })}</span>
+                      <textarea dir="ltr" value={form.descEn} onChange={(event) => setForm({ ...form, descEn: event.target.value })} className={area} />
                     </label>
                     <label className="block sm:col-span-2">
-                      <span className="field-label">Full description — Arabic</span>
+                      <span className="field-label">{L({ en: 'Full description — Arabic', ar: 'الوصف الكامل — العربية' })}</span>
                       <textarea dir="rtl" value={form.descAr} onChange={(event) => setForm({ ...form, descAr: event.target.value })} className={area} />
                     </label>
 
                     {form.itemType !== 'product' && (
                       <div className="rounded-2xl border border-hairline bg-ivory/40 p-3 sm:col-span-2 sm:p-4">
                         <h4 className="text-[12.5px] font-bold text-ink">
-                          Live pet profile — {L(ITEM_TYPE_LABELS[form.itemType])}
+                          {L({ en: 'Live pet profile', ar: 'ملف الحيوان الحي' })} — {L(ITEM_TYPE_LABELS[form.itemType])}
                         </h4>
                         <p className="mt-0.5 text-[10.5px] leading-relaxed text-stone">
-                          Only fill details you can confirm. Empty fields are not shown as claims.
+                          {L({ en: 'Only fill details you can confirm. Empty fields are not shown as claims.', ar: 'املأ فقط التفاصيل التي يمكنك تأكيدها. ولا تُعرض الحقول الفارغة كادعاءات.' })}
                         </p>
                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
                           {(form.itemType === 'bird' || form.itemType === 'tortoise' || form.itemType === 'aquarium-fish' || form.itemType === 'other-live-pet') && (
                             <label className="block">
-                              <span className="field-label">{form.itemType === 'bird' ? 'Species / family *' : 'Species / type'}</span>
+                              <span className="field-label">{form.itemType === 'bird' ? L({ en: 'Species / family *', ar: 'الفصيلة *' }) : L({ en: 'Species / type', ar: 'النوع' })}</span>
                               {form.itemType === 'bird' ? (
                                 <select value={form.live.family} onChange={(event) => setForm({ ...form, live: { ...form.live, family: event.target.value } })} className={field}>
-                                  <option value="">Choose a family</option>
+                                  <option value="">{L({ en: 'Choose a family', ar: 'اختر الفصيلة' })}</option>
                                   {BIRD_FAMILIES.map((family) => (
-                                    <option key={family} value={family}>{familyLabels[family as keyof typeof familyLabels]?.en ?? family}</option>
+                                    <option key={family} value={family}>{familyLabels[family as keyof typeof familyLabels] ? L(familyLabels[family as keyof typeof familyLabels]) : family}</option>
                                   ))}
                                 </select>
                               ) : (
-                                <input value={form.live.species} onChange={(event) => setForm({ ...form, live: { ...form.live, species: event.target.value } })} className={field} placeholder={form.itemType === 'tortoise' ? 'e.g. Greek tortoise' : form.itemType === 'aquarium-fish' ? 'e.g. Guppy' : 'e.g. Rabbit'} />
+                                <input value={form.live.species} onChange={(event) => setForm({ ...form, live: { ...form.live, species: event.target.value } })} className={field} placeholder={form.itemType === 'tortoise' ? L({ en: 'e.g. Greek tortoise', ar: 'مثال: سلحفاة يونانية' }) : form.itemType === 'aquarium-fish' ? L({ en: 'e.g. Guppy', ar: 'مثال: جوبي' }) : L({ en: 'e.g. Rabbit', ar: 'مثال: أرنب' })} />
                               )}
                             </label>
                           )}
@@ -952,87 +978,87 @@ export default function ProductManager() {
                           {form.itemType === 'bird' && (
                             <>
                               <label className="block">
-                                <span className="field-label">Scientific / Latin name (optional)</span>
+                                <span className="field-label">{L({ en: 'Scientific / Latin name (optional)', ar: 'الاسم العلمي / اللاتيني (اختياري)' })}</span>
                                 <input dir="ltr" value={form.live.latinName} onChange={(event) => setForm({ ...form, live: { ...form.live, latinName: event.target.value } })} className={field} />
                               </label>
                               <label className="block">
-                                <span className="field-label">Size</span>
+                                <span className="field-label">{L({ en: 'Size', ar: 'الحجم' })}</span>
                                 <select value={form.live.size} onChange={(event) => setForm({ ...form, live: { ...form.live, size: event.target.value } })} className={field}>
                                   {BIRD_SIZES.map((size) => (
-                                    <option key={size} value={size}>{birdSizeLabels[size as keyof typeof birdSizeLabels]?.en ?? size}</option>
+                                    <option key={size} value={size}>{birdSizeLabels[size as keyof typeof birdSizeLabels] ? L(birdSizeLabels[size as keyof typeof birdSizeLabels]) : size}</option>
                                   ))}
                                 </select>
                               </label>
                               <label className="block">
-                                <span className="field-label">Age or age range (if supplied)</span>
-                                <input value={form.live.ageLabel} onChange={(event) => setForm({ ...form, live: { ...form.live, ageLabel: event.target.value } })} className={field} placeholder="e.g. 2 years" />
+                                <span className="field-label">{L({ en: 'Age or age range (if supplied)', ar: 'العمر أو الفئة العمرية (إن توفرت)' })}</span>
+                                <input value={form.live.ageLabel} onChange={(event) => setForm({ ...form, live: { ...form.live, ageLabel: event.target.value } })} className={field} placeholder={L({ en: 'e.g. 2 years', ar: 'مثال: سنتان' })} />
                               </label>
                               <label className="block">
-                                <span className="field-label">Temperament</span>
+                                <span className="field-label">{L({ en: 'Temperament', ar: 'الطبع' })}</span>
                                 <select value={form.live.temperament} onChange={(event) => setForm({ ...form, live: { ...form.live, temperament: event.target.value } })} className={field}>
                                   {BIRD_TEMPERAMENTS.map((value) => (
-                                    <option key={value} value={value}>{temperamentLabels[value as keyof typeof temperamentLabels]?.en ?? value}</option>
+                                    <option key={value} value={value}>{temperamentLabels[value as keyof typeof temperamentLabels] ? L(temperamentLabels[value as keyof typeof temperamentLabels]) : value}</option>
                                   ))}
                                 </select>
                               </label>
                               <label className="block">
-                                <span className="field-label">Vocal ability</span>
+                                <span className="field-label">{L({ en: 'Vocal ability', ar: 'القدرة الصوتية' })}</span>
                                 <select value={form.live.vocal} onChange={(event) => setForm({ ...form, live: { ...form.live, vocal: event.target.value } })} className={field}>
                                   {BIRD_VOCALS.map((value) => (
-                                    <option key={value} value={value}>{vocalLabels[value as keyof typeof vocalLabels]?.en ?? value}</option>
+                                    <option key={value} value={value}>{vocalLabels[value as keyof typeof vocalLabels] ? L(vocalLabels[value as keyof typeof vocalLabels]) : value}</option>
                                   ))}
                                 </select>
                               </label>
                               <label className="block">
-                                <span className="field-label">Lifespan (optional)</span>
-                                <input value={form.live.lifespan} onChange={(event) => setForm({ ...form, live: { ...form.live, lifespan: event.target.value } })} className={field} placeholder="e.g. 50–60 years" />
+                                <span className="field-label">{L({ en: 'Lifespan (optional)', ar: 'العمر المتوقع (اختياري)' })}</span>
+                                <input value={form.live.lifespan} onChange={(event) => setForm({ ...form, live: { ...form.live, lifespan: event.target.value } })} className={field} placeholder={L({ en: 'e.g. 50–60 years', ar: 'مثال: 50–60 سنة' })} />
                               </label>
                               <label className="block">
-                                <span className="field-label">Origin / native range (optional)</span>
+                                <span className="field-label">{L({ en: 'Origin / native range (optional)', ar: 'الموطن الأصلي (اختياري)' })}</span>
                                 <input value={form.live.origin} onChange={(event) => setForm({ ...form, live: { ...form.live, origin: event.target.value } })} className={field} />
                               </label>
                               <label className="block">
-                                <span className="field-label">Minimum habitat (for matching)</span>
-                                <input value={form.live.minHabitat} onChange={(event) => setForm({ ...form, live: { ...form.live, minHabitat: event.target.value } })} className={field} placeholder="e.g. An 80 cm habitat with daily out-of-cage time" />
+                                <span className="field-label">{L({ en: 'Minimum habitat (for matching)', ar: 'أصغر بيئة مناسبة (للمطابقة)' })}</span>
+                                <input value={form.live.minHabitat} onChange={(event) => setForm({ ...form, live: { ...form.live, minHabitat: event.target.value } })} className={field} placeholder={L({ en: 'e.g. An 80 cm habitat with daily out-of-cage time', ar: 'مثال: قفص بطول 80 سم مع وقت يومي خارج القفص' })} />
                               </label>
                               <label className="block">
-                                <span className="field-label">Budget tier (for matching)</span>
+                                <span className="field-label">{L({ en: 'Budget tier (for matching)', ar: 'فئة الميزانية (للمطابقة)' })}</span>
                                 <select value={form.live.tier} onChange={(event) => setForm({ ...form, live: { ...form.live, tier: event.target.value } })} className={field}>
                                   {BIRD_TIERS.map((tier) => (
-                                    <option key={tier} value={tier}>{tier}</option>
+                                    <option key={tier} value={tier}>{tierLabel(tier)}</option>
                                   ))}
                                 </select>
                               </label>
                               <label className="block">
-                                <span className="field-label">Noise level (1–5, for matching)</span>
+                                <span className="field-label">{L({ en: 'Noise level (1–5, for matching)', ar: 'مستوى الضوضاء (1–5، للمطابقة)' })}</span>
                                 <select value={form.live.noiseLevel} onChange={(event) => setForm({ ...form, live: { ...form.live, noiseLevel: event.target.value } })} className={field}>
                                   {['1', '2', '3', '4', '5'].map((level) => <option key={level} value={level}>{level}</option>)}
                                 </select>
                               </label>
                               <label className="block">
-                                <span className="field-label">Talking level (1–5, for matching)</span>
+                                <span className="field-label">{L({ en: 'Talking level (1–5, for matching)', ar: 'مستوى الكلام (1–5، للمطابقة)' })}</span>
                                 <select value={form.live.talkLevel} onChange={(event) => setForm({ ...form, live: { ...form.live, talkLevel: event.target.value } })} className={field}>
                                   {['1', '2', '3', '4', '5'].map((level) => <option key={level} value={level}>{level}</option>)}
                                 </select>
                               </label>
                               <label className="block sm:col-span-2">
-                                <span className="field-label">Temperament note (optional)</span>
+                                <span className="field-label">{L({ en: 'Temperament note (optional)', ar: 'ملاحظة عن الطبع (اختياري)' })}</span>
                                 <textarea value={form.live.temperamentNote} onChange={(event) => setForm({ ...form, live: { ...form.live, temperamentNote: event.target.value } })} className={area} />
                               </label>
                               <label className="block sm:col-span-2">
-                                <span className="field-label">Diet (optional)</span>
+                                <span className="field-label">{L({ en: 'Diet (optional)', ar: 'الغذاء (اختياري)' })}</span>
                                 <textarea value={form.live.diet} onChange={(event) => setForm({ ...form, live: { ...form.live, diet: event.target.value } })} className={area} />
                               </label>
                               <label className="block sm:col-span-2">
-                                <span className="field-label">Care (optional)</span>
+                                <span className="field-label">{L({ en: 'Care (optional)', ar: 'العناية (اختياري)' })}</span>
                                 <textarea value={form.live.care} onChange={(event) => setForm({ ...form, live: { ...form.live, care: event.target.value } })} className={area} />
                               </label>
                               <label className="block sm:col-span-2">
-                                <span className="field-label">Health notes (optional — only verified facts)</span>
+                                <span className="field-label">{L({ en: 'Health notes (optional — only verified facts)', ar: 'ملاحظات صحية (اختياري — حقائق موثقة فقط)' })}</span>
                                 <textarea value={form.live.health} onChange={(event) => setForm({ ...form, live: { ...form.live, health: event.target.value } })} className={area} />
                               </label>
                               <label className="block sm:col-span-2">
-                                <span className="field-label">Traits (optional, comma separated)</span>
+                                <span className="field-label">{L({ en: 'Traits (optional, comma separated)', ar: 'السمات (اختياري، مفصولة بفواصل)' })}</span>
                                 <input value={form.live.traits} onChange={(event) => setForm({ ...form, live: { ...form.live, traits: event.target.value } })} className={field} />
                               </label>
                             </>
@@ -1041,11 +1067,11 @@ export default function ProductManager() {
                           {form.itemType === 'tortoise' && (
                             <>
                               <label className="block">
-                                <span className="field-label">Age or size (if supplied)</span>
-                                <input value={form.live.ageLabel} onChange={(event) => setForm({ ...form, live: { ...form.live, ageLabel: event.target.value } })} className={field} placeholder="e.g. Juvenile · 10 cm" />
+                                <span className="field-label">{L({ en: 'Age or size (if supplied)', ar: 'العمر أو الحجم (إن توفر)' })}</span>
+                                <input value={form.live.ageLabel} onChange={(event) => setForm({ ...form, live: { ...form.live, ageLabel: event.target.value } })} className={field} placeholder={L({ en: 'e.g. Juvenile · 10 cm', ar: 'مثال: صغير · 10 سم' })} />
                               </label>
                               <label className="block">
-                                <span className="field-label">Availability</span>
+                                <span className="field-label">{L({ en: 'Availability', ar: 'التوفر' })}</span>
                                 <select value={form.live.availability} onChange={(event) => setForm({ ...form, live: { ...form.live, availability: event.target.value } })} className={field}>
                                   {LIVE_AVAILABILITY.map((value) => (
                                     <option key={value} value={value}>{L(AVAILABILITY_LABELS[value])}</option>
@@ -1058,11 +1084,11 @@ export default function ProductManager() {
                           {form.itemType === 'aquarium-fish' && (
                             <>
                               <label className="block">
-                                <span className="field-label">Size</span>
-                                <input value={form.live.sizeText} onChange={(event) => setForm({ ...form, live: { ...form.live, sizeText: event.target.value } })} className={field} placeholder="e.g. 4–5 cm" />
+                                <span className="field-label">{L({ en: 'Size', ar: 'الحجم' })}</span>
+                                <input value={form.live.sizeText} onChange={(event) => setForm({ ...form, live: { ...form.live, sizeText: event.target.value } })} className={field} placeholder={L({ en: 'e.g. 4–5 cm', ar: 'مثال: 4–5 سم' })} />
                               </label>
                               <label className="block">
-                                <span className="field-label">Quantity / batch availability</span>
+                                <span className="field-label">{L({ en: 'Quantity / batch availability', ar: 'توفر الكمية / الدفعة' })}</span>
                                 <select value={form.live.availability} onChange={(event) => setForm({ ...form, live: { ...form.live, availability: event.target.value } })} className={field}>
                                   {LIVE_AVAILABILITY.map((value) => (
                                     <option key={value} value={value}>{L(AVAILABILITY_LABELS[value])}</option>
@@ -1074,7 +1100,7 @@ export default function ProductManager() {
 
                           {form.itemType === 'other-live-pet' && (
                             <label className="block">
-                              <span className="field-label">Availability</span>
+                              <span className="field-label">{L({ en: 'Availability', ar: 'التوفر' })}</span>
                               <select value={form.live.availability} onChange={(event) => setForm({ ...form, live: { ...form.live, availability: event.target.value } })} className={field}>
                                 {LIVE_AVAILABILITY.map((value) => (
                                   <option key={value} value={value}>{L(AVAILABILITY_LABELS[value])}</option>
@@ -1085,7 +1111,7 @@ export default function ProductManager() {
                         </div>
                         {form.itemType === 'bird' && (
                           <p className="mt-2 text-[10px] text-stone">
-                            Birds are inquiry-only. Every Bird appears on the Birds page and in the Shop Birds tab when Published.
+                            {L({ en: 'Birds are inquiry-only. Every Bird appears on the Birds page and in the Shop Birds tab when Published.', ar: 'الطيور للاستفسار فقط. ويظهر كل طائر منشور في صفحة الطيور وفي تبويب الطيور في المتجر.' })}
                           </p>
                         )}
                       </div>
@@ -1097,7 +1123,7 @@ export default function ProductManager() {
                   <div>
                     {isNew || !savedId ? (
                       <p className="rounded-xl border border-dashed border-hairline bg-ivory/40 px-4 py-6 text-center text-[11.5px] leading-relaxed text-stone">
-                        Save the product first. Then upload images, choose the primary image and reorder the gallery here.
+                        {L({ en: 'Save the product first. Then upload images, choose the primary image and reorder the gallery here.', ar: 'احفظ المنتج أولًا. ثم ارفع الصور واختر الصورة الرئيسية وأعد ترتيب المعرض هنا.' })}
                       </p>
                     ) : (
                       <div>
@@ -1105,16 +1131,15 @@ export default function ProductManager() {
                           <div>
                             <h4 className="flex items-center gap-1.5 text-[12.5px] font-bold text-ink">
                               <ImageIcon className="h-3.5 w-3.5 text-emerald" aria-hidden="true" />
-                              Images ({savedImages.length})
+                              {L({ en: 'Images', ar: 'الصور' })} ({savedImages.length})
                             </h4>
                             <p className="mt-0.5 text-[10.5px] text-stone">
-                              JPEG, PNG, WebP or AVIF up to 5 MB. The primary image is shown first. Gallery images are
-                              hidden until you approve them.
+                              {L({ en: 'JPEG, PNG, WebP or AVIF up to 5 MB. The primary image is shown first. Gallery images are hidden until you approve them.', ar: 'JPEG أو PNG أو WebP أو AVIF بحد أقصى 5 ميجابايت. وتظهر الصورة الرئيسية أولًا. وتبقى صور المعرض مخفية حتى توافق عليها.' })}
                             </p>
                           </div>
                           <label className={`${smallBtn} cursor-pointer bg-emerald text-ivory ${imageBusy ? 'opacity-60' : ''}`}>
                             {imageBusy ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Upload className="h-3 w-3" aria-hidden="true" />}
-                            Upload image
+                            {L({ en: 'Upload image', ar: 'رفع صورة' })}
                             <input
                               ref={fileInputRef}
                               type="file"
@@ -1128,14 +1153,13 @@ export default function ProductManager() {
 
                         {!snap?.galleryFieldSupported && (
                           <p className="mt-2 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-[10.5px] text-ink">
-                            Gallery approval is unavailable until the additive migration 20261217090000_catalog_gallery_and_admin.sql
-                            is approved and applied. New images stay out of the Gallery.
+                            {L({ en: 'Gallery approval is unavailable until the additive migration 20261217090000_catalog_gallery_and_admin.sql is approved and applied. New images stay out of the Gallery.', ar: 'الموافقة على صور المعرض غير متاحة حتى يُعتمد ويُطبّق الترحيل الإضافي 20261217090000_catalog_gallery_and_admin.sql. وتبقى الصور الجديدة خارج المعرض.' })}
                           </p>
                         )}
 
                         {savedImages.length === 0 ? (
                           <p className="mt-3 rounded-xl border border-dashed border-hairline bg-ivory/40 px-4 py-5 text-center text-[11px] text-stone">
-                            No images yet. Upload the first image to make it the primary image.
+                            {L({ en: 'No images yet. Upload the first image to make it the primary image.', ar: 'لا توجد صور بعد. ارفع أول صورة لتكون الصورة الرئيسية.' })}
                           </p>
                         ) : (
                           <ul className="mt-3 space-y-2.5">
@@ -1149,9 +1173,9 @@ export default function ProductManager() {
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     {image.is_primary && (
-                                      <span className="rounded-full bg-emerald px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-ivory">Primary</span>
+                                      <span className="rounded-full bg-emerald px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-ivory">{L({ en: 'Primary', ar: 'رئيسية' })}</span>
                                     )}
-                                    <span className="text-[10px] tabular-nums text-stone">Order {image.sort_order}</span>
+                                    <span className="text-[10px] tabular-nums text-stone">{L({ en: 'Order', ar: 'الترتيب' })} {image.sort_order}</span>
                                     {typeof image.visible_in_gallery === 'boolean' && (
                                       <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-[10.5px] text-ink">
                                         <input
@@ -1160,25 +1184,25 @@ export default function ProductManager() {
                                           disabled={!snap?.galleryFieldSupported || imageBusy}
                                           onChange={(event) => {
                                             const next = event.target.checked;
-                                            void run(() => setGalleryVisibility(image.id, next), next ? 'Image approved for the Gallery.' : 'Image removed from the Gallery.');
+                                            void run(() => setGalleryVisibility(image.id, next), next ? L({ en: 'Image approved for the Gallery.', ar: 'تمت الموافقة على الصورة للمعرض.' }) : L({ en: 'Image removed from the Gallery.', ar: 'تمت إزالة الصورة من المعرض.' }));
                                           }}
                                           className="h-3.5 w-3.5 accent-emerald"
                                         />
-                                        Show in Gallery
+                                        {L({ en: 'Show in Gallery', ar: 'إظهار في المعرض' })}
                                       </label>
                                     )}
                                     {typeof image.visible_in_gallery !== 'boolean' && (
-                                      <span className="ml-auto text-[10px] text-stone">Gallery approval field not installed</span>
+                                      <span className="ml-auto text-[10px] text-stone">{L({ en: 'Gallery approval field not installed', ar: 'حقل الموافقة على المعرض غير مثبّت' })}</span>
                                     )}
                                   </div>
                                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                                     <input
                                       defaultValue={image.alt_en ?? ''}
-                                      placeholder="Alt text — English"
-                                      aria-label="Image alt text English"
+                                      placeholder={L({ en: 'Alt text — English', ar: 'النص البديل — الإنجليزية' })}
+                                      aria-label={L({ en: 'Image alt text English', ar: 'النص البديل للصورة بالإنجليزية' })}
                                       onBlur={(event) => {
                                         if (event.target.value !== (image.alt_en ?? '')) {
-                                          void run(() => updateProductImageMeta(image.id, { altEn: event.target.value }), 'Image text saved.');
+                                          void run(() => updateProductImageMeta(image.id, { altEn: event.target.value }), L({ en: 'Image text saved.', ar: 'تم حفظ نص الصورة.' }));
                                         }
                                       }}
                                       className={field}
@@ -1187,10 +1211,10 @@ export default function ProductManager() {
                                       dir="rtl"
                                       defaultValue={image.alt_ar ?? ''}
                                       placeholder="النص البديل — العربية"
-                                      aria-label="Image alt text Arabic"
+                                      aria-label={L({ en: 'Image alt text Arabic', ar: 'النص البديل للصورة بالعربية' })}
                                       onBlur={(event) => {
                                         if (event.target.value !== (image.alt_ar ?? '')) {
-                                          void run(() => updateProductImageMeta(image.id, { altAr: event.target.value }), 'Image text saved.');
+                                          void run(() => updateProductImageMeta(image.id, { altAr: event.target.value }), L({ en: 'Image text saved.', ar: 'تم حفظ نص الصورة.' }));
                                         }
                                       }}
                                       className={field}
@@ -1198,18 +1222,18 @@ export default function ProductManager() {
                                   </div>
                                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                     <button type="button" disabled={busy || index === 0} onClick={() => void moveImage(savedId, image.id, -1)} className={`${smallBtn} disabled:opacity-40`}>
-                                      <ArrowUp className="h-3 w-3" aria-hidden="true" /> Up
+                                      <ArrowUp className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Up', ar: 'أعلى' })}
                                     </button>
                                     <button type="button" disabled={busy || index === savedImages.length - 1} onClick={() => void moveImage(savedId, image.id, 1)} className={`${smallBtn} disabled:opacity-40`}>
-                                      <ArrowDown className="h-3 w-3" aria-hidden="true" /> Down
+                                      <ArrowDown className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Down', ar: 'أسفل' })}
                                     </button>
                                     {!image.is_primary && (
-                                      <button type="button" disabled={busy} onClick={() => void run(() => setPrimaryImage(savedId, image.id), 'Primary image set.')} className={smallBtn}>
-                                        <Star className="h-3 w-3" aria-hidden="true" /> Set primary
+                                      <button type="button" disabled={busy} onClick={() => void run(() => setPrimaryImage(savedId, image.id), L({ en: 'Primary image set.', ar: 'تم تعيين الصورة الرئيسية.' }))} className={smallBtn}>
+                                        <Star className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Set primary', ar: 'تعيين كرئيسية' })}
                                       </button>
                                     )}
                                     <label className={`${smallBtn} cursor-pointer`}>
-                                      Replace
+                                      {L({ en: 'Replace', ar: 'استبدال' })}
                                       <input
                                         type="file"
                                         accept="image/jpeg,image/png,image/webp,image/avif"
@@ -1219,7 +1243,7 @@ export default function ProductManager() {
                                       />
                                     </label>
                                     <button type="button" disabled={imageBusy} onClick={() => void removeImage(image)} className={`${smallBtn} text-terracotta`}>
-                                      <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete
+                                      <Trash2 className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Delete', ar: 'حذف' })}
                                     </button>
                                   </div>
                                 </div>
@@ -1235,29 +1259,29 @@ export default function ProductManager() {
                 {editorTab === 'inventory' && (
                   <div className="space-y-4">
                     <label className="block max-w-sm">
-                      <span className="field-label">Inventory mode</span>
+                      <span className="field-label">{L({ en: 'Inventory mode', ar: 'وضع المخزون' })}</span>
                       <select value={form.inventoryMode} onChange={(event) => setForm({ ...form, inventoryMode: event.target.value as ProductInput['inventoryMode'] })} className={field}>
-                        <option value="product">Product-level stock</option>
-                        <option value="variant">Variant-level stock (Size)</option>
+                        <option value="product">{L({ en: 'Product-level stock', ar: 'مخزون على مستوى المنتج' })}</option>
+                        <option value="variant">{L({ en: 'Variant-level stock (Size)', ar: 'مخزون على مستوى المتغير (المقاس)' })}</option>
                       </select>
                       {!isNew && form.inventoryMode !== savedMode && (
                         <span className="mt-1 block text-[10px] text-terracotta">
-                          Unpublish the product and set stock to zero before switching mode.
+                          {L({ en: 'Unpublish the product and set stock to zero before switching mode.', ar: 'ألغِ نشر المنتج واجعل المخزون صفرًا قبل تغيير الوضع.' })}
                         </span>
                       )}
                     </label>
 
                     {isNew || !savedId ? (
                       <p className="rounded-xl border border-dashed border-hairline bg-ivory/40 px-4 py-6 text-center text-[11.5px] leading-relaxed text-stone">
-                        Save the product first. Then manage size variants and adjust stock through the approved inventory functions.
+                        {L({ en: 'Save the product first. Then manage size variants and adjust stock through the approved inventory functions.', ar: 'احفظ المنتج أولًا. ثم أدر متغيرات المقاس وعدّل المخزون عبر دوال المخزون المعتمدة.' })}
                       </p>
                     ) : (
                       <>
                         {savedMode === 'variant' && (
                           <div className="rounded-xl border border-hairline p-3">
-                            <h4 className="text-[12.5px] font-bold text-ink">Size variants</h4>
+                            <h4 className="text-[12.5px] font-bold text-ink">{L({ en: 'Size variants', ar: 'متغيرات المقاس' })}</h4>
                             <p className="mt-0.5 text-[10.5px] text-stone">
-                              Each active Size variant has its own stock count. Add small, medium or large; the SKU must be unique.
+                              {L({ en: 'Each active Size variant has its own stock count. Add small, medium or large; the SKU must be unique.', ar: 'لكل متغير مقاس مفعّل عدد مخزون خاص به. أضف صغيرًا أو متوسطًا أو كبيرًا؛ ويجب أن يكون رمز SKU فريدًا.' })}
                             </p>
                             <ul className="mt-2 space-y-1.5">
                               {savedVariants.map((variant) => (
@@ -1266,23 +1290,23 @@ export default function ProductManager() {
                                     <p className="text-[11.5px] font-semibold text-ink">
                                       {variant.option_values?.size ?? '—'} · <span dir="ltr">{variant.sku}</span>
                                     </p>
-                                    <p className="text-[10px] text-stone">{variant.active ? 'Active' : 'Inactive'}</p>
+                                    <p className="text-[10px] text-stone">{variant.active ? L({ en: 'Active', ar: 'نشط' }) : L({ en: 'Inactive', ar: 'غير نشط' })}</p>
                                   </div>
                                   <div className="flex gap-1.5">
                                     <button
                                       type="button"
                                       disabled={busy}
-                                      onClick={() => void run(() => setVariantActive(variant.id, !variant.active), variant.active ? 'Variant deactivated.' : 'Variant activated.')}
+                                      onClick={() => void run(() => setVariantActive(variant.id, !variant.active), variant.active ? L({ en: 'Variant deactivated.', ar: 'تم تعطيل المتغير.' }) : L({ en: 'Variant activated.', ar: 'تم تفعيل المتغير.' }))}
                                       className={smallBtn}
                                     >
-                                      {variant.active ? 'Deactivate' : 'Activate'}
+                                      {variant.active ? L({ en: 'Deactivate', ar: 'تعطيل' }) : L({ en: 'Activate', ar: 'تفعيل' })}
                                     </button>
                                     <button
                                       type="button"
                                       disabled={busy}
                                       onClick={() => {
-                                        if (!window.confirm('Delete this variant? Variants used by orders cannot be deleted.')) return;
-                                        void run(() => deleteVariant(variant.id), 'Variant deleted.');
+                                        if (!window.confirm(L({ en: 'Delete this variant? Variants used by orders cannot be deleted.', ar: 'حذف هذا المتغير؟ لا يمكن حذف المتغيرات المستخدمة في الطلبات.' }))) return;
+                                        void run(() => deleteVariant(variant.id), L({ en: 'Variant deleted.', ar: 'تم حذف المتغير.' }));
                                       }}
                                       className={`${smallBtn} text-terracotta`}
                                     >
@@ -1294,21 +1318,21 @@ export default function ProductManager() {
                             </ul>
                             <div className="mt-2 grid gap-2 sm:grid-cols-[120px_1fr_auto]">
                               <select value={newVariantSize} onChange={(event) => setNewVariantSize(event.target.value as BirdSize)} className={field}>
-                                <option value="small">Small</option>
-                                <option value="medium">Medium</option>
-                                <option value="large">Large</option>
+                                <option value="small">{L({ en: 'Small', ar: 'صغير' })}</option>
+                                <option value="medium">{L({ en: 'Medium', ar: 'متوسط' })}</option>
+                                <option value="large">{L({ en: 'Large', ar: 'كبير' })}</option>
                               </select>
-                              <input value={newVariantSku} onChange={(event) => setNewVariantSku(event.target.value)} placeholder="Variant SKU" className={field} />
+                              <input value={newVariantSku} onChange={(event) => setNewVariantSku(event.target.value)} placeholder={L({ en: 'Variant SKU', ar: 'رمز SKU للمتغير' })} className={field} />
                               <button
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void run(async () => {
                                   await addSizeVariant(savedId, newVariantSize, newVariantSku);
                                   setNewVariantSku('');
-                                }, 'Variant added.')}
+                                }, L({ en: 'Variant added.', ar: 'تمت إضافة المتغير.' }))}
                                 className="rounded-full bg-emerald px-3 py-1.5 text-[10.5px] font-semibold text-ivory disabled:opacity-60"
                               >
-                                Add variant
+                                {L({ en: 'Add variant', ar: 'إضافة متغير' })}
                               </button>
                             </div>
                           </div>
@@ -1316,12 +1340,12 @@ export default function ProductManager() {
 
                         <div className="rounded-xl border border-hairline p-3">
                           <h4 className="text-[12.5px] font-bold text-ink">
-                            {savedIsLive ? 'Availability stock' : 'Stock'} — {savedMode === 'variant' ? 'variant level' : 'product level'}
+                            {savedIsLive ? L({ en: 'Availability stock', ar: 'مخزون التوفر' }) : L({ en: 'Stock', ar: 'المخزون' })} — {savedMode === 'variant' ? L({ en: 'variant level', ar: 'مستوى المتغير' }) : L({ en: 'product level', ar: 'مستوى المنتج' })}
                           </h4>
                           <p className="mt-0.5 text-[10.5px] text-stone">
                             {savedIsLive
-                              ? 'Live pets use product-level availability. Every change uses the approved database stock function and records an immutable movement.'
-                              : 'Every change uses the approved database stock function and records an immutable movement.'}
+                              ? L({ en: 'Live pets use product-level availability. Every change uses the approved database stock function and records an immutable movement.', ar: 'تستخدم الحيوانات الحية توفر المنتج نفسه. وكل تغيير يستخدم دالة المخزون المعتمدة في قاعدة البيانات ويسجّل حركة غير قابلة للتعديل.' })
+                              : L({ en: 'Every change uses the approved database stock function and records an immutable movement.', ar: 'كل تغيير يستخدم دالة المخزون المعتمدة في قاعدة البيانات ويسجّل حركة غير قابلة للتعديل.' })}
                           </p>
                           <div className="mt-2 space-y-2">
                             {savedMode === 'variant' ? (
@@ -1332,7 +1356,7 @@ export default function ProductManager() {
                                     key={variant.id}
                                     productId={savedId}
                                     variantId={variant.id}
-                                    label={`Size: ${variant.option_values?.size ?? variant.sku}`}
+                                    label={L({ en: `Size: ${variant.option_values?.size ?? variant.sku}`, ar: `المقاس: ${variant.option_values?.size ?? variant.sku}` })}
                                     stock={inventory?.quantity ?? 0}
                                     onDone={(message) => {
                                       void reload();
@@ -1346,7 +1370,7 @@ export default function ProductManager() {
                               <StockEditor
                                 productId={savedId}
                                 variantId={null}
-                                label="Product stock"
+                                label={L({ en: 'Product stock', ar: 'مخزون المنتج' })}
                                 stock={snap?.inventory.find((item) => item.product_id === savedId && item.variant_id == null)?.quantity ?? 0}
                                 onDone={(message) => {
                                   void reload();
@@ -1366,41 +1390,41 @@ export default function ProductManager() {
                   <div className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="block">
-                        <span className="field-label">Publish status</span>
+                        <span className="field-label">{L({ en: 'Publish status', ar: 'حالة النشر' })}</span>
                         <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as ProductInput['status'] })} className={field}>
-                          <option value="draft">Draft</option>
-                          <option value="active">Published / active</option>
-                          <option value="archived">Archived</option>
+                          <option value="draft">{L({ en: 'Draft', ar: 'مسودة' })}</option>
+                          <option value="active">{L({ en: 'Published / active', ar: 'منشور / نشط' })}</option>
+                          <option value="archived">{L({ en: 'Archived', ar: 'مؤرشف' })}</option>
                         </select>
                         <span className="mt-1 block text-[10px] text-stone">
-                          Draft and archived items stay hidden from the storefront. Gallery images are approved separately in the Images tab.
+                          {L({ en: 'Draft and archived items stay hidden from the storefront. Gallery images are approved separately in the Images tab.', ar: 'تبقى العناصر المسودة والمؤرشفة مخفية عن المتجر. وتُعتمد صور المعرض على حدة في تبويب الصور.' })}
                         </span>
                       </label>
                       <div className="rounded-xl border border-hairline bg-ivory/50 p-3">
-                        <p className="field-label">Homepage &amp; storefront</p>
+                        <p className="field-label">{L({ en: 'Homepage & storefront', ar: 'الصفحة الرئيسية والمتجر' })}</p>
                         <div className="flex flex-wrap items-center gap-5">
                           <label className="flex items-center gap-2 text-[11.5px] text-ink">
                             <input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} className="h-4 w-4 accent-emerald" />
-                            Featured
+                            {L({ en: 'Featured', ar: 'مميز' })}
                           </label>
                           <label className="flex items-center gap-2 text-[11.5px] text-ink">
                             <input type="checkbox" checked={form.curated} onChange={(event) => setForm({ ...form, curated: event.target.checked })} className="h-4 w-4 accent-emerald" />
-                            Curated
+                            {L({ en: 'Curated', ar: 'مختار بعناية' })}
                           </label>
                         </div>
                         <p className="mt-1.5 text-[10px] leading-relaxed text-stone">
-                          Featured items can appear in the Home Featured section while Published.
+                          {L({ en: 'Featured items can appear in the Home Featured section while Published.', ar: 'يمكن أن تظهر العناصر المميزة في قسم «المميزة» بالصفحة الرئيسية عندما تكون منشورة.' })}
                         </p>
                       </div>
                     </div>
 
                     <p className="rounded-xl border border-hairline bg-ivory/40 px-3 py-2 text-[10.5px] leading-relaxed text-stone">
-                      Product SEO title and description are not part of the existing product form or save function, so they are left unchanged.
+                      {L({ en: 'Product SEO title and description are not part of the existing product form or save function, so they are left unchanged.', ar: 'عنوان ووصف محركات البحث للمنتج ليسا جزءًا من نموذج المنتج أو دالة الحفظ الحالية، لذلك تُركا دون تغيير.' })}
                     </p>
 
                     {!isNew && savedProduct && (
                       <div className="border-t border-hairline pt-4">
-                        <p className="field-label">Existing product actions</p>
+                        <p className="field-label">{L({ en: 'Existing product actions', ar: 'إجراءات المنتج الحالي' })}</p>
                         <div className="flex flex-wrap items-center gap-2">
                           {savedProduct.status !== 'active' && (
                             <button
@@ -1409,50 +1433,50 @@ export default function ProductManager() {
                               onClick={() => {
                                 if (savedImages.length === 0) {
                                   setEditorTab('images');
-                                  setError('Add at least one image before publishing this product.');
+                                  setError(L({ en: 'Add at least one image before publishing this product.', ar: 'أضف صورة واحدة على الأقل قبل نشر هذا المنتج.' }));
                                   return;
                                 }
-                                void updateStatus('active', 'Product published.');
+                                void updateStatus('active', L({ en: 'Product published.', ar: 'تم نشر المنتج.' }));
                               }}
                               className="btn-outline px-3 py-2 text-[11px] disabled:opacity-50"
                             >
-                              <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Publish
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" /> {L({ en: 'Publish', ar: 'نشر' })}
                             </button>
                           )}
                           {savedProduct.status === 'active' && (
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void updateStatus('draft', 'Product unpublished.')}
+                              onClick={() => void updateStatus('draft', L({ en: 'Product unpublished.', ar: 'تم إلغاء نشر المنتج.' }))}
                               className="btn-outline px-3 py-2 text-[11px] disabled:opacity-50"
                             >
-                              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Unpublish
+                              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> {L({ en: 'Unpublish', ar: 'إلغاء النشر' })}
                             </button>
                           )}
                           {savedProduct.status !== 'archived' && (
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void updateStatus('archived', 'Product archived.')}
+                              onClick={() => void updateStatus('archived', L({ en: 'Product archived.', ar: 'تمت أرشفة المنتج.' }))}
                               className="btn-outline px-3 py-2 text-[11px] disabled:opacity-50"
                             >
-                              <Archive className="h-3.5 w-3.5" aria-hidden="true" /> Archive
+                              <Archive className="h-3.5 w-3.5" aria-hidden="true" /> {L({ en: 'Archive', ar: 'أرشفة' })}
                             </button>
                           )}
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => {
-                              if (!window.confirm('Permanently delete this product, its image rows and Storage files? Products used by orders cannot be deleted.')) return;
+                              if (!window.confirm(L({ en: 'Permanently delete this product, its image rows and Storage files? Products used by orders cannot be deleted.', ar: 'حذف هذا المنتج نهائيًا مع سجلات صوره وملفاته في التخزين؟ لا يمكن حذف المنتجات المستخدمة في الطلبات.' }))) return;
                               void run(async () => {
                                 const result = await deleteProduct(savedProduct.id);
                                 closeEditor(true);
-                                if (result.warning) setNotice(result.warning);
-                              }, 'Product deleted.');
+                                if (result.warning) setNotice(localizeError(result.warning, { en: 'Product deleted.', ar: 'تم حذف المنتج.' }, L));
+                              }, L({ en: 'Product deleted.', ar: 'تم حذف المنتج.' }));
                             }}
                             className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/35 px-3 py-2 text-[11px] font-semibold text-terracotta disabled:opacity-50"
                           >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> {L({ en: 'Delete', ar: 'حذف' })}
                           </button>
                         </div>
                       </div>
@@ -1465,14 +1489,14 @@ export default function ProductManager() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" disabled={busy} onClick={() => void submitProduct()} className="btn-primary px-4 py-2 text-[11px]">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {busy ? 'Saving…' : isNew ? 'Create product' : 'Save product'}
+                    {busy ? L({ en: 'Saving…', ar: 'جارٍ الحفظ…' }) : isNew ? L({ en: 'Create product', ar: 'إنشاء المنتج' }) : L({ en: 'Save product', ar: 'حفظ المنتج' })}
                   </button>
                   <button type="button" disabled={busy} onClick={() => closeEditor()} className="btn-outline px-4 py-2 text-[11px] disabled:opacity-50">
-                    Cancel
+                    {L({ en: 'Cancel', ar: 'إلغاء' })}
                   </button>
                 </div>
                 <span className="text-[10px] text-stone" role="status">
-                  {hasUnsavedChanges ? 'Unsaved changes' : 'No unsaved changes'}
+                  {hasUnsavedChanges ? L({ en: 'Unsaved changes', ar: 'تغييرات غير محفوظة' }) : L({ en: 'No unsaved changes', ar: 'لا توجد تغييرات غير محفوظة' })}
                 </span>
               </div>
             </div>
@@ -1483,17 +1507,17 @@ export default function ProductManager() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search items by name, SKU or ID"
-                aria-label="Search catalogue items"
+                placeholder={L({ en: 'Search items by name, SKU or ID', ar: 'ابحث في العناصر بالاسم أو SKU أو المعرّف' })}
+                aria-label={L({ en: 'Search catalogue items', ar: 'البحث في عناصر الكتالوج' })}
                 className="input-field max-w-xs !py-1.5 text-[11px]"
               />
               <select
                 value={typeFilter}
                 onChange={(event) => setTypeFilter(event.target.value as CatalogueItemType | 'all')}
-                aria-label="Filter by item type"
+                aria-label={L({ en: 'Filter by item type', ar: 'التصفية حسب نوع العنصر' })}
                 className="input-field w-auto !py-1.5 text-[11px]"
               >
-                <option value="all">All item types</option>
+                <option value="all">{L({ en: 'All item types', ar: 'جميع الأنواع' })}</option>
                 {ITEM_TYPES.map((type) => (
                   <option key={type} value={type}>{L(ITEM_TYPE_LABELS[type])}</option>
                 ))}
@@ -1501,10 +1525,10 @@ export default function ProductManager() {
               <select
                 value={categoryFilter}
                 onChange={(event) => setCategoryFilter(event.target.value)}
-                aria-label="Filter by category"
+                aria-label={L({ en: 'Filter by category', ar: 'التصفية حسب التصنيف' })}
                 className="input-field w-auto !py-1.5 text-[11px]"
               >
-                <option value="all">All categories</option>
+                <option value="all">{L({ en: 'All categories', ar: 'جميع التصنيفات' })}</option>
                 {(snap?.categories ?? []).map((category) => (
                   <option key={category.id} value={category.id}>{category.name_en}</option>
                 ))}
@@ -1513,11 +1537,10 @@ export default function ProductManager() {
             </div>
 
             {loading && products.length === 0 ? (
-              <p className="mt-3 text-[11.5px] text-stone">Loading…</p>
+              <p className="mt-3 text-[11.5px] text-stone">{L({ en: 'Loading…', ar: 'جارٍ التحميل…' })}</p>
             ) : visibleProducts.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-hairline px-4 py-6 text-center text-[11.5px] leading-relaxed text-stone">
-                No catalogue items match these filters. The storefront keeps using the shipped catalogue until the first
-                item is published.
+                {L({ en: 'No catalogue items match these filters. The storefront keeps using the shipped catalogue until the first item is published.', ar: 'لا توجد عناصر في الكتالوج تطابق هذه المرشحات. ويستمر المتجر في استخدام الكتالوج الأصلي حتى يُنشر أول عنصر.' })}
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-hairline">
@@ -1539,15 +1562,15 @@ export default function ProductManager() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[12px] font-semibold text-ink">{product.name_en}</p>
                         <p className="mt-0.5 text-[10px] text-stone" dir="ltr">
-                          {product.id} · {product.sku} · SAR {Number(product.regular_price).toFixed(2)} · {product.inventory_tracking_mode === 'variant' ? 'variant stock' : 'product stock'}
+                          {product.id} · {product.sku} · {L({ en: `SAR ${Number(product.regular_price).toFixed(2)} · ${product.inventory_tracking_mode === 'variant' ? 'variant stock' : 'product stock'}`, ar: `${Number(product.regular_price).toFixed(2)} ر.س · ${product.inventory_tracking_mode === 'variant' ? 'مخزون المتغيرات' : 'مخزون المنتج'}` })}
                         </p>
                         <p className="mt-0.5 text-[10px] font-medium text-emerald">{L(ITEM_TYPE_LABELS[productType])}</p>
                       </div>
                       <span className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.1em] ${statusTone}`}>
-                        {product.status}
+                        {statusLabel(product.status)}
                       </span>
                       <button type="button" onClick={() => startEdit(product)} className={smallBtn}>
-                        <Pencil className="h-3 w-3" aria-hidden="true" /> Edit
+                        <Pencil className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Edit', ar: 'تعديل' })}
                       </button>
                     </li>
                   );
@@ -1558,7 +1581,7 @@ export default function ProductManager() {
         </>
       )}
       {catalog.loading && (
-        <p className="text-[10px] text-stone">Refreshing the public catalogue…</p>
+        <p className="text-[10px] text-stone">{L({ en: 'Refreshing the public catalogue…', ar: 'جارٍ تحديث الكتالوج العام…' })}</p>
       )}
     </section>
   );
