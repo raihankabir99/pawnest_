@@ -12,6 +12,7 @@ import { recordActivity } from '../../lib/activityLog';
 import { formatDate } from '../../lib/format';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import type { DeskRole } from '../../lib/roles.mjs';
+import { localizeError } from './adminMessages';
 
 interface StaffRow {
   id: string;
@@ -57,11 +58,19 @@ export default function StaffAccounts() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<DeskRole>('staff');
 
+  const errorText = (raw: string | undefined): string =>
+    localizeError(raw, { en: 'The staff request failed.', ar: 'فشل طلب إدارة الفريق.' }, L);
+
+  const roleLabel = (value: DeskRole): string =>
+    value === 'admin'
+      ? L({ en: 'Owner / Admin', ar: 'المالك / مسؤول' })
+      : L({ en: 'Shop staff', ar: 'موظف المتجر' });
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     const result = await callStaffAdmin<{ staff: StaffRow[] }>({ action: 'list' });
-    if (result.error) setError(result.error);
+    if (result.error) setError(errorText(result.error));
     else setRows(result.data?.staff ?? []);
     setLoading(false);
   }, []);
@@ -81,10 +90,10 @@ export default function StaffAccounts() {
       role,
     });
     if (result.error) {
-      setError(result.error);
+      setError(errorText(result.error));
       return;
     }
-    setNotice(`${email} — ${role}`);
+    setNotice(`${email} — ${roleLabel(role)}`);
     setEmail('');
     setPassword('');
     setRole('staff');
@@ -96,11 +105,13 @@ export default function StaffAccounts() {
     setNotice('');
     const result = await callStaffAdmin({ action: 'setActive', userId: row.id, active });
     if (result.error) {
-      setError(result.error);
+      setError(errorText(result.error));
       return;
     }
     setRows((prev) => prev.map((item) => (item.id === row.id ? { ...item, active } : item)));
-    setNotice(`${row.email} — ${active ? 'enabled' : 'disabled'}`);
+    setNotice(
+      `${row.email} — ${active ? L({ en: 'enabled', ar: 'مفعّل' }) : L({ en: 'disabled', ar: 'معطّل' })}`,
+    );
     void recordActivity({
       action: active ? 'staff.enable' : 'staff.disable',
       targetType: 'staff',
@@ -114,11 +125,11 @@ export default function StaffAccounts() {
     setNotice('');
     const result = await callStaffAdmin({ action: 'setRole', userId: row.id, role: next });
     if (result.error) {
-      setError(result.error);
+      setError(errorText(result.error));
       return;
     }
     setRows((prev) => prev.map((item) => (item.id === row.id ? { ...item, role: next } : item)));
-    setNotice(`${row.email} — ${next}`);
+    setNotice(`${row.email} — ${roleLabel(next)}`);
   };
 
   if (!isSupabaseConfigured) {

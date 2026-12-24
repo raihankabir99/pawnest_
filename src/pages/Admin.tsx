@@ -123,8 +123,8 @@ export default function Admin() {
   const bot = useBotState();
 
   useDocumentMeta({
-    title: { en: 'Boutique desk · PawNest' },
-    description: { en: 'Inquiry and order desk.' },
+    title: { en: 'Boutique desk · PawNest', ar: 'مكتب المتجر · PawNest' },
+    description: { en: 'Inquiry and order desk.', ar: 'مكتب الاستفسارات والطلبات.' },
     path: '/admin',
     noindex: true,
   });
@@ -528,6 +528,7 @@ export default function Admin() {
             <input
               id="staff-email"
               type="email"
+              dir="ltr"
               autoComplete="username"
               value={email}
               onChange={(event) => {
@@ -545,6 +546,7 @@ export default function Admin() {
             <input
               id="staff-password"
               type="password"
+              dir="ltr"
               autoComplete="current-password"
               value={password}
               onChange={(event) => {

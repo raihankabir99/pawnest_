@@ -5,9 +5,11 @@ import { useEffect, useState } from 'react';
 import { Activity, Loader2, RefreshCw } from 'lucide-react';
 import { formatDate } from '../../lib/format';
 import { pullActivity, useActivity } from '../../lib/activityLog';
+import { useLocale } from '../../context/LocaleContext';
 import { EmptyState, Panel } from './ui';
 
 export default function ActivityLogPanel() {
+  const { L } = useLocale();
   const entries = useActivity();
   const [query, setQuery] = useState('');
   const [pulling, setPulling] = useState(false);
@@ -19,8 +21,14 @@ export default function ActivityLogPanel() {
     setPulling(false);
     setStatus(
       remote === null
-        ? 'Shared audit rows were not read (signed out or the table is not applied). Showing this device.'
-        : `${remote.length} shared entries read.`,
+        ? L({
+            en: 'Shared audit rows were not read (signed out or the table is not applied). Showing this device.',
+            ar: 'لم تُقرأ سجلات التدقيق المشتركة (الحساب غير مسجّل أو الجدول غير مطبَّق). تُعرض بيانات هذا الجهاز.',
+          })
+        : L({
+            en: `${remote.length} shared entries read.`,
+            ar: `تمت قراءة ${remote.length} سجلًا مشتركًا.`,
+          }),
     );
   };
 
@@ -40,12 +48,15 @@ export default function ActivityLogPanel() {
 
   return (
     <Panel
-      title="Activity log"
-      description="Who changed what, and when. Entries cannot be edited or deleted here."
+      title={L({ en: 'Activity log', ar: 'سجل النشاط' })}
+      description={L({
+        en: 'Who changed what, and when. Entries cannot be edited or deleted here.',
+        ar: 'من غيّر ماذا ومتى. لا يمكن تعديل السجلات أو حذفها من هنا.',
+      })}
       action={
         <button type="button" onClick={() => void refresh()} disabled={pulling} className="btn-outline px-3 py-1.5 text-[10.5px]">
           {pulling ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-3 w-3" aria-hidden="true" />}
-          Refresh
+          {L({ en: 'Refresh', ar: 'تحديث' })}
         </button>
       }
     >
@@ -59,16 +70,19 @@ export default function ActivityLogPanel() {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Filter by action, actor or target"
-          aria-label="Filter activity"
+          placeholder={L({ en: 'Filter by action, actor or target', ar: 'تصفية حسب الإجراء أو المنفّذ أو العنصر' })}
+          aria-label={L({ en: 'Filter activity', ar: 'تصفية سجل النشاط' })}
           className="input-field h-9 max-w-sm py-1.5 text-[11.5px]"
         />
 
         {visible.length === 0 ? (
           <EmptyState
             icon={Activity}
-            title="No activity recorded"
-            body="Order, payment, content and settings changes appear here as they happen."
+            title={L({ en: 'No activity recorded', ar: 'لا يوجد نشاط مسجّل' })}
+            body={L({
+              en: 'Order, payment, content and settings changes appear here as they happen.',
+              ar: 'تظهر هنا تغييرات الطلبات والمدفوعات والمحتوى والإعدادات فور حدوثها.',
+            })}
           />
         ) : (
           <ul className="divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
@@ -80,7 +94,7 @@ export default function ActivityLogPanel() {
                     {entry.targetId ? ` · ${entry.targetId}` : ''}
                   </p>
                   <p className="mt-0.5 truncate text-[10px] text-stone">
-                    {entry.actorLabel || 'desk'}
+                    {entry.actorLabel || L({ en: 'desk', ar: 'المكتب' })}
                     {entry.detail ? ` · ${entry.detail}` : ''}
                   </p>
                 </div>

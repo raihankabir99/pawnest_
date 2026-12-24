@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatDate } from '../../lib/format';
+import { localizeError } from './adminMessages';
 import { recordActivity } from '../../lib/activityLog';
 import {
   LEGAL_LABELS,
@@ -53,6 +54,9 @@ const FIELD_LABELS: Record<string, { en: string; ar: string }> = {
 
 export default function LegalPoliciesPanel({ actorLabel = 'Store Owner' }: Props) {
   const { lang, L } = useLocale();
+  // The stored audit label stays in English; only its display is localized.
+  const actorDisplay = (value: string | undefined): string =>
+    !value ? '—' : value === 'Store Owner' ? L({ en: 'Store Owner', ar: 'مالك المتجر' }) : value;
   const policies = useAdminLegalPolicies();
   const allRevisions = useLegalRevisions();
 
@@ -146,7 +150,7 @@ export default function LegalPoliciesPanel({ actorLabel = 'Store Owner' }: Props
           ? L({ en: 'Draft saved and synced to Supabase.', ar: 'تم حفظ المسودة ومزامنتها مع Supabase.' })
           : L({
               en: `Draft saved locally (not exposed publicly). ${result.error ?? ''}`.trim(),
-              ar: 'تم حفظ المسودة محليًا فقط (غير ظاهرة للعملاء).',
+              ar: `تم حفظ المسودة محليًا فقط (غير ظاهرة للعملاء). ${result.error ? localizeError(result.error, { en: 'Not synced to Supabase.', ar: 'لم تتم المزامنة مع Supabase.' }, L) : ''}`.trim(),
             }),
       );
     } finally {
@@ -190,7 +194,9 @@ export default function LegalPoliciesPanel({ actorLabel = 'Store Owner' }: Props
           try {
             const result = await publishLegalPolicy(activePolicy, actorLabel);
             if (!result.ok) {
-              setError(result.error ?? L({ en: 'Publish failed.', ar: 'تعذر النشر.' }));
+              setError(
+                localizeError(result.error, { en: 'Publish failed.', ar: 'تعذر النشر.' }, L),
+              );
               return;
             }
             if (result.policy) setDraft(result.policy);
@@ -239,7 +245,9 @@ export default function LegalPoliciesPanel({ actorLabel = 'Store Owner' }: Props
           try {
             const result = await restoreLegalRevision(activePolicy, revision, actorLabel);
             if (!result.ok) {
-              setError(result.error ?? L({ en: 'Restore failed.', ar: 'تعذرت الاستعادة.' }));
+              setError(
+                localizeError(result.error, { en: 'Restore failed.', ar: 'تعذرت الاستعادة.' }, L),
+              );
               return;
             }
             if (result.policy) setDraft(result.policy);
@@ -510,7 +518,7 @@ export default function LegalPoliciesPanel({ actorLabel = 'Store Owner' }: Props
                       <button type="button" onClick={() => insertSnippet('en', '\n### Subheading\n')} className="rounded-lg border border-hairline px-2 py-0.5 text-[10px] font-semibold text-stone hover:text-emerald">H3</button>
                       <button type="button" onClick={() => insertSnippet('en', '\n- Bullet point\n')} className="inline-flex items-center gap-1 rounded-lg border border-hairline px-2 py-0.5 text-[10px] font-semibold text-stone hover:text-emerald">
                         <List className="h-3 w-3" aria-hidden="true" />
-                        List
+                        {L({ en: 'List', ar: 'قائمة' })}
                       </button>
                     </div>
                   </div>
@@ -536,7 +544,7 @@ export default function LegalPoliciesPanel({ actorLabel = 'Store Owner' }: Props
                       <button type="button" onClick={() => insertSnippet('ar', '\n### عنوان فرعي\n')} className="rounded-lg border border-hairline px-2 py-0.5 text-[10px] font-semibold text-stone hover:text-emerald">H3</button>
                       <button type="button" onClick={() => insertSnippet('ar', '\n- عنصر قائمة\n')} className="inline-flex items-center gap-1 rounded-lg border border-hairline px-2 py-0.5 text-[10px] font-semibold text-stone hover:text-emerald">
                         <List className="h-3 w-3" aria-hidden="true" />
-                        قائمة
+                        {L({ en: 'List', ar: 'قائمة' })}
                       </button>
                     </div>
                   </div>
@@ -662,7 +670,7 @@ export default function LegalPoliciesPanel({ actorLabel = 'Store Owner' }: Props
                                 <Pill tone="emerald">{L({ en: 'Current', ar: 'الحالي' })}</Pill>
                               )}
                               <span className="text-[11px] text-stone">
-                                {formatDate(rev.createdAt)} · {rev.actorLabel || '—'}
+                                {formatDate(rev.createdAt)} · {actorDisplay(rev.actorLabel)}
                               </span>
                             </div>
                             <div className="flex gap-2">

@@ -12,6 +12,7 @@ import { products, productById } from '../../data/products';
 import { useOrders, mergeCloudOrders, readOrders } from '../../lib/orders';
 import { useInquiries, mergeCloudInquiries } from '../../lib/inquiries';
 import { useReviews } from '../../context/ReviewsContext';
+import { useLocale } from '../../context/LocaleContext';
 import { articles as seedArticles } from '../../data/articles';
 import { readCmsArticles, saveCmsArticle, readFaqs, saveFaqs } from '../../lib/contentCms';
 import { readStoreSettings } from '../../lib/storeSettings';
@@ -31,8 +32,21 @@ import {
 import type { StoredOrder, Inquiry } from '../../types';
 import type { FaqItem } from '../../types/system';
 import { Panel } from './ui';
+import { localizeError } from './adminMessages';
+
+const COLLECTION_LABELS: Record<string, { en: string; ar: string }> = {
+  orders: { en: 'orders', ar: 'الطلبات' },
+  products: { en: 'products', ar: 'المنتجات' },
+  customers: { en: 'customers', ar: 'العملاء' },
+  inventory: { en: 'inventory', ar: 'المخزون' },
+  reviews: { en: 'reviews', ar: 'التقييمات' },
+  inquiries: { en: 'inquiries', ar: 'الاستفسارات' },
+  articles: { en: 'articles', ar: 'المقالات' },
+  faqs: { en: 'faqs', ar: 'الأسئلة الشائعة' },
+};
 
 export default function BackupPanel() {
+  const { L } = useLocale();
   const orders = useOrders();
   const inquiries = useInquiries();
   const { reviews } = useReviews();
@@ -71,7 +85,12 @@ export default function BackupPanel() {
       JSON.stringify({ ...backup, settings }, null, 2),
       'application/json',
     );
-    setStatus('Backup file downloaded. Verify the counts below before you rely on it.');
+    setStatus(
+      L({
+        en: 'Backup file downloaded. Verify the counts below before you rely on it.',
+        ar: 'تم تنزيل ملف النسخة الاحتياطية. تحقّق من الأعداد أدناه قبل الاعتماد عليه.',
+      }),
+    );
     void recordActivity({
       action: 'backup.export',
       targetType: 'backup',
@@ -119,7 +138,10 @@ export default function BackupPanel() {
       if (restoredFaqs.length > 0) await saveFaqs(restoredFaqs);
 
       setStatus(
-        `Restore finished: ${preview?.adds ?? 0} new records added, ${preview?.duplicates ?? 0} duplicates kept, no existing record deleted. Orders on this device: ${readOrders().length}.`,
+        L({
+          en: `Restore finished: ${preview?.adds ?? 0} new records added, ${preview?.duplicates ?? 0} duplicates kept, no existing record deleted. Orders on this device: ${readOrders().length}.`,
+          ar: `اكتملت الاستعادة: أُضيف ${preview?.adds ?? 0} سجلًا جديدًا، وبقيت ${preview?.duplicates ?? 0} نسخة مكررة، ولم يُحذف أي سجل قائم. الطلبات على هذا الجهاز: ${readOrders().length}.`,
+        }),
       );
       void recordActivity({
         action: 'backup.restore',
@@ -131,7 +153,13 @@ export default function BackupPanel() {
       setConfirmed(false);
       if (fileInput.current) fileInput.current.value = '';
     } catch (error) {
-      setStatus(`Restore stopped: ${error instanceof Error ? error.message : 'unknown error'}`);
+      const detail = error instanceof Error ? error.message : undefined;
+      setStatus(
+        L({
+          en: `Restore stopped: ${detail ?? 'unknown error'}`,
+          ar: `توقفت الاستعادة: ${localizeError(detail, { en: 'unknown error', ar: 'خطأ غير معروف' }, L)}`,
+        }),
+      );
     } finally {
       setRestoring(false);
     }
@@ -140,24 +168,27 @@ export default function BackupPanel() {
   return (
     <div className="space-y-5">
       <Panel
-        title="Export a backup"
-        description="Orders, products, customers, inventory, reviews, inquiries, articles and FAQs in one JSON file."
+        title={L({ en: 'Export a backup', ar: 'تصدير نسخة احتياطية' })}
+        description={L({
+          en: 'Orders, products, customers, inventory, reviews, inquiries, articles and FAQs in one JSON file.',
+          ar: 'الطلبات والمنتجات والعملاء والمخزون والتقييمات والاستفسارات والمقالات والأسئلة الشائعة في ملف JSON واحد.',
+        })}
         action={
           <button type="button" onClick={exportBackup} className="btn-primary px-4 py-2 text-[11px]">
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Download backup
+            {L({ en: 'Download backup', ar: 'تنزيل النسخة الاحتياطية' })}
           </button>
         }
       >
         <div className="grid gap-2 p-4 sm:grid-cols-4">
           {[
-            ['Orders', orders.length],
-            ['Products', products.length],
-            ['Customers', customersFromOrders(orders).length],
-            ['Reviews', reviews.length],
-            ['Inquiries', inquiries.length],
-            ['Articles', snapshot.articles.length],
-            ['FAQs', faqs.length],
+            [L({ en: 'Orders', ar: 'الطلبات' }), orders.length],
+            [L({ en: 'Products', ar: 'المنتجات' }), products.length],
+            [L({ en: 'Customers', ar: 'العملاء' }), customersFromOrders(orders).length],
+            [L({ en: 'Reviews', ar: 'التقييمات' }), reviews.length],
+            [L({ en: 'Inquiries', ar: 'الاستفسارات' }), inquiries.length],
+            [L({ en: 'Articles', ar: 'المقالات' }), snapshot.articles.length],
+            [L({ en: 'FAQs', ar: 'الأسئلة الشائعة' }), faqs.length],
           ].map(([label, count]) => (
             <div key={String(label)} className="rounded-xl border border-hairline px-3 py-2">
               <p className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-stone">{label}</p>
@@ -166,14 +197,19 @@ export default function BackupPanel() {
           ))}
         </div>
         <p className="px-4 pb-4 text-[10px] leading-relaxed text-stone">
-          Customers and inventory are derived from orders and catalogue stock. Nothing is copied from a database that
-          this device cannot read.
+          {L({
+            en: 'Customers and inventory are derived from orders and catalogue stock. Nothing is copied from a database that this device cannot read.',
+            ar: 'يُستخرج العملاء والمخزون من الطلبات ومخزون الكتالوج. ولا يُنسخ شيء من قاعدة بيانات لا يستطيع هذا الجهاز قراءتها.',
+          })}
         </p>
       </Panel>
 
       <Panel
-        title="Restore from a backup"
-        description="Validation and preview run first. Restore is additive and needs explicit confirmation."
+        title={L({ en: 'Restore from a backup', ar: 'الاستعادة من نسخة احتياطية' })}
+        description={L({
+          en: 'Validation and preview run first. Restore is additive and needs explicit confirmation.',
+          ar: 'يعمل التحقق والمعاينة أولًا. الاستعادة إضافية وتحتاج إلى تأكيد صريح.',
+        })}
       >
         <div className="space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -191,11 +227,13 @@ export default function BackupPanel() {
             <div role="alert" className="rounded-xl border border-terracotta/30 bg-terracotta/5 p-3 text-[10.5px] text-terracotta">
               <p className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                This file is not a safe backup
+                {L({ en: 'This file is not a safe backup', ar: 'هذا الملف ليس نسخة احتياطية آمنة' })}
               </p>
               <ul className="mt-1 list-disc ps-4">
                 {validation.errors.map((error) => (
-                  <li key={error}>{error}</li>
+                  <li key={error}>
+                    {localizeError(error, { en: 'This backup cannot be restored.', ar: 'لا يمكن استعادة هذه النسخة الاحتياطية.' }, L)}
+                  </li>
                 ))}
               </ul>
             </div>
@@ -205,22 +243,28 @@ export default function BackupPanel() {
             <div className="space-y-3 rounded-xl border border-emerald/25 bg-emerald-mist/50 p-3">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Valid backup · {preview.adds} new, {preview.duplicates} duplicates, {preview.conflicts} conflicts
+                {L({
+                  en: `Valid backup · ${preview.adds} new, ${preview.duplicates} duplicates, ${preview.conflicts} conflicts`,
+                  ar: `نسخة صالحة · ${preview.adds} جديد، ${preview.duplicates} مكرر، ${preview.conflicts} تعارض`,
+                })}
               </p>
               <ul className="grid gap-1 text-[10.5px] text-ink sm:grid-cols-2">
                 {Object.entries(preview.collections)
                   .filter(([, row]) => row.adds + row.duplicates + row.conflicts > 0)
                   .map(([name, row]) => (
                     <li key={name}>
-                      <strong className="capitalize">{name}</strong>: +{row.adds} · {row.duplicates} duplicate ·{' '}
-                      {row.conflicts} conflict
+                      <strong>{L(COLLECTION_LABELS[name] ?? { en: name, ar: name })}</strong>: +{row.adds} ·{' '}
+                      {L({ en: `${row.duplicates} duplicate`, ar: `${row.duplicates} مكرر` })} ·{' '}
+                      {L({ en: `${row.conflicts} conflict`, ar: `${row.conflicts} تعارض` })}
                       {row.conflictKeys.length > 0 ? ` (${row.conflictKeys.slice(0, 3).join(', ')})` : ''}
                     </li>
                   ))}
               </ul>
               <p className="text-[10px] leading-relaxed text-stone">
-                Restore adds only missing records. A conflicting record keeps the current data on this device. Nothing is
-                deleted, and the database is written only for orders, inquiries, articles and FAQs.
+                {L({
+                  en: 'Restore adds only missing records. A conflicting record keeps the current data on this device. Nothing is deleted, and the database is written only for orders, inquiries, articles and FAQs.',
+                  ar: 'تضيف الاستعادة السجلات الناقصة فقط. ويحتفظ السجل المتعارض بالبيانات الحالية على هذا الجهاز. لا يُحذف شيء، ولا تُكتب في قاعدة البيانات إلا الطلبات والاستفسارات والمقالات والأسئلة الشائعة.',
+                })}
               </p>
 
               <label className="flex items-start gap-2 text-[10.5px] font-medium text-ink">
@@ -230,7 +274,10 @@ export default function BackupPanel() {
                   onChange={(event) => setConfirmed(event.target.checked)}
                   className="mt-0.5 h-3.5 w-3.5 accent-emerald"
                 />
-                I have read the preview and I want to restore these records.
+                {L({
+                  en: 'I have read the preview and I want to restore these records.',
+                  ar: 'قرأت المعاينة وأريد استعادة هذه السجلات.',
+                })}
               </label>
 
               <button
@@ -240,7 +287,7 @@ export default function BackupPanel() {
                 className="btn-primary px-4 py-2 text-[11px] disabled:opacity-50"
               >
                 {restoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Upload className="h-3.5 w-3.5" aria-hidden="true" />}
-                Restore now
+                {L({ en: 'Restore now', ar: 'استعادة الآن' })}
               </button>
             </div>
           )}
@@ -253,14 +300,19 @@ export default function BackupPanel() {
 
           <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-stone">
             <DatabaseBackup className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Products are shipped catalogue data and have no table; their restore is export-only. Review restore is
-            export-only in this build.
+            {L({
+              en: 'Products are shipped catalogue data and have no table; their restore is export-only. Review restore is export-only in this build.',
+              ar: 'المنتجات بيانات كتالوج مرفقة مع الموقع وليس لها جدول، لذا فإن استعادتها للتصدير فقط. واستعادة التقييمات للتصدير فقط في هذه النسخة.',
+            })}
           </p>
         </div>
       </Panel>
 
       <p className="text-[10px] leading-relaxed text-stone">
-        Sample catalogue check: {productById('ahsa-domed-salon-cage')?.name.en ?? 'catalogue unavailable'}.
+        {L({
+          en: `Sample catalogue check: ${productById('ahsa-domed-salon-cage')?.name.en ?? 'catalogue unavailable'}.`,
+          ar: `فحص عيّنة من الكتالوج: ${productById('ahsa-domed-salon-cage') ? L(productById('ahsa-domed-salon-cage')!.name) : 'الكتالوج غير متاح'}.`,
+        })}
       </p>
     </div>
   );

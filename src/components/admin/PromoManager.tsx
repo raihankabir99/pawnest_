@@ -15,6 +15,7 @@ import {
 } from '../../lib/promoCodes';
 import { usePriceSync } from '../../lib/productDiscounts';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
+import { localizeError } from './adminMessages';
 import { formatSAR } from '../../lib/format';
 import { MAX_PERCENT } from '../../lib/promoRules.mjs';
 import type { CategoryId, PromoRule } from '../../types';
@@ -112,12 +113,22 @@ export default function PromoManager() {
     setErrors({});
     if (result.rule) setEditing(result.rule);
     if (result.synced) {
-      setSyncMessage({ kind: 'success', text: 'Published globally to Supabase.' });
+      setSyncMessage({
+        kind: 'success',
+        text: L({ en: 'Published globally to Supabase.', ar: 'نُشر للجميع في Supabase.' }),
+      });
       setEditing(null);
     } else {
       setSyncMessage({
         kind: 'local',
-        text: result.error ?? 'Saved locally on this device only. Click Save code to retry publishing.',
+        text: localizeError(
+          result.error,
+          {
+            en: 'Saved locally on this device only. Click Save code to retry publishing.',
+            ar: 'حُفظ على هذا الجهاز فقط. اضغط حفظ الرمز لإعادة محاولة النشر.',
+          },
+          L,
+        ),
       });
     }
   };

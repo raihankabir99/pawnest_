@@ -16,6 +16,7 @@ import {
   useProductDiscounts,
 } from '../../lib/productDiscounts';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
+import { localizeError } from './adminMessages';
 
 const field = 'input-field !py-1 text-[11px]';
 
@@ -81,7 +82,13 @@ export default function ProductPricing() {
         );
         return;
       } catch (cause) {
-        setMessage(cause instanceof Error ? cause.message : L({ en: 'Could not save the brand.', ar: 'تعذّر حفظ العلامة.' }));
+        setMessage(
+          localizeError(
+            cause instanceof Error ? cause.message : undefined,
+            { en: 'Could not save the brand.', ar: 'تعذّر حفظ العلامة.' },
+            L,
+          ),
+        );
         return;
       }
     }

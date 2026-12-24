@@ -40,10 +40,12 @@ import { syncConversationStatus, useBotCloudStatus } from '../../lib/cloud';
 import { answerFromCatalog } from '../../lib/catalogAnswers';
 import { downloadFile, toCsv } from '../../lib/export';
 import { formatDate } from '../../lib/format';
+import { useLocale } from '../../context/LocaleContext';
 import { EMPTY_BOT_FORM, type BotForm } from './botForm';
 import { EmptyState, Field, Modal, Panel, Pill, SearchInput, Segmented, StatTile } from './ui';
 import { timeAgo } from './constants';
 import AutomationView from './Automation';
+import { localizeError } from './adminMessages';
 
 type BotTab = 'knowledge' | 'conversations' | 'unanswered' | 'automation' | 'settings';
 
@@ -65,6 +67,7 @@ function keywordsFrom(query: string): string {
 }
 
 export default function BotView() {
+  const { L, lang } = useLocale();
   const bot = useBotState();
   const cloudStatus = useBotCloudStatus();
   const stats = useMemo(() => botStats(bot), [bot]);
@@ -78,7 +81,11 @@ export default function BotView() {
   const [settingsForm, setSettingsForm] = useState<BotSettings>(bot.settings);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [testInput, setTestInput] = useState('');
-  const [testResult, setTestResult] = useState<{ answer: string; source: string } | null>(null);
+  const [testResult, setTestResult] = useState<{
+    answer: string;
+    sourceKind: 'catalogue' | 'matched' | 'fallback';
+    sourceValue?: string;
+  } | null>(null);
   const [convertingMiss, setConvertingMiss] = useState<string | null>(null);
 
   const unanswered = useMemo(() => topUnanswered(bot), [bot]);
@@ -172,11 +179,8 @@ export default function BotView() {
     const entry = catalog ? null : matchKnowledge(text, bot.knowledge);
     setTestResult({
       answer: catalog ? catalog.text : entry ? entry.answer : bot.settings.fallback,
-      source: catalog
-        ? `Catalogue data · ${catalog.subjectKind}`
-        : entry
-          ? `Matched · ${entry.question}`
-          : 'Fallback reply',
+      sourceKind: catalog ? 'catalogue' : entry ? 'matched' : 'fallback',
+      sourceValue: catalog ? catalog.subjectKind : entry ? entry.question : undefined,
     });
   };
 
@@ -196,34 +200,67 @@ export default function BotView() {
     downloadFile(`pawnest-aseel-transcripts-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
   };
 
+  const categoryLabel = (category: BotCategory): string => {
+    switch (category) {
+      case 'Birds':
+        return L({ en: 'Birds', ar: 'الطيور' });
+      case 'Habitats':
+        return L({ en: 'Habitats', ar: 'البيئات والأقفاص' });
+      case 'Orders':
+        return L({ en: 'Orders', ar: 'الطلبات' });
+      case 'Visits':
+        return L({ en: 'Visits', ar: 'الزيارات' });
+      case 'Care':
+        return L({ en: 'Care', ar: 'العناية' });
+      default:
+        return L({ en: 'General', ar: 'عام' });
+    }
+  };
+
+  const testSourceLabel = (result: NonNullable<typeof testResult>): string =>
+    result.sourceKind === 'catalogue'
+      ? `${L({ en: 'Catalogue data', ar: 'بيانات الكتالوج' })} · ${result.sourceValue ?? ''}`
+      : result.sourceKind === 'matched'
+        ? `${L({ en: 'Matched', ar: 'مطابقة' })} · ${result.sourceValue ?? ''}`
+        : L({ en: 'Fallback reply', ar: 'رد احتياطي' });
+
+  const messageCountText = (count: number): string =>
+    lang === 'ar' ? `عدد الرسائل: ${count}` : `${count} messages`;
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
-          label="Conversations"
+          label={L({ en: 'Conversations', ar: 'المحادثات' })}
           value={stats.conversations}
-          hint={`${stats.messages} messages stored`}
+          hint={L({ en: `${stats.messages} messages stored`, ar: `الرسائل المحفوظة: ${stats.messages}` })}
           icon={MessagesSquare}
           tone="emerald"
         />
         <StatTile
-          label="Answer rate"
+          label={L({ en: 'Answer rate', ar: 'نسبة الردود' })}
           value={`${stats.answerRate}%`}
-          hint="Conversations matched to the knowledge base"
+          hint={L({
+            en: 'Conversations matched to the knowledge base',
+            ar: 'المحادثات المطابقة لقاعدة المعرفة',
+          })}
           icon={CheckCircle2}
           tone="gold"
         />
         <StatTile
-          label="Needs a human"
+          label={L({ en: 'Needs a human', ar: 'تحتاج إلى موظف' })}
           value={stats.unresolved}
-          hint={`${stats.resolved} marked resolved`}
+          hint={L({ en: `${stats.resolved} marked resolved`, ar: `المحسومة: ${stats.resolved}` })}
           icon={BotIcon}
           tone="terracotta"
         />
         <StatTile
-          label="Knowledge entries"
+          label={L({ en: 'Knowledge entries', ar: 'مدخلات قاعدة المعرفة' })}
           value={bot.knowledge.length}
-          hint={`${bot.knowledge.filter((entry) => !entry.enabled).length} paused`}
+          hint={L({
+            en: `${bot.knowledge.filter((entry) => !entry.enabled).length} paused`,
+            ar: `المتوقفة مؤقتًا: ${bot.knowledge.filter((entry) => !entry.enabled).length}`,
+          })}
           icon={Sparkles}
           tone="sand"
         />
@@ -234,11 +271,11 @@ export default function BotView() {
           value={tab}
           onChange={setTab}
           options={[
-            { id: 'knowledge', label: 'Knowledge base', count: bot.knowledge.length },
-            { id: 'conversations', label: 'Conversations', count: bot.conversations.length },
-            { id: 'unanswered', label: 'Top unanswered', count: unanswered.length },
-            { id: 'automation', label: 'AI & automation' },
-            { id: 'settings', label: 'Bot settings' },
+            { id: 'knowledge', label: L({ en: 'Knowledge base', ar: 'قاعدة المعرفة' }), count: bot.knowledge.length },
+            { id: 'conversations', label: L({ en: 'Conversations', ar: 'المحادثات' }), count: bot.conversations.length },
+            { id: 'unanswered', label: L({ en: 'Top unanswered', ar: 'أكثر الأسئلة دون رد' }), count: unanswered.length },
+            { id: 'automation', label: L({ en: 'AI & automation', ar: 'الذكاء الاصطناعي والأتمتة' }) },
+            { id: 'settings', label: L({ en: 'Bot settings', ar: 'إعدادات البوت' }) },
           ]}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -248,16 +285,18 @@ export default function BotView() {
             }`}
           >
             <Power className="h-3 w-3" aria-hidden="true" />
-            {bot.settings.enabled ? 'Live on storefront' : 'Hidden from storefront'}
+            {bot.settings.enabled
+              ? L({ en: 'Live on storefront', ar: 'ظاهر في المتجر' })
+              : L({ en: 'Hidden from storefront', ar: 'مخفي عن المتجر' })}
           </span>
           {tab === 'knowledge' && (
             <button type="button" onClick={openCreate} className="btn-primary px-4 py-2 text-[11px]">
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add answer
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {L({ en: 'Add answer', ar: 'إضافة رد' })}
             </button>
           )}
           {tab === 'conversations' && (
             <button type="button" onClick={exportConversations} className="btn-outline px-3 py-1.5 text-[10.5px]">
-              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> {L({ en: 'Export CSV', ar: 'تصدير CSV' })}
             </button>
           )}
         </div>
@@ -268,25 +307,41 @@ export default function BotView() {
           role="status"
           className="rounded-xl border border-terracotta/30 bg-terracotta/5 px-4 py-2.5 text-[11px] text-terracotta"
         >
-          {cloudStatus.message}
+          {localizeError(
+            cloudStatus.message,
+            { en: 'Could not sync the knowledge base with Supabase.', ar: 'تعذّر تزامن قاعدة المعرفة مع Supabase.' },
+            L,
+          )}
         </p>
       )}
 
       {tab === 'knowledge' && (
         <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
           <Panel
-            title="What Aseel can answer"
-            description="Each entry is matched by keywords against the visitor's question."
-            action={<SearchInput value={query} onChange={setQuery} placeholder="Search answers…" />}
+            title={L({ en: 'What Aseel can answer', ar: 'ما يستطيع أصيل الإجابة عنه' })}
+            description={L({
+              en: "Each entry is matched by keywords against the visitor's question.",
+              ar: 'تتم مطابقة كل مدخل بالكلمات المفتاحية مع سؤال الزائر.',
+            })}
+            action={
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                placeholder={L({ en: 'Search answers…', ar: 'ابحث في الردود…' })}
+              />
+            }
           >
             {filteredKnowledge.length === 0 ? (
               <EmptyState
                 icon={Search}
-                title="No answers match"
-                body="Try another phrase, or add a new answer for this question."
+                title={L({ en: 'No answers match', ar: 'لا توجد ردود مطابقة' })}
+                body={L({
+                  en: 'Try another phrase, or add a new answer for this question.',
+                  ar: 'جرّب عبارة أخرى، أو أضف ردًا جديدًا لهذا السؤال.',
+                })}
                 action={
                   <button type="button" onClick={openCreate} className="btn-outline mt-2 px-4 py-2 text-[11px]">
-                    Add answer
+                    {L({ en: 'Add answer', ar: 'إضافة رد' })}
                   </button>
                 }
               />
@@ -298,31 +353,39 @@ export default function BotView() {
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-[12px] font-semibold text-ink">
                           {entry.question}
-                          <Pill tone={entry.enabled ? 'emerald' : 'stone'}>{entry.category}</Pill>
-                          {entry.sample && <span className="text-[8px] uppercase tracking-wide text-stone">sample</span>}
+                          <Pill tone={entry.enabled ? 'emerald' : 'stone'}>{categoryLabel(entry.category)}</Pill>
+                          {entry.sample && (
+                            <span className="text-[8px] uppercase tracking-wide text-stone">
+                              {L({ en: 'sample', ar: 'نموذج' })}
+                            </span>
+                          )}
                         </p>
                         <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-stone">{entry.answer}</p>
                         <p className="mt-1 truncate text-[9.5px] text-stone/70">
-                          Keywords: {entry.keywords.join(' · ') || 'none'}
+                          {L({ en: 'Keywords', ar: 'الكلمات المفتاحية' })}: {entry.keywords.join(' · ') || L({ en: 'none', ar: 'لا شيء' })}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => toggleBotEntry(entry.id)}
-                          aria-label={entry.enabled ? 'Pause answer' : 'Enable answer'}
+                          aria-label={
+                            entry.enabled
+                              ? L({ en: 'Pause answer', ar: 'إيقاف الرد مؤقتًا' })
+                              : L({ en: 'Enable answer', ar: 'تفعيل الرد' })
+                          }
                           className={`rounded-full border px-2.5 py-1 text-[9.5px] font-semibold transition ${
                             entry.enabled
                               ? 'border-emerald/25 text-emerald hover:bg-emerald hover:text-ivory'
                               : 'border-hairline text-stone hover:border-emerald hover:text-emerald'
                           }`}
                         >
-                          {entry.enabled ? 'On' : 'Paused'}
+                          {entry.enabled ? L({ en: 'On', ar: 'مفعّل' }) : L({ en: 'Paused', ar: 'متوقف مؤقتًا' })}
                         </button>
                         <button
                           type="button"
                           onClick={() => openEdit(entry)}
-                          aria-label={`Edit ${entry.question}`}
+                          aria-label={`${L({ en: 'Edit', ar: 'تعديل' })} ${entry.question}`}
                           className="btn-icon h-7 w-7"
                         >
                           <Pencil className="h-3 w-3" aria-hidden="true" />
@@ -330,9 +393,17 @@ export default function BotView() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (window.confirm('Delete this answer from the bot?')) deleteBotEntry(entry.id);
+                            if (
+                              window.confirm(
+                                L({
+                                  en: 'Delete this answer from the bot?',
+                                  ar: 'حذف هذا الرد من البوت؟',
+                                }),
+                              )
+                            )
+                              deleteBotEntry(entry.id);
                           }}
-                          aria-label={`Delete ${entry.question}`}
+                          aria-label={`${L({ en: 'Delete', ar: 'حذف' })} ${entry.question}`}
                           className="btn-icon h-7 w-7 text-terracotta"
                         >
                           <Trash2 className="h-3 w-3" aria-hidden="true" />
@@ -346,7 +417,13 @@ export default function BotView() {
           </Panel>
 
           <div className="space-y-4">
-            <Panel title="Test an answer" description="Run a question through the matcher without creating a transcript.">
+            <Panel
+              title={L({ en: 'Test an answer', ar: 'اختبار رد' })}
+              description={L({
+                en: 'Run a question through the matcher without creating a transcript.',
+                ar: 'جرّب سؤالًا على المطابق دون إنشاء محادثة محفوظة.',
+              })}
+            >
               <div className="space-y-2 p-4">
                 <div className="flex gap-2">
                   <input
@@ -355,11 +432,16 @@ export default function BotView() {
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') runTest();
                     }}
-                    placeholder="e.g. do you deliver to Khobar?"
-                    aria-label="Test question"
+                    placeholder={L({ en: 'e.g. do you deliver to Khobar?', ar: 'مثال: هل توصلون إلى الخبر؟' })}
+                    aria-label={L({ en: 'Test question', ar: 'سؤال الاختبار' })}
                     className="input-field h-9 py-1.5 text-[12px]"
                   />
-                  <button type="button" onClick={runTest} aria-label="Test" className="btn-primary h-9 w-9 shrink-0 p-0">
+                  <button
+                    type="button"
+                    onClick={runTest}
+                    aria-label={L({ en: 'Test', ar: 'اختبار' })}
+                    className="btn-primary h-9 w-9 shrink-0 p-0"
+                  >
                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
@@ -375,7 +457,7 @@ export default function BotView() {
                         decoding="async"
                         className="h-4 w-4 rounded-full object-cover"
                       />
-                      {testResult.source}
+                      {testSourceLabel(testResult)}
                     </p>
                     <p className="mt-1.5 text-[11px] leading-relaxed text-ink/85">{testResult.answer}</p>
                   </div>
@@ -383,9 +465,17 @@ export default function BotView() {
               </div>
             </Panel>
 
-            <Panel title="Most asked" description="Answers matched across stored conversations">
+            <Panel
+              title={L({ en: 'Most asked', ar: 'الأكثر سؤالًا' })}
+              description={L({
+                en: 'Answers matched across stored conversations',
+                ar: 'الردود المطابقة في المحادثات المحفوظة',
+              })}
+            >
               {stats.topEntries.length === 0 ? (
-                <p className="px-5 py-6 text-center text-[11px] text-stone">No transcript data yet.</p>
+                <p className="px-5 py-6 text-center text-[11px] text-stone">
+                  {L({ en: 'No transcript data yet.', ar: 'لا توجد بيانات محادثات بعد.' })}
+                </p>
               ) : (
                 <ul className="divide-y divide-hairline">
                   {stats.topEntries.map(({ entry, count }) => (
@@ -406,28 +496,46 @@ export default function BotView() {
       {tab === 'conversations' && (
         <div className="grid gap-4 lg:grid-cols-[330px_1fr]">
           <Panel
-            title="Transcripts"
-            description="Every exchange is stored on this device"
+            title={L({ en: 'Transcripts', ar: 'المحادثات المحفوظة' })}
+            description={L({
+              en: 'Every exchange is stored on this device',
+              ar: 'تُحفظ كل المحادثات على هذا الجهاز',
+            })}
             action={
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm('Delete every stored conversation?')) clearBotConversations();
+                  if (
+                    window.confirm(
+                      L({
+                        en: 'Delete every stored conversation?',
+                        ar: 'حذف جميع المحادثات المحفوظة؟',
+                      }),
+                    )
+                  )
+                    clearBotConversations();
                 }}
                 className="text-[10px] font-semibold text-terracotta"
               >
-                Clear all
+                {L({ en: 'Clear all', ar: 'حذف الكل' })}
               </button>
             }
           >
             <div className="border-b border-hairline p-3">
-              <SearchInput value={transcriptQuery} onChange={setTranscriptQuery} placeholder="Search messages…" />
+              <SearchInput
+                value={transcriptQuery}
+                onChange={setTranscriptQuery}
+                placeholder={L({ en: 'Search messages…', ar: 'ابحث في الرسائل…' })}
+              />
             </div>
             {filteredConversations.length === 0 ? (
               <EmptyState
                 icon={MessagesSquare}
-                title="No conversations yet"
-                body="Chats started from the corner bird will appear here with their full transcript."
+                title={L({ en: 'No conversations yet', ar: 'لا توجد محادثات بعد' })}
+                body={L({
+                  en: 'Chats started from the corner bird will appear here with their full transcript.',
+                  ar: 'ستظهر هنا المحادثات التي تبدأ من الطائر الموجود في الزاوية مع نصها الكامل.',
+                })}
               />
             ) : (
               <ul className="max-h-[540px] divide-y divide-hairline overflow-y-auto">
@@ -447,15 +555,17 @@ export default function BotView() {
                             {conversation.startedAt ? formatDate(conversation.startedAt) : '—'}
                           </span>
                           <span className="flex items-center gap-1">
-                            {conversation.needsHuman && !conversation.resolved && <Pill tone="terracotta">human</Pill>}
-                            {conversation.resolved && <Pill tone="emerald">done</Pill>}
+                            {conversation.needsHuman && !conversation.resolved && (
+                              <Pill tone="terracotta">{L({ en: 'human', ar: 'موظف' })}</Pill>
+                            )}
+                            {conversation.resolved && <Pill tone="emerald">{L({ en: 'done', ar: 'تم' })}</Pill>}
                           </span>
                         </span>
                         <span className="line-clamp-2 text-[11px] leading-snug text-ink/85">
-                          {last?.text ?? 'Empty conversation'}
+                          {last?.text ?? L({ en: 'Empty conversation', ar: 'محادثة فارغة' })}
                         </span>
                         <span className="text-[9.5px] text-stone">
-                          {conversation.messages.length} messages · {timeAgo(conversation.updatedAt)}
+                          {messageCountText(conversation.messages.length)} · {timeAgo(conversation.updatedAt, lang)}
                         </span>
                       </button>
                     </li>
@@ -467,8 +577,11 @@ export default function BotView() {
 
           {selected ? (
             <Panel
-              title="Conversation"
-              description={`${selected.messages.length} messages · started ${formatDate(selected.startedAt)}`}
+              title={L({ en: 'Conversation', ar: 'المحادثة' })}
+              description={`${messageCountText(selected.messages.length)} · ${L({
+                en: `started ${formatDate(selected.startedAt)}`,
+                ar: `بدأت في ${formatDate(selected.startedAt)}`,
+              })}`}
               action={
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -480,26 +593,35 @@ export default function BotView() {
                     }}
                     className="btn-outline px-3 py-1.5 text-[10.5px]"
                   >
-                    {selected.resolved ? 'Reopen' : 'Mark resolved'}
+                    {selected.resolved
+                      ? L({ en: 'Reopen', ar: 'إعادة فتح' })
+                      : L({ en: 'Mark resolved', ar: 'تحديد كمحسومة' })}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      if (window.confirm('Delete this transcript?')) {
+                      if (
+                        window.confirm(
+                          L({ en: 'Delete this transcript?', ar: 'حذف هذه المحادثة المحفوظة؟' }),
+                        )
+                      ) {
                         deleteBotConversation(selected.id);
                         setSelectedId(null);
                       }
                     }}
                     className="inline-flex items-center gap-1 rounded-full border border-terracotta/30 px-3 py-1.5 text-[10.5px] font-semibold text-terracotta"
                   >
-                    <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete
+                    <Trash2 className="h-3 w-3" aria-hidden="true" /> {L({ en: 'Delete', ar: 'حذف' })}
                   </button>
                 </div>
               }
             >
               {selected.needsHuman && (
                 <p className="border-b border-hairline bg-terracotta/5 px-5 py-2.5 text-[10.5px] text-terracotta">
-                  Aseel handed this visitor to a specialist — no answer matched their question.
+                  {L({
+                    en: 'Aseel handed this visitor to a specialist — no answer matched their question.',
+                    ar: 'حوّل أصيل هذا الزائر إلى موظف مختص — لم يطابق أي رد سؤاله.',
+                  })}
                 </p>
               )}
               <ol className="max-h-[460px] space-y-3 overflow-y-auto bg-ivory/60 p-5">
@@ -521,7 +643,8 @@ export default function BotView() {
                           message.role === 'visitor' ? 'text-ivory/45' : 'text-stone/60'
                         }`}
                       >
-                        {message.role === 'visitor' ? 'Visitor' : bot.settings.name} · {timeAgo(message.at)}
+                        {message.role === 'visitor' ? L({ en: 'Visitor', ar: 'زائر' }) : bot.settings.name} ·{' '}
+                        {timeAgo(message.at, lang)}
                       </p>
                     </div>
                   </li>
@@ -530,7 +653,14 @@ export default function BotView() {
             </Panel>
           ) : (
             <Panel>
-              <EmptyState icon={MessagesSquare} title="Select a conversation" body="Pick a transcript to read it in full." />
+              <EmptyState
+                icon={MessagesSquare}
+                title={L({ en: 'Select a conversation', ar: 'اختر محادثة' })}
+                body={L({
+                  en: 'Pick a transcript to read it in full.',
+                  ar: 'اختر محادثة محفوظة لقراءتها كاملة.',
+                })}
+              />
             </Panel>
           )}
         </div>
@@ -538,25 +668,39 @@ export default function BotView() {
 
       {tab === 'unanswered' && (
         <Panel
-          title="Top unanswered"
-          description="Questions Aseel could not match, grouped and most-asked first."
+          title={L({ en: 'Top unanswered', ar: 'أكثر الأسئلة دون رد' })}
+          description={L({
+            en: 'Questions Aseel could not match, grouped and most-asked first.',
+            ar: 'الأسئلة التي لم يستطع أصيل مطابقتها، مجمّعة والأكثر تكرارًا أولًا.',
+          })}
           action={
             <button
               type="button"
               onClick={() => {
-                if (window.confirm('Clear the unanswered questions log?')) clearBotMisses();
+                if (
+                  window.confirm(
+                    L({
+                      en: 'Clear the unanswered questions log?',
+                      ar: 'حذف سجل الأسئلة التي لم تُجب؟',
+                    }),
+                  )
+                )
+                  clearBotMisses();
               }}
               className="text-[10px] font-semibold text-terracotta"
             >
-              Clear log
+              {L({ en: 'Clear log', ar: 'حذف السجل' })}
             </button>
           }
         >
           {unanswered.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title="No unanswered questions"
-              body="When Aseel hands a visitor to a specialist, the question, its page and the time land here."
+              title={L({ en: 'No unanswered questions', ar: 'لا توجد أسئلة دون رد' })}
+              body={L({
+                en: 'When Aseel hands a visitor to a specialist, the question, its page and the time land here.',
+                ar: 'عندما يحوّل أصيل زائرًا إلى موظف مختص، يُسجَّل هنا السؤال وصفحته ووقته.',
+              })}
             />
           ) : (
             <ul className="divide-y divide-hairline">
@@ -568,7 +712,12 @@ export default function BotView() {
                   <div className="min-w-0 flex-1">
                     <p className="text-[12px] font-semibold text-ink">{group.query}</p>
                     <p className="mt-1 text-[9.5px] text-stone">
-                      {group.path || '/'} · asked {group.count}× · last {timeAgo(group.lastAt)}
+                      {group.path || '/'} ·{' '}
+                      {L({ en: `asked ${group.count}×`, ar: `طُلب ${group.count} مرة` })} ·{' '}
+                      {L({
+                        en: `last ${timeAgo(group.lastAt, lang)}`,
+                        ar: `آخر مرة ${timeAgo(group.lastAt, lang)}`,
+                      })}
                     </p>
                   </div>
                   <button
@@ -576,15 +725,18 @@ export default function BotView() {
                     onClick={() => openFromMiss(group.query, group.path, group.key)}
                     className="btn-outline px-3 py-1.5 text-[10.5px]"
                   >
-                    <Plus className="h-3 w-3" aria-hidden="true" /> Turn into answer
+                    <Plus className="h-3 w-3" aria-hidden="true" />{' '}
+                    {L({ en: 'Turn into answer', ar: 'تحويل إلى رد' })}
                   </button>
                 </li>
               ))}
             </ul>
           )}
           <p className="border-t border-hairline px-5 py-3 text-[10px] leading-relaxed text-stone">
-            This log is stored with the bot’s other data on this device. It leaves the browser only
-            when the storefront is pointed at a submission endpoint.
+            {L({
+              en: "This log is stored with the bot’s other data on this device. It leaves the browser only when the storefront is pointed at a submission endpoint.",
+              ar: 'يُحفظ هذا السجل مع بيانات البوت الأخرى على هذا الجهاز. لا يغادر المتصفح إلا عندما يُربط المتجر بنقطة استقبال خارجية.',
+            })}
           </p>
         </Panel>
       )}
@@ -593,23 +745,29 @@ export default function BotView() {
 
       {tab === 'settings' && (
         <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
-          <Panel title="Assistant identity" description="This is what visitors see on the storefront.">
+          <Panel
+            title={L({ en: 'Assistant identity', ar: 'هوية المساعد' })}
+            description={L({
+              en: 'This is what visitors see on the storefront.',
+              ar: 'هذا ما يراه الزوار في المتجر.',
+            })}
+          >
             <div className="grid gap-3 p-5 sm:grid-cols-2">
-              <Field label="Bot name">
+              <Field label={L({ en: 'Bot name', ar: 'اسم البوت' })}>
                 <input
                   value={settingsForm.name}
                   onChange={(event) => setSettingsForm({ ...settingsForm, name: event.target.value })}
                   className="input-field text-[12px]"
                 />
               </Field>
-              <Field label="Tagline">
+              <Field label={L({ en: 'Tagline', ar: 'العبارة المختصرة' })}>
                 <input
                   value={settingsForm.tagline}
                   onChange={(event) => setSettingsForm({ ...settingsForm, tagline: event.target.value })}
                   className="input-field text-[12px]"
                 />
               </Field>
-              <Field label="Welcome message" className="sm:col-span-2">
+              <Field label={L({ en: 'Welcome message', ar: 'رسالة الترحيب' })} className="sm:col-span-2">
                 <textarea
                   rows={3}
                   value={settingsForm.welcome}
@@ -617,7 +775,14 @@ export default function BotView() {
                   className="input-field resize-none text-[12px]"
                 />
               </Field>
-              <Field label="Fallback reply" hint="Used when no answer scores high enough." className="sm:col-span-2">
+              <Field
+                label={L({ en: 'Fallback reply', ar: 'الرد الاحتياطي' })}
+                hint={L({
+                  en: 'Used when no answer scores high enough.',
+                  ar: 'يُستخدم عندما لا يحصل أي رد على درجة كافية.',
+                })}
+                className="sm:col-span-2"
+              >
                 <textarea
                   rows={2}
                   value={settingsForm.fallback}
@@ -625,7 +790,7 @@ export default function BotView() {
                   className="input-field resize-none text-[12px]"
                 />
               </Field>
-              <Field label="Handoff note" className="sm:col-span-2">
+              <Field label={L({ en: 'Handoff note', ar: 'ملاحظة التحويل لموظف' })} className="sm:col-span-2">
                 <textarea
                   rows={2}
                   value={settingsForm.handoff}
@@ -633,7 +798,11 @@ export default function BotView() {
                   className="input-field resize-none text-[12px]"
                 />
               </Field>
-              <Field label="Quick replies" hint="One per line, four shown." className="sm:col-span-2">
+              <Field
+                label={L({ en: 'Quick replies', ar: 'الردود السريعة' })}
+                hint={L({ en: 'One per line, four shown.', ar: 'رد في كل سطر، ويظهر أربعة منها.' })}
+                className="sm:col-span-2"
+              >
                 <textarea
                   rows={4}
                   value={settingsForm.quickReplies.join('\n')}
@@ -654,30 +823,46 @@ export default function BotView() {
                   }
                   className="h-3.5 w-3.5 accent-[#0E3B2E]"
                 />
-                Show the “Ask Aseel” hint beside the launcher
+                {L({
+                  en: 'Show the “Ask Aseel” hint beside the launcher',
+                  ar: 'إظهار تلميح «اسأل أصيل» بجوار زر المحادثة',
+                })}
               </label>
               <button type="button" onClick={saveSettings} className="btn-primary px-4 py-2 text-[11px]">
-                {settingsSaved ? 'Saved' : 'Save settings'}
+                {settingsSaved
+                  ? L({ en: 'Saved', ar: 'تم الحفظ' })
+                  : L({ en: 'Save settings', ar: 'حفظ الإعدادات' })}
               </button>
             </div>
           </Panel>
 
           <div className="space-y-4">
-            <Panel title="Availability" description="Turn the widget on or off across the storefront.">
+            <Panel
+              title={L({ en: 'Availability', ar: 'الإتاحة' })}
+              description={L({
+                en: 'Turn the widget on or off across the storefront.',
+                ar: 'تشغيل أداة المحادثة أو إيقافها في جميع صفحات المتجر.',
+              })}
+            >
               <div className="flex items-center justify-between gap-4 p-5">
                 <div>
                   <p className="text-[12px] font-semibold text-ink">
-                    {bot.settings.enabled ? 'Live on every page' : 'Hidden everywhere'}
+                    {bot.settings.enabled
+                      ? L({ en: 'Live on every page', ar: 'ظاهر في جميع الصفحات' })
+                      : L({ en: 'Hidden everywhere', ar: 'مخفي في كل الصفحات' })}
                   </p>
                   <p className="mt-0.5 text-[10.5px] leading-relaxed text-stone">
-                    The launcher sits in the corner of the shop. Admin pages never show it.
+                    {L({
+                      en: 'The launcher sits in the corner of the shop. Admin pages never show it.',
+                      ar: 'يظهر زر المحادثة في زاوية المتجر. ولا يظهر أبدًا في صفحات لوحة التحكم.',
+                    })}
                   </p>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={bot.settings.enabled}
-                  aria-label="Enable concierge widget"
+                  aria-label={L({ en: 'Enable concierge widget', ar: 'تفعيل أداة المحادثة' })}
                   onClick={() => updateBotSettings({ enabled: !bot.settings.enabled })}
                   className={`relative h-6 w-11 shrink-0 rounded-full transition ${
                     bot.settings.enabled ? 'bg-emerald' : 'bg-hairline'
@@ -692,30 +877,43 @@ export default function BotView() {
               </div>
             </Panel>
 
-            <Panel title="Data & storage" description="The knowledge base and transcripts stay on this device.">
+            <Panel
+              title={L({ en: 'Data & storage', ar: 'البيانات والتخزين' })}
+              description={L({
+                en: 'The knowledge base and transcripts stay on this device.',
+                ar: 'تبقى قاعدة المعرفة والمحادثات على هذا الجهاز.',
+              })}
+            >
               <dl className="divide-y divide-hairline text-[11px]">
                 <div className="flex items-center justify-between px-5 py-2.5">
-                  <dt className="text-stone">Knowledge entries</dt>
+                  <dt className="text-stone">{L({ en: 'Knowledge entries', ar: 'مدخلات قاعدة المعرفة' })}</dt>
                   <dd className="font-semibold tabular-nums text-ink">{bot.knowledge.length}</dd>
                 </div>
                 <div className="flex items-center justify-between px-5 py-2.5">
-                  <dt className="text-stone">Stored conversations</dt>
+                  <dt className="text-stone">{L({ en: 'Stored conversations', ar: 'المحادثات المحفوظة' })}</dt>
                   <dd className="font-semibold tabular-nums text-ink">{bot.conversations.length}</dd>
                 </div>
                 <div className="flex items-center justify-between px-5 py-2.5">
-                  <dt className="text-stone">Messages</dt>
+                  <dt className="text-stone">{L({ en: 'Messages', ar: 'الرسائل' })}</dt>
                   <dd className="font-semibold tabular-nums text-ink">{stats.messages}</dd>
                 </div>
                 <div className="flex items-center justify-between px-5 py-2.5">
-                  <dt className="text-stone">Storage key</dt>
-                  <dd className="font-mono text-[10px] text-stone">birdlovers.bot.v1</dd>
+                  <dt className="text-stone">{L({ en: 'Storage key', ar: 'مفتاح التخزين' })}</dt>
+                  <dd dir="ltr" className="font-mono text-[10px] text-stone">birdlovers.bot.v1</dd>
                 </div>
               </dl>
               <div className="border-t border-hairline p-4">
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm('Restore Aseel to the seeded knowledge base and clear all transcripts?')) {
+                    if (
+                      window.confirm(
+                        L({
+                          en: 'Restore Aseel to the seeded knowledge base and clear all transcripts?',
+                          ar: 'إعادة أصيل إلى قاعدة المعرفة الأساسية وحذف جميع المحادثات المحفوظة؟',
+                        }),
+                      )
+                    ) {
                       resetBotData();
                       setSettingsForm({ ...bot.settings, enabled: true });
                       setSelectedId(null);
@@ -723,7 +921,8 @@ export default function BotView() {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-terracotta/30 px-4 py-2 text-[10.5px] font-semibold text-terracotta"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset bot data
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />{' '}
+                  {L({ en: 'Reset bot data', ar: 'إعادة تعيين بيانات البوت' })}
                 </button>
               </div>
             </Panel>
@@ -734,13 +933,20 @@ export default function BotView() {
       <Modal
         open={entryModal}
         onClose={() => setEntryModal(false)}
-        title={editing ? 'Edit answer' : 'New answer'}
-        description="Write it the way a specialist would say it at the showroom counter."
+        title={
+          editing
+            ? L({ en: 'Edit answer', ar: 'تعديل الرد' })
+            : L({ en: 'New answer', ar: 'رد جديد' })
+        }
+        description={L({
+          en: 'Write it the way a specialist would say it at the showroom counter.',
+          ar: 'اكتبه بالطريقة التي يقولها بها الموظف المختص في المعرض.',
+        })}
         wide
         footer={
           <>
             <button type="button" onClick={() => setEntryModal(false)} className="btn-outline px-4 py-2 text-[11px]">
-              Cancel
+              {L({ en: 'Cancel', ar: 'إلغاء' })}
             </button>
             <button
               type="button"
@@ -748,39 +954,49 @@ export default function BotView() {
               disabled={!form.question.trim() || !form.answer.trim()}
               className="btn-primary px-4 py-2 text-[11px]"
             >
-              {editing ? 'Save answer' : 'Add to knowledge base'}
+              {editing
+                ? L({ en: 'Save answer', ar: 'حفظ الرد' })
+                : L({ en: 'Add to knowledge base', ar: 'إضافة إلى قاعدة المعرفة' })}
             </button>
           </>
         }
       >
         <div className="grid gap-3">
-          <Field label="Visitor question">
+          <Field label={L({ en: 'Visitor question', ar: 'سؤال الزائر' })}>
             <input
               value={form.question}
               onChange={(event) => setForm({ ...form, question: event.target.value })}
               className="input-field text-[12px]"
-              placeholder="Do you deliver to Riyadh?"
+              placeholder={L({ en: 'Do you deliver to Riyadh?', ar: 'هل توصلون إلى الرياض؟' })}
             />
           </Field>
-          <Field label="Answer">
+          <Field label={L({ en: 'Answer', ar: 'الرد' })}>
             <textarea
               rows={5}
               value={form.answer}
               onChange={(event) => setForm({ ...form, answer: event.target.value })}
               className="input-field resize-none text-[12px]"
-              placeholder="Yes — …"
+              placeholder={L({ en: 'Yes — …', ar: 'نعم — …' })}
             />
           </Field>
           <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
-            <Field label="Keywords" hint="Comma separated. These decide which question matches.">
+            <Field
+              label={L({ en: 'Keywords', ar: 'الكلمات المفتاحية' })}
+              hint={L({
+                en: 'Comma separated. These decide which question matches.',
+                ar: 'مفصولة بفواصل. وهي التي تحدد السؤال الذي يطابق هذا الرد.',
+              })}
+            >
               <input
                 value={form.keywords}
                 onChange={(event) => setForm({ ...form, keywords: event.target.value })}
                 className="input-field text-[12px]"
-                placeholder="delivery, riyadh, shipping"
+                placeholder={
+                  lang === 'ar' ? 'التوصيل، الرياض، الشحن' : 'delivery, riyadh, shipping'
+                }
               />
             </Field>
-            <Field label="Category">
+            <Field label={L({ en: 'Category', ar: 'التصنيف' })}>
               <select
                 value={form.category}
                 onChange={(event) =>
@@ -790,7 +1006,7 @@ export default function BotView() {
               >
                 {BOT_CATEGORIES.map((category) => (
                   <option key={category} value={category}>
-                    {category}
+                    {categoryLabel(category)}
                   </option>
                 ))}
               </select>

@@ -29,6 +29,7 @@ import {
   type Subscriber,
 } from '../../lib/newsletter';
 import { EmptyState, Field, Panel, Pill, Segmented, StatTile } from './ui';
+import { localizeError } from './adminMessages';
 
 type Tab = 'subscribers' | 'campaigns' | 'settings';
 type StatusFilter = 'all' | 'active' | 'unsubscribed';
@@ -39,6 +40,23 @@ const KIND_OPTIONS: Array<{ id: Campaign['kind']; label: { en: string; ar: strin
   { id: 'journal', label: { en: 'Care Journal', ar: 'مجلة العناية' } },
   { id: 'general', label: { en: 'General', ar: 'عام' } },
 ];
+
+function campaignStatusLabel(status: Campaign['status'], L: (value: { en: string; ar: string }) => string): string {
+  switch (status) {
+    case 'draft':
+      return L({ en: 'Draft', ar: 'مسودة' });
+    case 'sending':
+      return L({ en: 'Sending', ar: 'جارٍ الإرسال' });
+    case 'sent':
+      return L({ en: 'Sent', ar: 'أُرسلت' });
+    case 'partial':
+      return L({ en: 'Partial', ar: 'جزئية' });
+    case 'failed':
+      return L({ en: 'Failed', ar: 'فشلت' });
+    default:
+      return status;
+  }
+}
 
 const STATUS_TONE: Record<string, 'emerald' | 'stone' | 'gold' | 'terracotta'> = {
   active: 'emerald',
@@ -485,14 +503,12 @@ export default function NewsletterPanel() {
                         </p>
                         {campaign.error && (
                           <p className="mt-1 text-[10px] text-terracotta">
-                            {campaign.error === 'provider_not_configured'
-                              ? L({ en: 'Email provider is not configured.', ar: 'مزوّد البريد غير مهيأ.' })
-                              : campaign.error}
+                            {localizeError(campaign.error, { en: 'The send failed.', ar: 'فشل الإرسال.' }, L)}
                           </p>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
-                        <Pill tone={STATUS_TONE[campaign.status] ?? 'stone'}>{campaign.status}</Pill>
+                        <Pill tone={STATUS_TONE[campaign.status] ?? 'stone'}>{campaignStatusLabel(campaign.status, L)}</Pill>
                         {(campaign.status === 'draft' || campaign.status === 'failed') && (
                           <button
                             type="button"

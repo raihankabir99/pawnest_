@@ -3,6 +3,7 @@ import { Play, Volume2, VolumeX } from 'lucide-react';
 import BirdAvatar from '../bot/BirdAvatar';
 import { useBotState } from '../../lib/botStore';
 import { playBirdVoice, playChirp, unlockSound, useSoundEnabled } from '../../lib/mascotSound';
+import { useLocale } from '../../context/LocaleContext';
 
 type Side = 'left' | 'right';
 type PreviewPose = 'soar' | 'rest' | 'perk';
@@ -13,6 +14,7 @@ type PreviewPose = 'soar' | 'rest' | 'perk';
  * only reads the stored settings, so nothing here mounts on the public pages.
  */
 export default function MascotPreview() {
+  const { L } = useLocale();
   const { mascot } = useBotState();
   const soundOn = useSoundEnabled();
   const [side, setSide] = useState<Side>('right');
@@ -62,19 +64,21 @@ export default function MascotPreview() {
       : 52;
 
   const chirpTitle = !mascot.sound
-    ? 'The chirp is switched off in the behaviour settings above'
+    ? L({ en: 'The chirp is switched off in the behaviour settings above', ar: 'صوت الزقزقة متوقف من إعدادات السلوك أعلاه' })
     : soundOn
-      ? 'Play the chirp once'
-      : 'The visitor sound toggle is off — enable it in the chat panel';
+      ? L({ en: 'Play the chirp once', ar: 'تشغيل الزقزقة مرة واحدة' })
+      : L({ en: 'The visitor sound toggle is off — enable it in the chat panel', ar: 'مفتاح صوت الزائر متوقف — فعّله من نافذة المحادثة' });
 
   return (
     <div className="rounded-[20px] border border-hairline bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold text-ink">Live preview</p>
+          <p className="text-[12px] font-semibold text-ink">{L({ en: 'Live preview', ar: 'معاينة مباشرة' })}</p>
           <p className="mt-0.5 text-[10.5px] leading-relaxed text-stone">
-            Follows these settings instantly. This is your browser only — visitors keep the
-            shipped configuration until it is deployed.
+            {L({
+              en: 'Follows these settings instantly. This is your browser only — visitors keep the shipped configuration until it is deployed.',
+              ar: 'تتبع هذه الإعدادات فورًا. هذه المعاينة لمتصفحك فقط، ويرى الزوار الإعدادات المرفقة حتى يتم نشرها.',
+            })}
           </p>
         </div>
         <button
@@ -96,14 +100,14 @@ export default function MascotPreview() {
           ) : (
             <VolumeX className="h-3 w-3" aria-hidden="true" />
           )}
-          Test chirp
+          {L({ en: 'Test chirp', ar: 'تجربة الصوت' })}
           <Play className="h-3 w-3" aria-hidden="true" />
         </button>
       </div>
 
       <div className="mascot-preview mt-3" aria-hidden="true">
         <span className="mascot-preview-block" />
-        <span className="mascot-preview-label">Products &amp; text</span>
+        <span className="mascot-preview-label">{L({ en: 'Products & text', ar: 'المنتجات والنصوص' })}</span>
         {mascot.enabled ? (
           <span
             className="mascot-preview-bird bot-poses"
@@ -114,33 +118,35 @@ export default function MascotPreview() {
             <BirdAvatar className="h-full w-full" idPrefix="preview" decorative />
           </span>
         ) : (
-          <span className="mascot-preview-off">3D Bird is hidden on the storefront</span>
+          <span className="mascot-preview-off">{L({ en: '3D Bird is hidden on the storefront', ar: 'الطائر ثلاثي الأبعاد مخفي عن المتجر' })}</span>
         )}
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-2 text-[10px] text-stone sm:grid-cols-4">
         <div>
-          <dt className="uppercase tracking-[0.12em]">Glide</dt>
+          <dt className="uppercase tracking-[0.12em]">{L({ en: 'Glide', ar: 'الانزلاق' })}</dt>
           <dd className="text-[11.5px] font-semibold tabular-nums text-emerald">
-            {mascot.slideSeconds}s
+            {mascot.slideSeconds}{L({ en: 's', ar: 'ث' })}
           </dd>
         </div>
         <div>
-          <dt className="uppercase tracking-[0.12em]">Dwell</dt>
+          <dt className="uppercase tracking-[0.12em]">{L({ en: 'Dwell', ar: 'الاستراحة' })}</dt>
           <dd className="text-[11.5px] font-semibold tabular-nums text-emerald">
-            {mascot.dwellSeconds}s
+            {mascot.dwellSeconds}{L({ en: 's', ar: 'ث' })}
           </dd>
         </div>
         <div>
-          <dt className="uppercase tracking-[0.12em]">Peekaboo</dt>
+          <dt className="uppercase tracking-[0.12em]">{L({ en: 'Peekaboo', ar: 'بيكابو' })}</dt>
           <dd className="text-[11.5px] font-semibold text-emerald">
-            {mascot.peekaboo ? 'On' : 'Off'}
+            {mascot.peekaboo ? L({ en: 'On', ar: 'مفعّل' }) : L({ en: 'Off', ar: 'متوقف' })}
           </dd>
         </div>
         <div>
-          <dt className="uppercase tracking-[0.12em]">Landing</dt>
+          <dt className="uppercase tracking-[0.12em]">{L({ en: 'Landing', ar: 'مكان الهبوط' })}</dt>
           <dd className="text-[11.5px] font-semibold text-emerald">
-            {mascot.avoidContent ? 'Side bands' : 'Free roam'}
+            {mascot.avoidContent
+              ? L({ en: 'Side bands', ar: 'الأطراف الجانبية' })
+              : L({ en: 'Free roam', ar: 'حرية التنقل' })}
           </dd>
         </div>
       </dl>

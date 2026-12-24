@@ -55,7 +55,7 @@ interface InquiryCardProps {
 }
 
 export function InquiryCard({ inquiry, onStatus, onNotes }: InquiryCardProps) {
-  const { t } = useLocale();
+  const { t, L } = useLocale();
   const [notes, setNotes] = useState(inquiry.staffNotes ?? '');
   const [saved, setSaved] = useState(false);
   const dirty = notes !== (inquiry.staffNotes ?? '');
@@ -72,7 +72,7 @@ export function InquiryCard({ inquiry, onStatus, onNotes }: InquiryCardProps) {
             {inquiry.referenceId ? ` · ${inquiry.referenceId}` : ''} ·{' '}
             {formatDate(inquiry.createdAt)}
             {inquiry.city ? ` · ${inquiry.city}` : ''}
-            {inquiry.sourcePage ? ` · from ${inquiry.sourcePage}` : ''}
+            {inquiry.sourcePage ? L({ en: ` · from ${inquiry.sourcePage}`, ar: ` · من ${inquiry.sourcePage}` }) : ''}
           </p>
         </div>
         <label className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-stone">
@@ -127,7 +127,11 @@ export function InquiryCard({ inquiry, onStatus, onNotes }: InquiryCardProps) {
         />
         <div className="mt-1 flex items-center justify-between gap-2">
           <span className="text-[9.5px] text-stone">
-            {saved && !dirty ? t('admin.saved') : dirty ? 'Unsaved changes' : ''}
+            {saved && !dirty
+              ? t('admin.saved')
+              : dirty
+                ? L({ en: 'Unsaved changes', ar: 'تغييرات غير محفوظة' })
+                : ''}
           </span>
           <button
             type="button"
@@ -234,7 +238,7 @@ export function OrderCard({ order, onStatus, onConfirm, onPayment, canManage, st
           </p>
           <p className="mt-0.5 text-[10.5px] text-stone">
             {formatDate(order.createdAt)}
-            {order.sourcePage ? ` · from ${order.sourcePage}` : ''}
+            {order.sourcePage ? L({ en: ` · from ${order.sourcePage}`, ar: ` · من ${order.sourcePage}` }) : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
