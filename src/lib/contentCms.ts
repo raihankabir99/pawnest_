@@ -47,15 +47,15 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   storyTitle: { en: 'A sanctuary, not a shop', ar: 'ملاذ، لا متجر' },
   storyParagraphs: [],
-  standardsTitle: { en: 'Our care standards', ar: 'معايير العناية لدينا' },
+  standardsTitle: { en: 'Responsible Pet Care', ar: 'رعاية مسؤولة للحيوانات الأليفة' },
   standardsIntro: {
-    en: 'What every handover is measured against.',
-    ar: 'ما يُقاس عليه كل تسليم.',
+    en: 'We prioritize responsible pet care, clear product information, and helpful guidance to support customers in choosing and caring for their pets.',
+    ar: 'نحرص على تقديم معلومات واضحة عن منتجاتنا وإرشادات مفيدة للعناية بالحيوانات الأليفة لمساعدة عملائنا في الاختيار والعناية بها.',
   },
-  trustTitle: { en: 'Why keepers trust PawNest', ar: 'لماذا يثق المربّون بـ PawNest' },
+  trustTitle: { en: 'Responsible Pet Care', ar: 'رعاية مسؤولة للحيوانات الأليفة' },
   trustIntro: {
-    en: 'Health records, honest guidance and follow-up that continues after the sale.',
-    ar: 'سجلات صحية وإرشاد صادق ومتابعة تستمر بعد البيع.',
+    en: 'We prioritize responsible pet care, clear product information, and helpful guidance to support customers in choosing and caring for their pets.',
+    ar: 'نحرص على تقديم معلومات واضحة عن منتجاتنا وإرشادات مفيدة للعناية بالحيوانات الأليفة لمساعدة عملائنا في الاختيار والعناية بها.',
   },
   showroomNote: {
     en: 'Visit the showroom in Al Mazrouyah, Al Hofuf. Visits are booked in advance.',

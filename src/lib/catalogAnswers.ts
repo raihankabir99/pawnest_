@@ -141,9 +141,9 @@ function birdPriceAnswer(items: Subject[], lang: Lang = 'en'): string {
         : `${listLabels(items)} ${items.length === 1 ? 'is' : 'are'} priced by private inquiry.`;
 
   if (ar) {
-    return `${lead} كل طائر للاستفسار الخاص، ويُؤكَّد السعر في المعرض: التسليم يشمل فحصًا بيطريًا وتحليل دم وريش وتقريرًا صحيًا مكتوبًا ومجموعة تغذية بداية. التوفر يتغير مع حجز الطيور، لذا تعامل مع هذا كسعر بداية وأكّد الطيور المتوفرة اليوم مع أخصائي على واتساب أو خلال زيارة خاصة.`;
+    return `${lead} كل طائر للاستفسار الخاص، ويُؤكَّد السعر والتفاصيل في المعرض أو عبر واتساب مع فريقنا. التوفر يتغير مع حجز الطيور، لذا تعامل مع هذا كسعر بداية وأكّد الطيور المتوفرة اليوم ومعلومات العناية الخاصة بها خلال زيارة أو محادثة واتساب.`;
   }
-  return `${lead} Every bird is inquiry-only, and the figure is confirmed at the showroom: the handover includes a veterinary exam, blood and feather analysis, a written health report and a starter nutrition pack. Availability changes as birds are reserved, so please treat this as a starting price and confirm the birds on the floor today with a specialist on WhatsApp or during a private visit.`;
+  return `${lead} Every bird is inquiry-only, and pricing and details are confirmed at the showroom or with our team on WhatsApp. Availability changes as birds are reserved, so please treat this as a starting price and confirm today’s birds and care notes directly with our team.`;
 }
 
 function birdStockAnswer(items: Subject[], lang: Lang = 'en'): string {

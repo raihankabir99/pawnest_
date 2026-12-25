@@ -57,25 +57,31 @@ export default function BirdMatcher({ secondaryAction }: BirdMatcherProps) {
   };
 
   return (
-    <section className="border-y border-hairline bg-sand/70 py-12 sm:py-16" aria-labelledby="matcher-heading">
+    <section className="border-y border-hairline bg-ivory py-6 sm:py-10" aria-labelledby="matcher-heading">
       <div className="container-page">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="eyebrow inline-flex items-center gap-1.5">
-            <Compass className="h-3 w-3 text-gold-ink" aria-hidden="true" />
-            {t('matcher.eyebrow')}
+          <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-ink">
+            <Compass className="h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
+            <span>{t('matcher.eyebrow')}</span>
           </p>
-          <h2 id="matcher-heading" className="mt-2 text-[24px] font-bold leading-snug text-emerald sm:text-[30px]">
+          <h2 id="matcher-heading" className="mt-1.5 text-[22px] font-bold leading-tight tracking-[-0.015em] text-emerald sm:mt-2 sm:text-[28px]">
             {t('matcher.title')}
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-[12.5px] leading-relaxed text-stone">{t('matcher.subtitle')}</p>
+          <p className="mx-auto mt-1.5 max-w-[310px] text-[12px] leading-[1.48] text-stone sm:mt-2 sm:max-w-lg sm:text-[12.5px] sm:leading-relaxed">
+            {t('matcher.subtitle')}
+          </p>
         </div>
 
-        <div className="mx-auto mt-7 max-w-3xl">
+        <div className="mx-auto mt-4 max-w-3xl sm:mt-6">
           {!started ? (
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-              <button type="button" onClick={() => setStarted(true)} className="btn-primary px-5 sm:px-6">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                {t('matcher.start')}
+            <div className="flex flex-row items-center justify-center gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setStarted(true)}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-emerald px-4 text-[12px] font-semibold text-ivory transition duration-300 hover:bg-emerald-deep sm:h-11 sm:gap-2 sm:px-6 sm:text-[13px]"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+                <span>{t('matcher.start')}</span>
               </button>
               {secondaryAction}
             </div>

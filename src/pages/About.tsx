@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BadgeCheck, HeartHandshake, ShieldCheck, Sparkles, Stethoscope } from 'lucide-react';
+import { BookOpen, MessagesSquare, PackageCheck, Truck } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
-import { aboutStandards, boutiqueStats, trustPillars } from '../data/content';
+import { aboutStandards, boutiqueStats } from '../data/content';
 import { useSiteContent } from '../lib/contentCms';
 import { SHOWROOM } from '../lib/showroom';
 import { breadcrumbJsonLd, localBusinessJsonLd, useDocumentMeta } from '../lib/meta';
@@ -11,7 +11,7 @@ import Arrow from '../components/ui/Arrow';
 import FaqAccordion from '../components/ui/FaqAccordion';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 
-const ICONS = [Stethoscope, ShieldCheck, Sparkles, HeartHandshake];
+const ICONS = [PackageCheck, BookOpen, MessagesSquare, Truck];
 
 const STORY_SPECIES_FRAMES = [
   {
@@ -60,7 +60,7 @@ export default function About() {
   useDocumentMeta({
     title: { en: 'Our story · PawNest · Al Hofuf, Al Ahsa' },
     description: {
-      en: 'Since 2014 in Al Hofuf, PawNest supports thoughtful care across birds, small aquarium fish, tortoises, and vetted habitats.',
+      en: 'Since 2014 in Al Hofuf, PawNest supports responsible care across birds, small aquarium fish, tortoises, and thoughtfully selected habitats.',
     },
     path: '/about',
     image: '/images/hero-macaw.jpg',
@@ -217,25 +217,30 @@ export default function About() {
         </div>
       </section>
 
-      <section id="our-standards" className="scroll-mt-24 border-y border-hairline bg-white/60 py-14 sm:py-16">
+      <section id="our-standards" className="scroll-mt-24 border-y border-hairline bg-white/60 py-12 sm:py-16">
         <div className="container-page">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <h2 className="text-[22px] font-bold text-emerald sm:text-[28px]">
-              {content.standardsIntro.en ? L(content.standardsTitle) : t('about.standardsTitle')}
+          <div className="max-w-2xl">
+            <p className="text-[10.5px] uppercase tracking-[0.2em] text-gold-ink">{t('story.pillarsEyebrow')}</p>
+            <h2 className="mt-1.5 text-[22px] font-bold text-emerald sm:text-[26px]">
+              {content.standardsTitle.en && content.standardsTitle.en !== 'Our care standards'
+                ? L(content.standardsTitle)
+                : t('about.standardsTitle')}
             </h2>
-            <p className="text-[10.5px] uppercase tracking-[0.2em] text-stone">{t('story.pillarsEyebrow')}</p>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-stone">
+              {t('story.pillarsSubtitle')}
+            </p>
           </div>
 
-          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {aboutStandards.map((standard, index) => {
-              const Icon = ICONS[index] ?? BadgeCheck;
+              const Icon = ICONS[index] ?? PackageCheck;
               return (
-                <div key={standard.id} className="rounded-2xl border border-hairline bg-ivory p-5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald text-gold-soft">
-                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                <div key={standard.id} className="flex h-full flex-col rounded-2xl border border-hairline bg-ivory p-3.5 sm:p-5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald text-gold-soft sm:h-10 sm:w-10">
+                    <Icon className="h-[17px] w-[17px] sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-3.5 text-[12.5px] font-bold text-ink">{L(standard.title)}</h3>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-stone">{L(standard.description)}</p>
+                  <h3 className="mt-3 text-[12px] font-bold leading-snug text-ink sm:mt-3.5 sm:text-[12.5px]">{L(standard.title)}</h3>
+                  <p className="mt-1 text-[10.5px] leading-relaxed text-stone sm:mt-1.5 sm:text-[11px]">{L(standard.description)}</p>
                 </div>
               );
             })}
@@ -249,18 +254,9 @@ export default function About() {
         </div>
       </section>
 
-      <section className="bg-sand py-14 sm:py-16">
+      <section className="bg-sand py-12 sm:py-14">
         <div className="container-page">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {trustPillars.map((pillar) => (
-              <div key={pillar.id} className="border-s-2 border-gold/50 ps-4">
-                <h3 className="text-[12px] font-bold text-emerald">{L(pillar.title)}</h3>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-stone">{L(pillar.description)}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-[24px] border border-gold/35 bg-ivory p-6 sm:flex-row sm:items-center sm:p-8">
+          <div className="flex flex-col items-start justify-between gap-4 rounded-[24px] border border-gold/35 bg-ivory p-6 sm:flex-row sm:items-center sm:p-8">
             <div>
               <h2 className="text-[18px] font-bold text-emerald">{t('about.ctaTitle')}</h2>
               <p className="mt-1.5 max-w-xl text-[12px] leading-relaxed text-stone">{t('about.ctaBody')}</p>

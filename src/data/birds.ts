@@ -61,7 +61,7 @@ export const birds: Bird[] = [
       en: 'A cage at least 90 cm wide, 10–12 hours of sleep in a quiet room, and daily foraging toys.',
     },
     health: {
-      en: 'Full veterinary exam, blood and feather analysis, and a written report handed over with the bird. Vaccination per veterinary advice.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [
@@ -98,7 +98,7 @@ export const birds: Bird[] = [
       en: 'A flight cage at least 120 cm wide, wooden perches in varied diameters, and safe shredding toys.',
     },
     health: {
-      en: 'Cardiac and respiratory screening, feather analysis, and licensed-breeder origin documentation.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [
@@ -135,7 +135,7 @@ export const birds: Bird[] = [
       en: 'High play space, three hours outside the cage, and wooden toys to destroy daily.',
     },
     health: {
-      en: 'Feather and skin exam, fungal screening, and a behaviour report from the hand-rearer.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [
@@ -172,7 +172,7 @@ export const birds: Bird[] = [
       en: 'A wide horizontal cage, a swing, and at least two hours of daily interaction.',
     },
     health: {
-      en: 'Veterinary exam, feather analysis, and hand-rearing records from three weeks of age.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [
@@ -208,7 +208,7 @@ export const birds: Bird[] = [
       en: '50–60% humidity, a weekly mist bath, and a quiet space away from the kitchen.',
     },
     health: {
-      en: 'Full exam with digestive focus, plus a written nutrition plan.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [
@@ -244,7 +244,7 @@ export const birds: Bird[] = [
       en: 'A wide cage with multiple perches, weekly puzzle toys, and two hours outside the cage.',
     },
     health: {
-      en: 'Liver screening, blood lipid panel, and ring-verified age documentation.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [
@@ -280,7 +280,7 @@ export const birds: Bird[] = [
       en: 'A medium cage, frequently rotated small toys, and a short daily training session.',
     },
     health: {
-      en: 'General veterinary exam, feather analysis and licensed-breeder origin.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [
@@ -316,7 +316,7 @@ export const birds: Bird[] = [
       en: 'A horizontal cage, 1.5–2 cm perches, and a weekly mist bath.',
     },
     health: {
-      en: 'General exam, age records and hand-rearing notes.',
+      en: 'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.',
     },
     availability: 'inquiry',
     traits: [

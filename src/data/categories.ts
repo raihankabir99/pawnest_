@@ -28,7 +28,7 @@ export const categories: Category[] = [
   {
     id: 'food-nutrition',
     name: { en: 'Gourmet Food & Nutrition' },
-    tagline: { en: 'A table set to veterinary standards' },
+    tagline: { en: 'Selected formulas with clear batch details' },
     description: {
       en: 'Cold-pressed pellets, organic nut blends and supplements with clear batch dates.',
     },

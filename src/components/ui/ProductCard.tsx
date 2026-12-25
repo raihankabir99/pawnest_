@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Eye, Heart, ShoppingBag, Star } from 'lucide-react';
+import { Check, Heart, ShoppingBag, Star } from 'lucide-react';
 import type { Product } from '../../types';
 import { categoryLabels } from '../../data/products';
 import { useLocale } from '../../context/LocaleContext';
@@ -126,16 +126,6 @@ function ProductCard({ product }: { product: Product }) {
           >
             <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${saved ? 'fill-terracotta' : ''}`} aria-hidden="true" />
           </button>
-
-          <Link
-            to={`/product/${product.id}`}
-            onClick={(event) => event.stopPropagation()}
-            aria-label={`${t('common.viewDetails')}: ${productName}`}
-            title={t('common.viewDetails')}
-            className="relative flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-ivory/92 text-emerald backdrop-blur-sm transition after:absolute after:-inset-1 after:content-[''] hover:border-emerald hover:bg-emerald hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:h-9 sm:w-9"
-          >
-            <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-          </Link>
 
           <button
             type="button"

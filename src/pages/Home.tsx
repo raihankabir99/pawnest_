@@ -5,7 +5,6 @@ import FeaturedProducts from '../components/home/FeaturedProducts';
 import LatestArrivals from '../components/home/LatestArrivals';
 import AccessoriesCabinet from '../components/home/AccessoriesCabinet';
 import BirdsShowcase from '../components/home/BirdsShowcase';
-import NutritionSpotlight from '../components/home/NutritionSpotlight';
 import HabitatShowcase from '../components/home/HabitatShowcase';
 import OffersSection from '../components/home/OffersSection';
 import StoryTrust from '../components/home/StoryTrust';
@@ -36,7 +35,6 @@ export default function Home() {
         <LatestArrivals />
         <AccessoriesCabinet />
         <BirdsShowcase />
-        <NutritionSpotlight />
       </>
     ),
     [],

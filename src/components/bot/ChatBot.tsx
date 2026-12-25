@@ -27,6 +27,7 @@ import { products } from '../../data/products';
 import { MASCOT_ASK_EVENT, announceConciergeClosed, signalMascotBehavior } from '../../lib/assistant';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
 import BirdAvatar from './BirdAvatar';
+import ChatHeaderBird3D from './ChatHeaderBird3D';
 import {
   isSiteActive,
   playBirdCall,
@@ -497,9 +498,9 @@ export default function ChatBot() {
               aria-hidden="true"
             />
             <div className="relative flex items-center gap-3">
-              <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-gold/40 bg-emerald/80">
-                <BirdAvatar className="h-9 w-9" idPrefix="chat-header-bird" wave />
-                <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-emerald-deep bg-[#7FD1A8]" aria-hidden="true" />
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-emerald/80">
+                <ChatHeaderBird3D label={lang === 'ar' ? `${settings.name}، مساعد PawNest` : `${settings.name}, PawNest assistant`} />
+                <span className="pointer-events-none absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-emerald-deep bg-[#7FD1A8]" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
                 <p id="aseel-panel-title" className="flex items-center gap-1.5 text-[13px] font-bold leading-tight">

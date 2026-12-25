@@ -149,7 +149,7 @@ export const STOREFRONT_FAQS: FaqEntry[] = [
     },
     answer: {
       en: `You can reach our Al Hofuf care desk on WhatsApp (${SHOWROOM.whatsapp.display}), by phone (${SHOWROOM.phone.local}), via email (${SHOWROOM.email}), or through the Visit Us booking page.`,
-      ar: `يمكنك التواصل مع فريق العناية في الهفوف عبر واتساب (${SHOWROOM.whatsapp.display})، أو الاتصال على (${SHOWROOM.phone.local})، أو البريد الإلكتروني (${SHOWROOM.email})، أو عبر نموذج المواعيد في صفحة زورونا، كما يمكنك تصفّح دليل العيادات البيطرية الموثّقة للفحوصات الحضورية.`,
+      ar: `يمكنك التواصل مع فريق العناية في الهفوف عبر واتساب (${SHOWROOM.whatsapp.display})، أو الاتصال على (${SHOWROOM.phone.local})، أو البريد الإلكتروني (${SHOWROOM.email})، أو عبر نموذج المواعيد في صفحة زورونا.`,
     },
   },
 ];

@@ -145,12 +145,13 @@ test('ResponsiveCarousel removes pause/play buttons, stops autoplay per session 
   assert.match(src, /w-6 bg-gold/);
 });
 
-test('ProductCard stacks Wishlist (Heart), Quick View/Detail (Eye), and Quick Add cleanly at top-end with stopPropagation', () => {
+test('ProductCard stacks Wishlist (Heart) and Quick Add (ShoppingBag) at top-end without Eye quick-view icon', () => {
   const card = read('src/components/ui/ProductCard.tsx');
-  assert.match(card, /\bEye\b/);
+  assert.doesNotMatch(card, /\bEye\b/);
   assert.match(card, /\bHeart\b/);
+  assert.match(card, /\bShoppingBag\b/);
   assert.match(card, /end-2\.5 top-2\.5 z-10 flex flex-col/);
-  assert.match(card, /to=\{`\/product\/\$\{product\.id\}`\}[\s\S]*?onClick=\{\(event\) => event\.stopPropagation\(\)\}[\s\S]*?<Eye/);
+  assert.match(card, /to=\{`\/product\/\$\{product\.id\}`\}/);
   assert.match(card, /aria-pressed=\{saved\}/);
 });
 
@@ -180,9 +181,8 @@ test('Homepage sections wire shared CAROUSEL_AUTOPLAY_MS and have zero pause/pla
   assert.match(birds, /mode="carousel-3"/);
   assert.match(birds, /CAROUSEL_AUTOPLAY_MS\.birdsShowcase/);
 
-  const nutrition = read('src/components/home/NutritionSpotlight.tsx');
-  assert.match(nutrition, /mode="spotlight-2"/);
-  assert.doesNotMatch(nutrition, /autoplayIntervalMs/);
+  const home = read('src/pages/Home.tsx');
+  assert.doesNotMatch(home, /NutritionSpotlight/);
 
   const habitats = read('src/components/home/HabitatShowcase.tsx');
   assert.match(habitats, /mode="carousel-3"/);

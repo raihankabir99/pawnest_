@@ -202,7 +202,7 @@ const dict: Record<string, Leaf> = {
     eyebrow: { en: 'Oasis nutrition' },
     title: { en: 'A table set to human standards' },
     subtitle: {
-      en: 'Cold-pressed pellets, organic nut blends and supplements in sealed jars — recipes recommended by avian veterinarians.',
+      en: 'Cold-pressed pellets, organic nut blends and supplements in sealed jars — with clear ingredient and batch details.',
     },
     quickAdd: { en: 'Quick add' },
     bundleTitle: { en: 'The complete nutrition set' },
@@ -213,7 +213,7 @@ const dict: Record<string, Leaf> = {
     perks: {
       en: 'Sealed jars · Clear batch dates · Climate-controlled delivery',
     },
-    vetNote: { en: 'Recipes recommended by avian veterinarians.' },
+    vetNote: { en: 'Clear ingredient and batch details on every pack.' },
   },
   habitats: {
     eyebrow: { en: 'Avian architecture' },
@@ -252,8 +252,11 @@ const dict: Record<string, Leaf> = {
     ctaJournal: { en: 'Visit Care Journal' },
     founder: { en: 'Abdullah Al Hassan' },
     founderTitle: { en: 'Founder · Head of Care' },
-    pillarsEyebrow: { en: 'Pillars of trust' },
-    pillarsTitle: { en: 'What every order carries' },
+    pillarsEyebrow: { en: 'Responsible care' },
+    pillarsTitle: { en: 'Responsible Pet Care' },
+    pillarsSubtitle: {
+      en: 'We prioritize responsible pet care, clear product information, and helpful guidance to support customers in choosing and caring for their pets.',
+    },
   },
   faq: {
     eyebrow: { en: 'Quick & Comprehensive Answers' },
@@ -498,21 +501,21 @@ const dict: Record<string, Leaf> = {
     foundedBadge: { en: 'Founded in Al Hofuf' },
     philosophyTitle: { en: 'Our care philosophy' },
     philosophyBody: {
-      en: 'We refuse to place a bird in a home without prepared space, and we never hand over a bird without a written health file. Every parrot passes veterinary screening, a behaviour settling period, and an introduction session with its keeper before handover.',
+      en: 'We prioritize responsible pet care, clear product information, and practical preparation before bringing any companion home. Our team shares everyday care notes on habitat space, feeding routines, and what to ask during a showroom introduction.',
     },
     heritageTitle: { en: 'Al Ahsa heritage' },
     heritageBody: {
       en: 'From the palm oasis we learned that care is quiet daily work. Our stone surfaces, brushed brass and bird-safe finishes are drawn from Al Ahsa’s mud-brick houses and gardens.',
     },
-    standardsTitle: { en: 'Our standards' },
+    standardsTitle: { en: 'Responsible Pet Care' },
     numbersTitle: { en: 'The boutique in numbers' },
     ctaTitle: { en: 'Come and meet us' },
     ctaBody: {
       en: 'One visit is enough to feel the difference — book a private introduction in the Al Hofuf showroom.',
     },
-    vetTitle: { en: 'Veterinary oversight' },
+    vetTitle: { en: 'Carefully Selected Products' },
     vetBody: {
-      en: 'A standing agreement with an avian veterinarian, and a pre-handover exam with a written report.',
+      en: 'Thoughtfully selected products and essentials for pets.',
     },
     ethicsTitle: { en: 'Ethical sourcing' },
     ethicsBody: {
