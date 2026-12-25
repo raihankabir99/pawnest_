@@ -1206,6 +1206,9 @@ input[type='range'].range-gold::-moz-range-thumb {
 @keyframes gallery-hero-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
 @keyframes gallery-orbit-left-drift { 0%,100% { transform:translateY(5rem) rotate(-15deg); } 50% { transform:translateY(3.7rem) rotate(-11deg); } }
 @keyframes gallery-orbit-right-drift { 0%,100% { transform:translateY(-5rem) rotate(15deg); } 50% { transform:translateY(-3.6rem) rotate(11deg); } }
+@keyframes gallery-orbit-arrive { 0% { opacity:.1; transform:translate(3.2rem,-4.5rem) rotate(24deg) scale(.78); } 55% { opacity:.42; } 100% { opacity:.28; transform:translate(0,-5rem) rotate(15deg) scale(1); } }
+@keyframes gallery-orbit-exit { 0% { opacity:.28; transform:translate(0,5rem) rotate(-15deg) scale(1); } 55% { opacity:.16; } 100% { opacity:.05; transform:translate(-2.4rem,6rem) rotate(-23deg) scale(.8); } }
+@keyframes gallery-card-transition { 0% { transform:translateX(0) scale(1); } 45% { transform:translateX(-.45rem) scale(.985); } 100% { transform:translateX(0) scale(1); } }
 @keyframes gallery-ambient-pulse { 0%,100% { opacity:.82; } 50% { opacity:1; } }
 @keyframes gallery-gloss-sweep { 0%,35% { transform:translateX(-115%); opacity:0; } 50% { opacity:.7; } 75%,100% { transform:translateX(115%); opacity:0; } }
 @keyframes gallery-progress-glow { 0%,100% { box-shadow:0 0 0 rgba(228,210,166,0); } 50% { box-shadow:0 0 12px rgba(228,210,166,.45); } }
@@ -1229,6 +1232,9 @@ input[type='range'].range-gold::-moz-range-thumb {
   .gallery-page-flip-orbit { width: 21vw; max-width: 100px; border-radius: .85rem; opacity: .28; filter: blur(1.5px) saturate(.72); }
   .gallery-page-flip-orbit-left { left: -2%; transform: translateY(5rem) rotate(-15deg); animation:gallery-orbit-left-drift 7s ease-in-out infinite; }
   .gallery-page-flip-orbit-right { right: -2%; transform: translateY(-5rem) rotate(15deg); animation:gallery-orbit-right-drift 8s ease-in-out infinite; }
+  .gallery-page-flip-hero.is-flipping .gallery-page-flip-card { animation:gallery-card-transition 700ms cubic-bezier(.22,1,.36,1) both; }
+  .gallery-page-flip-hero.is-flipping .gallery-page-flip-orbit-left { animation:gallery-orbit-exit 700ms cubic-bezier(.22,1,.36,1) both; }
+  .gallery-page-flip-hero.is-flipping .gallery-page-flip-orbit-right { animation:gallery-orbit-arrive 700ms cubic-bezier(.22,1,.36,1) both; }
   .gallery-page-flip-shadow { right: 13%; bottom: 7%; left: 13%; height: 1.5rem; filter: blur(16px); }
   .gallery-page-flip-progress { bottom: max(1rem, env(safe-area-inset-bottom)); gap: .25rem; }
   .gallery-page-flip-progress span { width: 1rem; }

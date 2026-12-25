@@ -47,7 +47,7 @@ export default function GalleryPageFlipHero() {
   const previous = images[(index - 1 + images.length) % images.length];
 
   return (
-    <section className="gallery-page-flip-hero" aria-label="PawNest bird gallery hero">
+    <section className={`gallery-page-flip-hero ${flipping ? 'is-flipping' : ''}`} aria-label="PawNest bird gallery hero">
       <div className="gallery-page-flip-orbit gallery-page-flip-orbit-left" aria-hidden="true">
         <img src={previous.image} alt="" />
       </div>
