@@ -3,13 +3,20 @@ import { Info, ShieldCheck } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { birds } from '../../data/birds';
 import { useCatalog } from '../../lib/catalog';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
+import { selectBirdShowcase } from '../../lib/homepageSelection.mjs';
 import BirdCard from '../ui/BirdCard';
+import ResponsiveCarousel from '../ui/ResponsiveCarousel';
 import SectionHeading from '../ui/SectionHeading';
 
 export default function BirdsShowcase() {
   useCatalog();
   const { t } = useLocale();
-  const showcase = birds.filter((bird) => bird.featured).slice(0, 3);
+  const featured = selectBirdShowcase(birds, birds.length);
+  const additional = birds.filter(
+    (bird) => bird && bird.family && !featured.some((item) => item.id === bird.id),
+  );
+  const showcase = [...featured, ...additional].slice(0, 6);
 
   return (
     <section className="relative overflow-hidden bg-emerald py-16 sm:py-20">
@@ -31,11 +38,17 @@ export default function BirdsShowcase() {
           action={{ label: t('birdsShowcase.viewAll'), to: '/birds' }}
         />
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ResponsiveCarousel
+          mode="carousel-3"
+          tone="dark"
+          className="mt-8"
+          autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.birdsShowcase}
+          ariaLabel={t('birdsShowcase.title')}
+        >
           {showcase.map((bird) => (
             <BirdCard key={bird.id} bird={bird} />
           ))}
-        </div>
+        </ResponsiveCarousel>
 
         <div className="mt-7 flex flex-col gap-3 rounded-2xl border border-ivory/15 bg-emerald-deep/60 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-start gap-2.5 text-[11px] leading-relaxed text-ivory/70">

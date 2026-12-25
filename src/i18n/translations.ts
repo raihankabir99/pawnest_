@@ -202,7 +202,7 @@ const dict: Record<string, Leaf> = {
     eyebrow: { en: 'Oasis nutrition' },
     title: { en: 'A table set to human standards' },
     subtitle: {
-      en: 'Cold-pressed pellets, organic nut blends and supplements in sealed jars — recipes recommended by avian veterinarians.',
+      en: 'Cold-pressed pellets, organic nut blends and supplements in sealed jars — with clear ingredient and batch details.',
     },
     quickAdd: { en: 'Quick add' },
     bundleTitle: { en: 'The complete nutrition set' },
@@ -213,7 +213,7 @@ const dict: Record<string, Leaf> = {
     perks: {
       en: 'Sealed jars · Clear batch dates · Climate-controlled delivery',
     },
-    vetNote: { en: 'Recipes recommended by avian veterinarians.' },
+    vetNote: { en: 'Clear ingredient and batch details on every pack.' },
   },
   habitats: {
     eyebrow: { en: 'Avian architecture' },
@@ -252,8 +252,11 @@ const dict: Record<string, Leaf> = {
     ctaJournal: { en: 'Visit Care Journal' },
     founder: { en: 'Abdullah Al Hassan' },
     founderTitle: { en: 'Founder · Head of Care' },
-    pillarsEyebrow: { en: 'Pillars of trust' },
-    pillarsTitle: { en: 'What every order carries' },
+    pillarsEyebrow: { en: 'Responsible care' },
+    pillarsTitle: { en: 'Responsible Pet Care' },
+    pillarsSubtitle: {
+      en: 'We prioritize responsible pet care, clear product information, and helpful guidance to support customers in choosing and caring for their pets.',
+    },
   },
   faq: {
     eyebrow: { en: 'Quick & Comprehensive Answers' },
@@ -498,21 +501,21 @@ const dict: Record<string, Leaf> = {
     foundedBadge: { en: 'Founded in Al Hofuf' },
     philosophyTitle: { en: 'Our care philosophy' },
     philosophyBody: {
-      en: 'We refuse to place a bird in a home without prepared space, and we never hand over a bird without a written health file. Every parrot passes veterinary screening, a behaviour settling period, and an introduction session with its keeper before handover.',
+      en: 'We prioritize responsible pet care, clear product information, and practical preparation before bringing any companion home. Our team shares everyday care notes on habitat space, feeding routines, and what to ask during a showroom introduction.',
     },
     heritageTitle: { en: 'Al Ahsa heritage' },
     heritageBody: {
       en: 'From the palm oasis we learned that care is quiet daily work. Our stone surfaces, brushed brass and bird-safe finishes are drawn from Al Ahsa’s mud-brick houses and gardens.',
     },
-    standardsTitle: { en: 'Our standards' },
+    standardsTitle: { en: 'Responsible Pet Care' },
     numbersTitle: { en: 'The boutique in numbers' },
     ctaTitle: { en: 'Come and meet us' },
     ctaBody: {
       en: 'One visit is enough to feel the difference — book a private introduction in the Al Hofuf showroom.',
     },
-    vetTitle: { en: 'Veterinary oversight' },
+    vetTitle: { en: 'Carefully Selected Products' },
     vetBody: {
-      en: 'A standing agreement with an avian veterinarian, and a pre-handover exam with a written report.',
+      en: 'Thoughtfully selected products and essentials for pets.',
     },
     ethicsTitle: { en: 'Ethical sourcing' },
     ethicsBody: {
@@ -847,22 +850,14 @@ const dict: Record<string, Leaf> = {
     emptyInquiries: { en: 'No inquiries yet.' },
     emptyOrders: { en: 'No order drafts yet — one is recorded when a bag is handed to WhatsApp.' },
     emptyReviews: { en: 'No saved reviews.' },
-    reference: { en: 'Reference' },
     status: { en: 'Status' },
     total: { en: 'Total' },
-    customer: { en: 'Customer' },
-    phone: { en: 'Phone' },
-    city: { en: 'City' },
-    created: { en: 'Created' },
-    type: { en: 'Type' },
-    message: { en: 'Message' },
     export: { en: 'Export JSON' },
     clear: { en: 'Clear records' },
     confirmClear: { en: 'Local records will be deleted. Continue?' },
     refresh: { en: 'Refresh' },
     refreshing: { en: 'Refreshing…' },
     autoRefresh: { en: 'Auto-refresh' },
-    unanswered: { en: 'Unanswered' },
     exportCsv: { en: 'Export CSV' },
     allStatuses: { en: 'All statuses' },
     of: { en: 'of' },
@@ -881,16 +876,6 @@ const dict: Record<string, Leaf> = {
     channels: {
       whatsapp: { en: 'WhatsApp' },
       call: { en: 'Call' },
-    },
-    aseelEyebrow: { en: 'Concierge assistant' },
-    aseelTitle: { en: 'Aseel — knowledge base, transcripts & controls' },
-    aseelBody: {
-      en: 'The bird that flies around the shop answers from the entries below. Every conversation is stored on this device and mirrored to the shared inbox when the project is configured, so you can read what visitors asked and turn misses into answers.',
-    },
-    mascotEyebrow: { en: 'Mascot intelligence' },
-    mascotTitle: { en: 'Aseel’s behaviour — live controls' },
-    mascotBody: {
-      en: 'The bird reads scrolling, reading, browsing and idle time, then answers each with its own habit. These switches decide how visible, how talkative and how quick it is, and they apply on the visitor’s next hop — no redeploy.',
     },
     botsEyebrow: { en: 'Automation' },
     botsTitle: { en: 'Bot Management' },
@@ -912,7 +897,6 @@ const dict: Record<string, Leaf> = {
     noContact: { en: 'No phone number on this record' },
     unnamed: { en: 'Unnamed inquiry' },
     stockNote: { en: 'Stock and delivery are confirmed by the desk before handover.' },
-    missingCustomer: { en: 'Name and phone were not captured on this draft.' },
     statusHint: { en: 'Status and notes save locally first, then sync to Supabase when you are signed in.' },
     forgotPassword: { en: 'Forgot password?' },
     forgotPasswordBody: { en: 'Enter your Admin or Staff email. If an account matches, we will send a secure reset link.' },
@@ -941,7 +925,6 @@ const dict: Record<string, Leaf> = {
     email: { en: 'Email' },
     password: { en: 'Password' },
     signIn: { en: 'Sign in' },
-    signOut: { en: 'Sign out' },
     signInFailed: { en: 'That email and password did not match a staff account.' },
     notStaff: {
       en: 'That account has no staff role yet. Ask the owner to set its role, then sign in again.',

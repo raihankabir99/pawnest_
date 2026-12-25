@@ -1,9 +1,11 @@
 import { useLocale } from '../../context/LocaleContext';
 import { useCatalog } from '../../lib/catalog';
+import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { latestCatalogueItems } from '../../lib/liveCatalogue.mjs';
 import { birdById } from '../../data/birds';
 import BirdCard from '../ui/BirdCard';
 import ProductCard from '../ui/ProductCard';
+import ResponsiveCarousel from '../ui/ResponsiveCarousel';
 import SectionHeading from '../ui/SectionHeading';
 
 /**
@@ -27,23 +29,28 @@ export default function LatestArrivals() {
           action={{ label: t('latest.viewAll'), to: '/shop' }}
         />
 
-        <div className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <ResponsiveCarousel
+          mode="grid-4"
+          className="mt-8"
+          autoplayIntervalMs={CAROUSEL_AUTOPLAY_MS.latestArrivals}
+          ariaLabel={t('latest.title')}
+        >
           {latest.map((item) => {
             if (item.productType === 'bird') {
               const bird = birdById(item.id);
               return bird ? (
-                <div key={item.id} className="min-w-0">
+                <div key={item.id} className="flex h-full min-w-0 flex-col">
                   <BirdCard bird={bird} />
                 </div>
               ) : null;
             }
             return (
-              <div key={item.id} className="min-w-0">
+              <div key={item.id} className="flex h-full min-w-0 flex-col">
                 <ProductCard product={item} />
               </div>
             );
           })}
-        </div>
+        </ResponsiveCarousel>
       </div>
     </section>
   );

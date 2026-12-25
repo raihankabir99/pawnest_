@@ -2,31 +2,31 @@ import type { Bundle, DeliveryZone, Review, TrustPillar, Bilingual } from '../ty
 
 export const trustPillars: TrustPillar[] = [
   {
-    id: 'vet',
-    title: { en: 'Veterinary health standards' },
+    id: 'selected',
+    title: { en: 'Carefully Selected Products' },
     description: {
-      en: 'A pre-handover exam, a written report, and oversight from an avian veterinarian.',
-    },
-  },
-  {
-    id: 'delivery',
-    title: { en: 'Climate-controlled KSA delivery' },
-    description: {
-      en: 'Air-conditioned crates with secured perches and travel nutrition on every shipment.',
+      en: 'Thoughtfully selected products and essentials for pets.',
     },
   },
   {
     id: 'guidance',
-    title: { en: 'Specialist post-adoption guidance' },
+    title: { en: 'Helpful Pet Care Guidance' },
     description: {
-      en: 'Two calls in the first month and lifetime WhatsApp support.',
+      en: 'Helpful information for everyday care of birds, tortoises, and ornamental fish.',
     },
   },
   {
-    id: 'brands',
-    title: { en: 'Authentic global brands' },
+    id: 'support',
+    title: { en: 'Personal Customer Support' },
     description: {
-      en: 'We import only from approved suppliers, and every batch carries a clear production date.',
+      en: 'Our team is available through WhatsApp to help with product enquiries and orders.',
+    },
+  },
+  {
+    id: 'ordering',
+    title: { en: 'Clear Ordering & Delivery' },
+    description: {
+      en: 'Clear ordering information with delivery and store pickup options.',
     },
   },
 ];
@@ -198,31 +198,31 @@ export const bundles: Bundle[] = [
 
 export const aboutStandards: TrustPillar[] = [
   {
-    id: 'vet-standard',
-    title: { en: 'Permanent veterinary oversight' },
+    id: 'selected',
+    title: { en: 'Carefully Selected Products' },
     description: {
-      en: 'A standing agreement with an avian veterinarian, and a pre-handover exam with a written report.',
+      en: 'Thoughtfully selected products and essentials for pets.',
     },
   },
   {
-    id: 'ethical',
-    title: { en: 'Ethical sourcing' },
+    id: 'guidance',
+    title: { en: 'Helpful Pet Care Guidance' },
     description: {
-      en: 'Birds from licensed breeders only, with any unverified source refused regardless of the offer.',
+      en: 'Helpful information for everyday care of birds, tortoises, and ornamental fish.',
     },
   },
   {
-    id: 'habitat-design',
-    title: { en: 'Behaviour-led habitats' },
+    id: 'support',
+    title: { en: 'Personal Customer Support' },
     description: {
-      en: 'We design the habitat around the bird’s behaviour first, then the salon.',
+      en: 'Our team is available through WhatsApp to help with product enquiries and orders.',
     },
   },
   {
-    id: 'follow-up',
-    title: { en: 'Post-handover follow-up' },
+    id: 'ordering',
+    title: { en: 'Clear Ordering & Delivery' },
     description: {
-      en: 'Two calls in the first month, and lifetime WhatsApp support for every keeper.',
+      en: 'Clear ordering information with delivery and store pickup options.',
     },
   },
 ];

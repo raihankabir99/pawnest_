@@ -28,8 +28,14 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
   const [notice, setNotice] = useState('');
 
   useDocumentMeta({
-    title: { en: mode === 'request' ? 'Reset desk password · PawNest' : 'Choose a new password · PawNest' },
-    description: { en: 'Secure Admin and Staff password recovery.' },
+    title: {
+      en: mode === 'request' ? 'Reset desk password · PawNest' : 'Choose a new password · PawNest',
+      ar: mode === 'request' ? 'إعادة تعيين كلمة مرور المكتب · PawNest' : 'اختر كلمة مرور جديدة · PawNest',
+    },
+    description: {
+      en: 'Secure Admin and Staff password recovery.',
+      ar: 'استعادة آمنة لكلمة مرور الإدارة والفريق.',
+    },
     path: mode === 'request' ? '/admin/forgot-password' : '/admin/update-password',
     noindex: true,
   });
@@ -184,6 +190,7 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
             <input
               id="recovery-email"
               type="email"
+              dir="ltr"
               autoComplete="username"
               value={email}
               onChange={(event) => { setEmail(event.target.value); setError(''); }}
@@ -211,6 +218,7 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
                 <input
                   id="new-staff-password"
                   type={showPassword ? 'text' : 'password'}
+                  dir="ltr"
                   autoComplete="new-password"
                   minLength={12}
                   value={password}
@@ -227,6 +235,7 @@ export default function AdminPasswordRecovery({ mode }: { mode: Mode }) {
                 <input
                   id="confirm-staff-password"
                   type={showConfirmation ? 'text' : 'password'}
+                  dir="ltr"
                   autoComplete="new-password"
                   minLength={12}
                   value={confirmation}

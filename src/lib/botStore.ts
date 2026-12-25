@@ -473,7 +473,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     id: 'kb-african-grey-price',
     question: 'How much is an African Grey?',
     answer:
-      'A Congo African Grey starts at SAR 8,500. The handover includes a full veterinary exam, blood and feather analysis, a written health report and a starter nutrition pack. Every bird is inquiry-only, so the final figure is confirmed in person at the showroom.',
+      'A Congo African Grey starts at SAR 8,500. Every bird is inquiry-only, so pricing, current care notes, and availability are confirmed directly with our team on WhatsApp or in person at the showroom.',
     keywords: ['african grey', 'grey', 'congo', 'price', 'cost', 'how much', 'budget', 'رمادي', 'أفريقي', 'سعر', 'كم', 'تكلفة'],
     category: 'Birds',
     enabled: true,
@@ -562,7 +562,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     id: 'kb-health',
     question: 'Do the birds come with health records?',
     answer:
-      'Every bird is handed over with a veterinary exam, blood and feather analysis, and a written report. We also include a 14-day post-handover consultation with our avian vet, and the care file explains the diet and sleep routine it is used to.',
+      'Current care notes, age, and diet routine for each bird are confirmed directly with our team via WhatsApp or during a showroom visit. For any medical examination or health advice, please consult a qualified avian veterinarian.',
     keywords: ['health', 'vet', 'veterinary', 'record', 'certificate', 'sick', 'guarantee', 'صحة', 'طبيب', 'بيطري', 'ملف', 'شهادة', 'مريض', 'ضمان'],
     category: 'Care',
     enabled: true,
@@ -602,7 +602,7 @@ const SEED_KNOWLEDGE: BotEntry[] = [
     id: 'kb-rehome',
     question: 'Do you take in birds that need rehoming?',
     answer:
-      'Yes, on assessment. Send a short note with the species, age, health history and the reason for rehoming, and our team will arrange a conversation. Birds are never resold without a full veterinary check and a quarantine period.',
+      'Yes, on assessment. Send a short note with the species, age, and reason for rehoming, and our team will arrange a conversation on WhatsApp or at the showroom.',
     keywords: ['rehome', 'rescue', 'adopt', 'give away', 'surrender', 'take my bird', 'إعادة توطين', 'إنقاذ', 'تبني', 'استلام طائر'],
     category: 'General',
     enabled: true,

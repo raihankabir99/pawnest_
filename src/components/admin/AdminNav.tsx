@@ -307,6 +307,8 @@ function Identity({ role, staffLabel }: { role: DeskRole | null; staffLabel: str
   );
 }
 
+/** Compact Admin header. Mobile has one menu button; public navigation is never shown. */
+
 function ViewWebsiteLink({
   onClick,
   compact = false,

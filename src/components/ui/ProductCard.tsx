@@ -99,7 +99,7 @@ function ProductCard({ product }: { product: Product }) {
         </Link>
 
         {(primaryBadge || discount > 0) && (
-          <div className="pointer-events-none absolute start-2.5 top-2.5 z-10 max-w-[calc(100%-5.75rem)] sm:start-3 sm:top-3 sm:max-w-[calc(100%-6.5rem)]">
+          <div className="pointer-events-none absolute start-2.5 top-2.5 z-10 max-w-[calc(100%-3.5rem)] sm:start-3 sm:top-3 sm:max-w-[calc(100%-4rem)]">
             {primaryBadge ? (
               <span className="inline-flex h-6 max-w-full items-center truncate rounded-full bg-emerald/92 px-2.5 text-[9.5px] font-semibold tracking-wide text-ivory shadow-sm backdrop-blur-sm sm:text-[10px]">
                 {L(primaryBadge)}
@@ -112,7 +112,7 @@ function ProductCard({ product }: { product: Product }) {
           </div>
         )}
 
-        <div className="absolute end-2.5 top-2.5 z-10 flex items-center gap-1.5 sm:end-3 sm:top-3">
+        <div className="absolute end-2.5 top-2.5 z-10 flex flex-col items-center gap-1.5 sm:end-3 sm:top-3">
           <button
             type="button"
             onClick={handleToggleWishlist}

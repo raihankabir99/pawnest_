@@ -60,7 +60,7 @@ export const contentAr: Record<string, string> = {
     'بلوط صلب ونحاس مصقول ولمسات آمنة للطيور — قطع تدوم وتليق بالصالون السعودي.',
   '4 habitats': '4 بيوت',
   'Gourmet Food & Nutrition': 'الغذاء والتغذية الفاخرة',
-  'A table set to veterinary standards': 'مائدة بمعايير بيطرية',
+  'Selected formulas with clear batch details': 'تركيبات مختارة بتفاصيل دفعات واضحة',
   'Cold-pressed pellets, organic nut blends and supplements with clear batch dates.':
     'حبيبات معصورة على البارد وخلطات مكسرات عضوية ومكمّلات بتواريخ دفعات واضحة.',
   '5 formulas': '5 تركيبات',
@@ -131,10 +131,10 @@ export const contentAr: Record<string, string> = {
   '250 ml': '250 مل',
   '3 drops daily': '3 قطرات يوميًا',
   'Refrigerate after opening': 'يُحفظ في الثلاجة بعد الفتح',
-  'Veterinary-lab certified': 'معتمد من مختبر بيطري',
+  'Clear batch date & sealed pack': 'تاريخ دفعة واضح وعبوة محكمة',
   'Hand-Rearing Weaning Formula 800 g': 'تركيبة الفطام والتربية اليدوية 800 جم',
-  'A smooth, easily dissolved 22% protein formula — used under veterinary supervision only.':
-    'تركيبة ناعمة سهلة الذوبان ببروتين 22% — تُستخدم تحت إشراف بيطري فقط.',
+  'A smooth, easily dissolved 22% protein formula — for experienced keepers or under professional guidance only.':
+    'تركيبة ناعمة سهلة الذوبان ببروتين 22% — للمربّين ذوي الخبرة أو تحت إشراف مختص فقط.',
   'Intended for licensed breeders and critical weaning windows. Mix with 40 °C water and use within the hour.':
     'مخصّصة للمربّين المرخّصين وفترات الفطام الحرجة. تُخلط بماء 40 °م وتُستخدم خلال ساعة.',
   '800 g': '800 جم',
@@ -142,7 +142,7 @@ export const contentAr: Record<string, string> = {
   '2 kg': '2 كجم',
   '22%': '22%',
   'Freeze after opening': 'تُجمّد بعد الفتح',
-  'Vet-licensed production': 'إنتاج مرخّص بيطريًا',
+  'Sealed specialist batch': 'دفعة متخصصة محكمة الإغلاق',
   'Daily Vitality Seed Mix — Low Sunflower 1.5 kg': 'خلطة بذور الحيوية اليومية — عبّاد شمس منخفض 1.5 كجم',
   'A balanced blend with low sunflower content to protect the liver and reduce aggression.':
     'خلطة متوازنة بنسبة عبّاد شمس منخفضة لحماية الكبد وتقليل العدوانية.',
@@ -196,7 +196,7 @@ export const contentAr: Record<string, string> = {
   '6 stainless pieces · file · brush': '6 قطع ستيل · مبرد · فرشاة',
   'Rust-resistant stainless · silicone grip': 'ستيل مقاوم للصدأ · قبضة سيليكون',
   'Sterilise before each use and dry fully': 'تعقيم قبل كل استخدام وتجفيف كامل',
-  'Veterinary approved': 'معتمد بيطريًا',
+  'Selected for gentle home care': 'مختار للعناية المنزلية اللطيفة',
   'Oasis Mist Bath Station': 'محطة رشّ الاستحمام الواحية',
   'Adjustable fine mist on a non-slip ceramic base — bath time without stress.':
     'رشّ ناعم قابل للتعديل على قاعدة سيراميك مانعة للانزلاق — استحمام بلا توتر.',
@@ -219,8 +219,8 @@ export const contentAr: Record<string, string> = {
     '65% حبيبات مخصّصة، 25% خضروات ورقية وفاكهة، 10% مكسرات نيئة — مع الاهتمام بالكالسيوم وفيتامين أ.',
   'A cage at least 90 cm wide, 10–12 hours of sleep in a quiet room, and daily foraging toys.':
     'قفص بعرض 90 سم على الأقل، ونوم 10–12 ساعة في غرفة هادئة، وألعاب بحث يومية.',
-  'Full veterinary exam, blood and feather analysis, and a written report handed over with the bird. Vaccination per veterinary advice.':
-    'فحص بيطري كامل وتحليل دم وريش وتقرير مكتوب يُسلَّم مع الطائر. التحصين وفق إرشاد الطبيب البيطري.',
+  'Current care notes, age, and diet routine are confirmed with our team on WhatsApp or during a showroom visit. For medical checks, consult a qualified avian veterinarian.':
+    'تُؤكَّد ملاحظات العناية الحالية والعمر وروتين التغذية مع فريقنا عبر واتساب أو خلال زيارة المعرض. وللفحوصات الطبية يُرجى مراجعة طبيب طيور بيطري مختص.',
   'Exceptional intelligence': 'ذكاء استثنائي',
   'Speech mimicry': 'محاكاة الكلام',
   'Noise sensitive': 'حسّاس للضجيج',
@@ -235,8 +235,7 @@ export const contentAr: Record<string, string> = {
     '60% حبيبات كبيرة، 15% مكسرات (لوز، جوز برازيلي)، 25% خضروات وفاكهة.',
   'A flight cage at least 120 cm wide, wooden perches in varied diameters, and safe shredding toys.':
     'قفص طيران بعرض 120 سم على الأقل، ومجاثم خشبية بأقطار متنوعة، وألعاب تمزيق آمنة.',
-  'Cardiac and respiratory screening, feather analysis, and licensed-breeder origin documentation.':
-    'فحص قلب وتنفّس وتحليل ريش ووثائق مصدر من مربٍّ مرخّص.',
+  // replaced by shared showroom-inquiry note above
   'High energy': 'طاقة عالية',
   'Loud voice': 'صوت عالٍ',
   'Needs large space': 'يحتاج مساحة كبيرة',
@@ -252,8 +251,7 @@ export const contentAr: Record<string, string> = {
     '60% حبيبات، 20% خضروات مطبوخة، 10% فاكهة قليلة السكر، 10% مكسرات.',
   'High play space, three hours outside the cage, and wooden toys to destroy daily.':
     'مساحة لعب كبيرة، وثلاث ساعات خارج القفص، وألعاب خشبية تُدمَّر يوميًا.',
-  'Feather and skin exam, fungal screening, and a behaviour report from the hand-rearer.':
-    'فحص ريش وجلد، ومسح فطري، وتقرير سلوكي من المربّي اليدوي.',
+  // replaced by shared showroom-inquiry note above
   'Very affectionate': 'كثير التعلّق',
   'Loud call': 'صياح عالٍ',
   'Needs daily time': 'يحتاج وقتًا يوميًا',
@@ -268,8 +266,7 @@ export const contentAr: Record<string, string> = {
   '65% small pellets, 20% fresh fruit, 15% vegetables.': '65% حبيبات صغيرة، 20% فاكهة طازجة، 15% خضروات.',
   'A wide horizontal cage, a swing, and at least two hours of daily interaction.':
     'قفص أفقي واسع، وأرجوحة، وساعتان تفاعل يوميًا على الأقل.',
-  'Veterinary exam, feather analysis, and hand-rearing records from three weeks of age.':
-    'فحص بيطري وتحليل ريش وسجلات تربية يدوية من عمر ثلاثة أسابيع.',
+  // replaced by shared showroom-inquiry note above
   'Apartment friendly': 'مناسب للشقق',
   'Very active': 'نشيط جدًا',
   'Eclectus Parrot': 'ببغاء الإكلكتوس',
@@ -284,8 +281,7 @@ export const contentAr: Record<string, string> = {
     'نسبة طازجة أعلى من غيره: 50% طازج، 40% حبيبات، 10% مكسرات.',
   '50–60% humidity, a weekly mist bath, and a quiet space away from the kitchen.':
     'رطوبة 50–60%، وحمّام رشّ أسبوعي، ومكان هادئ بعيد عن المطبخ.',
-  'Full exam with digestive focus, plus a written nutrition plan.':
-    'فحص كامل بتركيز على الجهاز الهضمي، وخطة تغذية مكتوبة.',
+  // replaced by shared showroom-inquiry note above
   'Relatively quiet': 'هادئ نسبيًا',
   'Fruit-forward diet': 'غذاء غني بالفاكهة',
   'Needs privacy': 'يحتاج خصوصية',
@@ -299,8 +295,7 @@ export const contentAr: Record<string, string> = {
   '60% pellets, 25% vegetables, 10% fruit, 5% nuts.': '60% حبيبات، 25% خضروات، 10% فاكهة، 5% مكسرات.',
   'A wide cage with multiple perches, weekly puzzle toys, and two hours outside the cage.':
     'قفص واسع بمجاثم متعددة، وألعاب ألغاز أسبوعية، وساعتان خارج القفص.',
-  'Liver screening, blood lipid panel, and ring-verified age documentation.':
-    'فحص كبد وتحليل دهون الدم ووثائق عمر موثّقة بالحلقة.',
+  // replaced by shared showroom-inquiry note above
   'Strong personality': 'شخصية قوية',
   'Fast learner': 'سريع التعلم',
   'Senegal Parrot': 'ببغاء السنغال',
@@ -312,8 +307,7 @@ export const contentAr: Record<string, string> = {
     'مرح لكنه أقل طلبًا للانتباه من الكوكاتو، ما يناسب الأسر العاملة.',
   'A medium cage, frequently rotated small toys, and a short daily training session.':
     'قفص متوسط، وألعاب صغيرة تُبدّل كثيرًا، وجلسة تدريب قصيرة يوميًا.',
-  'General veterinary exam, feather analysis and licensed-breeder origin.':
-    'فحص بيطري عام وتحليل ريش ومصدر مرخّص.',
+  // replaced by shared showroom-inquiry note above
   'Compact size': 'حجم صغير',
   'Moderate voice': 'صوت معتدل',
   'Clever and playful': 'ذكي ومرح',
@@ -343,29 +337,18 @@ export const contentAr: Record<string, string> = {
   'A 60 cm habitat with daily out-of-cage time': 'بيت 60 سم مع وقت يومي خارج القفص',
 
   /* ---------- trust pillars & standards ---------- */
-  'Veterinary health standards': 'معايير صحية بيطرية',
-  'A pre-handover exam, a written report, and oversight from an avian veterinarian.':
-    'فحص قبل التسليم وتقرير مكتوب وإشراف طبيب طيور.',
-  'Climate-controlled KSA delivery': 'توصيل مبرّد داخل المملكة',
-  'Air-conditioned crates with secured perches and travel nutrition on every shipment.':
-    'حاويات مكيّفة بمجاثم مؤمّنة وتغذية سفر في كل شحنة.',
-  'Specialist post-adoption guidance': 'إرشاد متخصص بعد التبنّي',
-  'Two calls in the first month and lifetime WhatsApp support.': 'اتصالان في الشهر الأول ودعم واتساب مدى الحياة.',
-  'Authentic global brands': 'علامات عالمية أصلية',
-  'We import only from approved suppliers, and every batch carries a clear production date.':
-    'نستورد فقط من موردين معتمدين، ولكل دفعة تاريخ إنتاج واضح.',
-  'Permanent veterinary oversight': 'إشراف بيطري دائم',
-  'A standing agreement with an avian veterinarian, and a pre-handover exam with a written report.':
-    'اتفاق دائم مع طبيب طيور، وفحص قبل التسليم مع تقرير مكتوب.',
-  'Ethical sourcing': 'مصدر أخلاقي',
-  'Birds from licensed breeders only, with any unverified source refused regardless of the offer.':
-    'طيور من مربّين مرخّصين فقط، ونرفض أي مصدر غير موثّق مهما كان العرض.',
-  'Behaviour-led habitats': 'بيوت تُصمّم حول السلوك',
-  'We design the habitat around the bird’s behaviour first, then the salon.':
-    'نصمّم البيت حول سلوك الطائر أولًا، ثم حول الصالون.',
-  'Post-handover follow-up': 'متابعة بعد التسليم',
-  'Two calls in the first month, and lifetime WhatsApp support for every keeper.':
-    'اتصالان في الشهر الأول، ودعم واتساب مدى الحياة لكل مربٍّ.',
+  'Carefully Selected Products': 'منتجات مختارة بعناية',
+  'Thoughtfully selected products and essentials for pets.':
+    'منتجات ومستلزمات مختارة بعناية للحيوانات الأليفة.',
+  'Helpful Pet Care Guidance': 'إرشادات مفيدة للعناية بالحيوانات الأليفة',
+  'Helpful information for everyday care of birds, tortoises, and ornamental fish.':
+    'معلومات مفيدة للعناية اليومية بالطيور والسلاحف وأسماك الزينة.',
+  'Personal Customer Support': 'خدمة عملاء شخصية عبر واتساب',
+  'Our team is available through WhatsApp to help with product enquiries and orders.':
+    'فريقنا متاح عبر واتساب للمساعدة في الاستفسارات والطلبات.',
+  'Clear Ordering & Delivery': 'معلومات واضحة عن الطلب والتوصيل',
+  'Clear ordering information with delivery and store pickup options.':
+    'معلومات واضحة عن الطلب مع خيارات التوصيل والاستلام من المعرض.',
 
   /* ---------- reviews ---------- */
   'Abdulaziz Al Shammari': 'عبدالعزيز الشمري',
@@ -438,10 +421,8 @@ export const contentAr: Record<string, string> = {
 
   /* ---------- page titles & descriptions (SEO) ---------- */
   'Our story · PawNest · Al Hofuf, Al Ahsa': 'قصتنا · PawNest · الهفوف، الأحساء',
-  'Since 2014 in Al Hofuf, PawNest supports thoughtful care across birds, small aquarium fish, tortoises, and vetted habitats.':
-    'منذ 2014 في الهفوف، تدعم PawNest العناية المدروسة بالطيور وأحواض الأسماك الصغيرة والسلاحف والمساكن المختارة.',
-  'Since 2014 in Al Hofuf, PawNest raises and helps raise parrots to written veterinary, habitat and handover standards.':
-    'منذ 2014 في الهفوف، تربّي PawNest الببغاوات وتساعد على تربيتها وفق معايير مكتوبة للرعاية البيطرية والبيت والتسليم.',
+  'Since 2014 in Al Hofuf, PawNest supports responsible care across birds, small aquarium fish, tortoises, and thoughtfully selected habitats.':
+    'منذ 2014 في الهفوف، تدعم PawNest العناية المسؤولة بالطيور وأحواض الأسماك الصغيرة والسلاحف والمساكن المختارة بعناية.',
   'Boutique desk · PawNest': 'مكتب البوتيك · PawNest',
   'Inquiry and order desk.': 'مكتب الاستفسارات والطلبات.',
   'Birds available for inquiry · PawNest': 'طيور متاحة للاستفسار · PawNest',
@@ -520,7 +501,7 @@ export const contentAr: Record<string, string> = {
   'Brass dome · UVB bulb guide · digital sensor': 'عاكس نحاسي · دليل لمبة UVB · حساس رقمي',
   'Heat-rated ceramic socket · brushed brass shade': 'مقبس خزفي مقاوم للحرارة · عاكس نحاس مصقول',
   'Replace UVB bulb every 6 months': 'استبدال لمبة UVB كل 6 أشهر',
-  'Veterinary-recommended setup': 'تجهيز موصى به بيطريًا',
+  'Complete UVB basking setup': 'طقم تشميس UVB متكامل',
 
   'Tortoise Timber Hide & Ceramic Feeding Dish Set': 'مخبأ الخشب الطبيعي وأطباق تغذية السلحفاة الخزفية',
   'Low-lip stoneware food and soaking dishes paired with an untreated natural bark shelter.':
@@ -540,8 +521,8 @@ export const contentAr: Record<string, string> = {
   /* ---------- Aseel knowledge base (Arabic) ---------- */
   'For a first bird, start with a hand-raised cockatiel, Senegal parrot or sun conure. They are social, forgiving of routine mistakes and live comfortably in a home-sized habitat. Tell me how much daily time you have and whether the home is quiet, and I will narrow it down — or open the bird matcher on the Birds page for a three-question recommendation.':
     'لأول طائر، ابدأ بكورتيلا أو ببغاو السنغال أو سين كونور مربّاة باليد. هي اجتماعية، تتسامح مع أخطاء الروتين، وتعيش براحة في بيت بحجم المنزل. أخبرني كم وقت يمكنك تخصيصه يوميًا وهل المنزل هادئ، وسأضيّق الخيارات — أو افتح مطابق الطيور في صفحة الطيور لتوصية بثلاثة أسئلة.',
-  'A Congo African Grey starts at SAR 8,500. The handover includes a full veterinary exam, blood and feather analysis, a written health report and a starter nutrition pack. Every bird is inquiry-only, so the final figure is confirmed in person at the showroom.':
-    'يبدأ الرمادي الأفريقي (الكونغو) من 8,500 ر.س. التسليم يشمل فحصًا بيطريًا كاملًا وتحليل دم وريش وتقريرًا صحيًا مكتوبًا ومجموعة تغذية بداية. كل طائر للاستفسار الخاص، لذا يُؤكَّد السعر فعليًا في المعرض.',
+  'A Congo African Grey starts at SAR 8,500. Every bird is inquiry-only, so pricing, current care notes, and availability are confirmed directly with our team on WhatsApp or in person at the showroom.':
+    'يبدأ الرمادي الأفريقي (الكونغو) من 8,500 ر.س. كل طائر للاستفسار الخاص، لذا يُؤكَّد السعر وملاحظات العناية الحالية والتوفر مباشرة مع فريقنا عبر واتساب أو في المعرض.',
   'Birds are never sold through a checkout. Each one is listed for private inquiry so we can meet you, confirm the home, and match temperament before handover. Supplies, habitats and food can be ordered normally through the bag and WhatsApp.':
     'لا تُباع الطيور عبر الدفع (checkout). كل واحد مُدرج للاستفسار الخاص حتى نلتقي بك، ونؤكّد المنزل، ونطابق المزاج قبل التسليم. المستلزمات والبيوت والغذاء يمكن طلبها عاديًا عبر الحقيبة وواتساب.',
   'Yes. Every parrot in the collection is hand-raised and socialised before it is listed. The care file records how it was raised, what it eats and how it reacts to handling. We always recommend an introduction visit so you can see the temperament yourself.':
@@ -556,16 +537,16 @@ export const contentAr: Record<string, string> = {
     'تحويل بنكي، ومدى، ونقدًا عند الاستلام في معرض الهفوف. لا تُدخل بيانات بطاقة على هذا الموقع — يُنهى الطلب مع أخصائي. للطيور، يُتفق على عربون حجز بعد زيارة التعريف.',
   'Of course. Private visits run in 45-minute slots so the birds stay calm. Bring the family if you like — we ask that children stay with an adult. Book through the Visit page or send a WhatsApp message and we will confirm the same day.':
     'بالطبع. الزيارات الخاصة في فترات 45 دقيقة حتى تبقى الطيور هادئة. يمكنك إحضار العائلة — نطلب أن يبقى الأطفال برفقة بالغ. احجز عبر صفحة الزيارة أو أرسل رسالة واتساب وسنؤكد في اليوم نفسه.',
-  'Every bird is handed over with a veterinary exam, blood and feather analysis, and a written report. We also include a 14-day post-handover consultation with our avian vet, and the care file explains the diet and sleep routine it is used to.':
-    'كل طائر يُسلَّم مع فحص بيطري وتحليل دم وريش وتقرير مكتوب. نشمل أيضًا استشارة 14 يومًا بعد التسليم مع طبيب طيورنا، وملف العناية يشرح النظام الغذائي وروتين النوم الذي اعتاده.',
+  'Current care notes, age, and diet routine for each bird are confirmed directly with our team via WhatsApp or during a showroom visit. For any medical examination or health advice, please consult a qualified avian veterinarian.':
+    'تُؤكَّد ملاحظات العناية الحالية والعمر وروتين التغذية لكل طائر مباشرة مع فريقنا عبر واتساب أو خلال زيارة المعرض. ولأي فحص طبي أو استشارة صحية، يُرجى مراجعة طبيب طيور بيطري مختص.',
   'A balanced base is roughly 65% species pellets, 25% leafy greens and fruit, and 10% raw nuts — adjusted for the species. African Greys need particular attention to calcium and vitamin A. Our cold-pressed pellets and foraging mixes are on the Food & Nutrition shelf.':
     'قاعدة متوازنة هي تقريبًا 65% حبيبات خاصة بال نوع، 25% أوراق خضراء وفواكه، 10% مكسرات خام — مع تعديل حسب النوع. الرمادي الأفريقي يحتاج عناية خاصة بالكالسيوم وفيتامين A. حبيباتنا معصورة على البارد وخلطات البحث عن غذاء على رف Food & Nutrition.',
   'We offer nail and beak checks, bathing guidance and feather-condition advice at the showroom. We do not clip wings as a routine service — flight is part of a bird’s wellbeing, and we will talk through the alternatives with you first.':
     'نقدم فحوصًا للأظافر والمنقار، وإرشادات للحمام، ونصائح لحالة الريش في المعرض. لا نقص الأجنحة كخدمة روتينية — الطيران جزء من رفاهية الطائر، وسنتحدث أولًا عن البدائل.',
   'Unopened care products and habitats can be returned within seven days with the receipt. Live birds are not returnable — instead we work with you on placement, diet and behaviour support so the match succeeds. If something is wrong with an order, message us with the reference and we will fix it.':
     'يمكن إرجاع منتجات العناية غير المفتوحة والبيوت خلال سبعة أيام مع الإيصال. الطيور الحية غير قابلة للإرجاع — بدلًا من ذلك نعمل معك على التوطين والغذاء والسلوك حتى ينجح المطابق. إذا كان هناك خطأ في طلب، راسلنا بالمرجع وسنصلحه.',
-  'Yes, on assessment. Send a short note with the species, age, health history and the reason for rehoming, and our team will arrange a conversation. Birds are never resold without a full veterinary check and a quarantine period.':
-    'نعم، بعد تقييم. أرسل ملاحظة قصيرة مع النوع والعمر والتاريخ الصحي وسبب إعادة التوطين، ويرتب فريقنا محادثة. لا تُباع الطيور مجددًا دون فحص بيطري كامل وفترة حجر.',
+  'Yes, on assessment. Send a short note with the species, age, and reason for rehoming, and our team will arrange a conversation on WhatsApp or at the showroom.':
+    'نعم، بعد تقييم. أرسل ملاحظة قصيرة تتضمن النوع والعمر وسبب إعادة التوطين، وسيرتّب فريقنا محادثة عبر واتساب أو في المعرض.',
 
 };
 

@@ -85,7 +85,7 @@ test('Product manager guards duplicate image work and keeps shared-file safety c
   assert.match(manager, /if \(!file \|\| imageBusy\) return;/);
   assert.match(manager, /if \(imageBusy\) return;/);
   assert.match(manager, /another product uses the same file/);
-  assert.match(manager, /setNotice\('Image replaced\.'\)/);
+  assert.match(manager, /setNotice\(L\(\{ en: 'Image replaced\.', ar: '[^']+' \}\)\)/);
   assert.doesNotMatch(manager, /Image replaced and the old file removed/);
 });
 

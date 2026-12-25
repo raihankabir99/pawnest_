@@ -511,7 +511,7 @@ export default function ChatBot() {
                 <Suspense fallback={<BirdAvatar className="h-10 w-10" idPrefix="chat-header-bird" />}>
                   <AseelHeaderBird className="h-10 w-10" />
                 </Suspense>
-                <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-emerald-deep bg-[#7FD1A8]" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-emerald-deep bg-[#7FD1A8]" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
                 <p id="aseel-panel-title" className="flex items-center gap-1.5 text-[13px] font-bold leading-tight">

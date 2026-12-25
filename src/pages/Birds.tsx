@@ -25,13 +25,13 @@ export default function Birds() {
     <button
       type="button"
       onClick={openCompare}
-      className="btn-outline whitespace-nowrap bg-white/60 px-5 py-[13px] sm:px-6"
+      className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-hairline bg-white/80 px-4 text-[12px] font-semibold text-emerald transition duration-300 hover:border-emerald hover:bg-emerald hover:text-ivory sm:h-11 sm:gap-2 sm:px-6 sm:text-[13px]"
       aria-label={compare.length > 0 ? `${t('compare.open')} (${compare.length}/3)` : t('compare.title')}
     >
-      <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
       <span>{compare.length > 0 ? t('compare.open') : t('compare.title')}</span>
       {compare.length > 0 && (
-        <span className="tabular-nums text-[11.5px] opacity-80">({compare.length}/3)</span>
+        <span className="tabular-nums text-[11px] opacity-80">({compare.length}/3)</span>
       )}
     </button>
   );
@@ -51,10 +51,10 @@ export default function Birds() {
           <p className="text-[11px] leading-relaxed text-gold-ink">{t('birdPage.inquiryNote')}</p>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
           {birds.map((bird) => (
-            <div key={bird.id} className="min-w-0">
-              <BirdCard bird={bird} />
+            <div key={bird.id} className="flex min-w-0">
+              <BirdCard bird={bird} compact />
             </div>
           ))}
         </div>

@@ -11,6 +11,7 @@ import { products, productById } from '../../data/products';
 import { useInquiries } from '../../lib/inquiries';
 import { useOrders } from '../../lib/orders';
 import { useReviews } from '../../context/ReviewsContext';
+import { useLocale } from '../../context/LocaleContext';
 import { formatSAR } from '../../lib/format';
 import {
   lowStockProducts,
@@ -22,6 +23,7 @@ import {
 import { EmptyState, Panel, Pill, StatTile } from './ui';
 
 export default function AnalyticsPanel() {
+  const { L } = useLocale();
   const orders = useOrders();
   const inquiries = useInquiries();
   const { reviews } = useReviews();
@@ -38,38 +40,41 @@ export default function AnalyticsPanel() {
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
-          label="Verified revenue"
+          label={L({ en: 'Verified revenue', ar: 'الإيرادات المؤكدة' })}
           value={formatSAR(summary.revenue)}
-          hint={`${summary.paidCount} paid orders only`}
+          hint={L({ en: `${summary.paidCount} paid orders only`, ar: `${summary.paidCount} طلب مدفوع فقط` })}
           icon={Wallet}
           tone="emerald"
         />
         <StatTile
-          label="Paid orders"
+          label={L({ en: 'Paid orders', ar: 'الطلبات المدفوعة' })}
           value={summary.paidCount}
-          hint={`${summary.orderCount} orders in total`}
+          hint={L({ en: `${summary.orderCount} orders in total`, ar: `${summary.orderCount} طلبًا إجمالًا` })}
           icon={ReceiptText}
           tone="gold"
         />
         <StatTile
-          label="Unpaid / unverified"
+          label={L({ en: 'Unpaid / unverified', ar: 'غير مدفوع / غير مؤكد' })}
           value={summary.unpaidCount}
-          hint="Excluded from revenue"
+          hint={L({ en: 'Excluded from revenue', ar: 'غير محتسبة في الإيرادات' })}
           icon={ClipboardList}
           tone="terracotta"
         />
         <StatTile
-          label="Average paid order"
+          label={L({ en: 'Average paid order', ar: 'متوسط الطلب المدفوع' })}
           value={formatSAR(summary.averagePaid)}
-          hint="Verified paid orders only"
+          hint={L({ en: 'Verified paid orders only', ar: 'الطلبات المدفوعة المؤكدة فقط' })}
           icon={BarChart3}
           tone="sand"
         />
       </div>
 
       <Panel
-        title="Sales trend"
-        description="Verified paid revenue per day. Zero days are real zeros, not gaps."
+        title={L({ en: 'Sales trend', ar: 'اتجاه المبيعات' })}
+        description={L({
+          en: 'Verified paid revenue per day. Zero days are real zeros, not gaps.',
+          ar: 'الإيرادات المدفوعة المؤكدة لكل يوم. الأيام الصفرية أصفار حقيقية وليست فجوات.',
+        })}
         action={
           <div className="flex items-center gap-1">
             {[7, 14, 30].map((value) => (
@@ -83,7 +88,7 @@ export default function AnalyticsPanel() {
                     : 'rounded-full border border-hairline px-2.5 py-1 text-[10px] font-semibold text-stone'
                 }
               >
-                {value}d
+                {L({ en: `${value}d`, ar: `${value} يوم` })}
               </button>
             ))}
           </div>
@@ -111,10 +116,17 @@ export default function AnalyticsPanel() {
       </Panel>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Popular products" description="Pieces sold on verified paid orders.">
+        <Panel
+          title={L({ en: 'Popular products', ar: 'المنتجات الأكثر طلبًا' })}
+          description={L({ en: 'Pieces sold on verified paid orders.', ar: 'القطع المبيعة عبر طلبات مدفوعة مؤكدة.' })}
+        >
           {popular.length === 0 ? (
             <div className="p-5">
-              <EmptyState icon={BarChart3} title="No paid sales yet" body="A verified paid order fills this list." />
+              <EmptyState
+                icon={BarChart3}
+                title={L({ en: 'No paid sales yet', ar: 'لا توجد مبيعات مدفوعة بعد' })}
+                body={L({ en: 'A verified paid order fills this list.', ar: 'يمتلئ هذا الجدول عند أول طلب مدفوع مؤكد.' })}
+              />
             </div>
           ) : (
             <ul className="divide-y divide-hairline">
@@ -123,9 +135,11 @@ export default function AnalyticsPanel() {
                 return (
                   <li key={row.productId} className="flex items-center justify-between gap-3 px-5 py-3">
                     <span className="min-w-0 truncate text-[11.5px] text-ink">
-                      {product?.name.en ?? row.productId}
+                      {product ? L(product.name) : row.productId}
                     </span>
-                    <Pill tone="emerald">{row.quantity} sold</Pill>
+                    <Pill tone="emerald">
+                      {L({ en: `${row.quantity} sold`, ar: `${row.quantity} مبيع` })}
+                    </Pill>
                   </li>
                 );
               })}
@@ -133,13 +147,16 @@ export default function AnalyticsPanel() {
           )}
         </Panel>
 
-        <Panel title="Operational summary" description="Work waiting for the team. Not revenue.">
+        <Panel
+          title={L({ en: 'Operational summary', ar: 'ملخص سير العمل' })}
+          description={L({ en: 'Work waiting for the team. Not revenue.', ar: 'أعمال تنتظر الفريق، وليست إيرادات.' })}
+        >
           <ul className="divide-y divide-hairline">
             {[
-              { id: 'pending', label: 'Pending orders', count: ops.pendingOrders, icon: ClipboardList },
-              { id: 'drafts', label: 'Unconfirmed WhatsApp drafts', count: ops.unconfirmedDrafts, icon: ReceiptText },
-              { id: 'inquiries', label: 'New inquiries', count: ops.newInquiries, icon: Inbox },
-              { id: 'reviews', label: 'Reviews waiting', count: ops.pendingReviews, icon: Star },
+              { id: 'pending', label: L({ en: 'Pending orders', ar: 'طلبات قيد الانتظار' }), count: ops.pendingOrders, icon: ClipboardList },
+              { id: 'drafts', label: L({ en: 'Unconfirmed WhatsApp drafts', ar: 'مسودات واتساب غير المؤكدة' }), count: ops.unconfirmedDrafts, icon: ReceiptText },
+              { id: 'inquiries', label: L({ en: 'New inquiries', ar: 'استفسارات جديدة' }), count: ops.newInquiries, icon: Inbox },
+              { id: 'reviews', label: L({ en: 'Reviews waiting', ar: 'تقييمات بانتظار المراجعة' }), count: ops.pendingReviews, icon: Star },
             ].map((row) => {
               const Icon = row.icon;
               return (
@@ -158,18 +175,27 @@ export default function AnalyticsPanel() {
         </Panel>
       </div>
 
-      <Panel title="Stock alerts" description="Catalogue stock as recorded. Nothing is invented.">
+      <Panel
+        title={L({ en: 'Stock alerts', ar: 'تنبيهات المخزون' })}
+        description={L({ en: 'Catalogue stock as recorded. Nothing is invented.', ar: 'مخزون الكتالوج كما هو مسجّل، دون أي تقديرات.' })}
+      >
         {lowStock.length === 0 ? (
           <div className="p-5">
-            <EmptyState icon={PackageX} title="No stock alerts" body="Every product has more than five pieces recorded." />
+            <EmptyState
+              icon={PackageX}
+              title={L({ en: 'No stock alerts', ar: 'لا توجد تنبيهات مخزون' })}
+              body={L({ en: 'Every product has more than five pieces recorded.', ar: 'كل منتج لديه أكثر من خمس قطع مسجّلة.' })}
+            />
           </div>
         ) : (
           <ul className="divide-y divide-hairline">
             {lowStock.map((row) => (
               <li key={row.id} className="flex items-center justify-between gap-3 px-5 py-3 text-[11.5px]">
-                <span className="min-w-0 truncate">{row.name.en}</span>
+                <span className="min-w-0 truncate">{L(row.name)}</span>
                 <Pill tone={row.outOfStock ? 'terracotta' : 'gold'}>
-                  {row.outOfStock ? 'Out of stock' : `${row.stock} left`}
+                  {row.outOfStock
+                    ? L({ en: 'Out of stock', ar: 'غير متوفر في المخزون' })
+                    : L({ en: `${row.stock} left`, ar: `متبقٍ ${row.stock}` })}
                 </Pill>
               </li>
             ))}

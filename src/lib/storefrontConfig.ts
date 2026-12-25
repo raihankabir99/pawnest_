@@ -20,8 +20,8 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     badge: { en: 'Birds · Private Inquiry', ar: 'الطيور · استفسار خاص' },
     title: { en: 'Health-Documented Rare Parrots', ar: 'ببغاوات نادرة موثّقة صحيًا' },
     subtitle: {
-      en: 'African Greys, macaws, and cockatoos raised with written behaviour and veterinary records.',
-      ar: 'رمادي أفريقي ومكاو وكوكاتو بسجلات سلوكية وصحية مكتوبة.',
+      en: 'African Greys, macaws, and cockatoos with clear care notes and showroom introductions.',
+      ar: 'رمادي أفريقي ومكاو وكوكاتو بمعلومات عناية واضحة وزيارات تعريفية في المعرض.',
     },
     image: '/images/hero-macaw.jpg',
     alt: {

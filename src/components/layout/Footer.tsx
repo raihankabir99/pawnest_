@@ -1,5 +1,6 @@
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUp, Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowUp, ChevronDown, Clock, Mail, MapPin, Phone } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import {
   SHOWROOM_EMAIL,
@@ -18,14 +19,74 @@ import { usePublishedLegalPolicies } from '../../lib/legalStore';
 import NewsletterForm from '../newsletter/NewsletterForm';
 import BrandMark from '../brand/BrandMark';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
+import LanguageSwitcher from './LanguageSwitcher';
 
 const FOCUS_RING =
   'rounded-sm transition hover:text-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-emerald';
+
+type FooterGroupId = 'explore' | 'support' | 'legal' | 'contact';
+
+interface FooterGroupProps {
+  id: FooterGroupId;
+  title: string;
+  ariaLabel?: string;
+  isOpen: boolean;
+  onToggle: (id: FooterGroupId) => void;
+  asNav?: boolean;
+  children: ReactNode;
+}
+
+function FooterAccordionGroup({
+  id,
+  title,
+  ariaLabel,
+  isOpen,
+  onToggle,
+  asNav = true,
+  children,
+}: FooterGroupProps) {
+  const baseId = useId();
+  const panelId = `${baseId}-${id}`;
+  const Wrapper = asNav ? 'nav' : 'div';
+
+  return (
+    <Wrapper
+      aria-label={asNav ? ariaLabel ?? title : undefined}
+      className="min-w-0 border-b border-ivory/12 pb-3 sm:border-b-0 sm:pb-0"
+    >
+      <h3 className="m-0">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={() => onToggle(id)}
+          className={`flex w-full items-center justify-between py-2 text-start sm:pointer-events-none sm:cursor-default sm:py-0 ${FOCUS_RING}`}
+        >
+          <span className="eyebrow !text-gold-soft">{title}</span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-gold-soft transition-transform duration-200 motion-reduce:transition-none sm:hidden ${
+              isOpen ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+      </h3>
+      <div id={panelId} className={`${isOpen ? 'block' : 'hidden'} mt-2.5 sm:mt-3.5 sm:block`}>
+        {children}
+      </div>
+    </Wrapper>
+  );
+}
 
 export default function Footer() {
   const { t, L } = useLocale();
   const settings = useStoreSettings();
   const publishedPolicies = usePublishedLegalPolicies();
+  const [openGroup, setOpenGroup] = useState<FooterGroupId | null>('explore');
+
+  const toggleGroup = (id: FooterGroupId) => {
+    setOpenGroup((prev) => (prev === id ? null : id));
+  };
 
   const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '') || SHOWROOM_PHONE}`;
   const whatsappHref = settings.whatsapp.replace(/\D/g, '')
@@ -36,10 +97,11 @@ export default function Footer() {
   return (
     <footer className="bg-emerald text-ivory">
       <div className="container-page py-12 sm:py-14">
-        {/* Five clear, balanced sections: PawNest, Explore, Customer Support, Legal & Policies, Contact */}
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.95fr_1.05fr_1.25fr] lg:gap-7">
+        {/* Five clear, balanced sections: PawNest, Explore, Customer Support, Legal & Policies, Contact.
+            Desktop/tablet show all columns; mobile collapses link groups into accordions. */}
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-8 lg:grid-cols-[1.35fr_0.85fr_0.95fr_1.05fr_1.25fr] lg:gap-7">
           {/* 1. PawNest */}
-          <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+          <div className="min-w-0 pb-4 sm:col-span-2 sm:pb-0 lg:col-span-1">
             <Link to="/" className={`inline-flex items-center gap-3 ${FOCUS_RING}`}>
               <BrandMark tone="light" className="h-10 w-10 shrink-0" />
               <span className="flex flex-col leading-none">
@@ -72,23 +134,29 @@ export default function Footer() {
           </div>
 
           {/* 2. Explore */}
-          <nav aria-label={L({ en: 'Explore', ar: 'تصفح' })} className="min-w-0">
-            <h3 className="eyebrow !text-gold-soft">{L({ en: 'Explore', ar: 'تصفح' })}</h3>
-            <ul className="mt-3.5 space-y-2 text-[12px] text-ivory/75">
+          <FooterAccordionGroup
+            id="explore"
+            title={L({ en: 'Explore', ar: 'تصفح' })}
+            isOpen={openGroup === 'explore'}
+            onToggle={toggleGroup}
+          >
+            <ul className="space-y-2 text-[12px] text-ivory/75">
               <li><Link to="/" className={FOCUS_RING}>{L({ en: 'Home', ar: 'الرئيسية' })}</Link></li>
               <li><Link to="/shop" className={FOCUS_RING}>{t('nav.shop')}</Link></li>
               <li><Link to="/about" className={FOCUS_RING}>{t('nav.about')}</Link></li>
               <li><Link to="/contact" className={FOCUS_RING}>{t('nav.contact')}</Link></li>
               <li><Link to="/about#faq" className={FOCUS_RING}>{t('footer.faq')}</Link></li>
             </ul>
-          </nav>
+          </FooterAccordionGroup>
 
           {/* 3. Customer Support */}
-          <nav aria-label={L({ en: 'Customer Support', ar: 'دعم العملاء' })} className="min-w-0">
-            <h3 className="eyebrow !text-gold-soft">
-              {L({ en: 'Customer Support', ar: 'دعم العملاء' })}
-            </h3>
-            <ul className="mt-3.5 space-y-2 text-[12px] text-ivory/75">
+          <FooterAccordionGroup
+            id="support"
+            title={L({ en: 'Customer Support', ar: 'دعم العملاء' })}
+            isOpen={openGroup === 'support'}
+            onToggle={toggleGroup}
+          >
+            <ul className="space-y-2 text-[12px] text-ivory/75">
               <li><Link to="/contact" className={FOCUS_RING}>{t('nav.contact')}</Link></li>
               <li>
                 <a
@@ -111,14 +179,16 @@ export default function Footer() {
                 </Link>
               </li>
             </ul>
-          </nav>
+          </FooterAccordionGroup>
 
           {/* 4. Legal & Policies */}
-          <nav aria-label={L({ en: 'Legal & Policies', ar: 'السياسات القانونية' })} className="min-w-0">
-            <h3 className="eyebrow !text-gold-soft">
-              {L({ en: 'Legal & Policies', ar: 'السياسات القانونية' })}
-            </h3>
-            <ul className="mt-3.5 space-y-2 text-[12px] text-ivory/75">
+          <FooterAccordionGroup
+            id="legal"
+            title={L({ en: 'Legal & Policies', ar: 'السياسات القانونية' })}
+            isOpen={openGroup === 'legal'}
+            onToggle={toggleGroup}
+          >
+            <ul className="space-y-2 text-[12px] text-ivory/75">
               {LEGAL_SLUGS.map((slug) => {
                 const isPublished = publishedPolicies.some((item) => item.slug === slug);
                 return (
@@ -143,12 +213,17 @@ export default function Footer() {
                 );
               })}
             </ul>
-          </nav>
+          </FooterAccordionGroup>
 
           {/* 5. Contact */}
-          <div className="min-w-0">
-            <h3 className="eyebrow !text-gold-soft">{t('footer.contactTitle')}</h3>
-            <ul className="mt-3.5 space-y-2.5 text-[12px] text-ivory/75">
+          <FooterAccordionGroup
+            id="contact"
+            title={t('footer.contactTitle')}
+            asNav={false}
+            isOpen={openGroup === 'contact'}
+            onToggle={toggleGroup}
+          >
+            <ul className="space-y-2.5 text-[12px] text-ivory/75">
               <li>
                 <a href={phoneHref} className={`flex items-center gap-2.5 ${FOCUS_RING}`}>
                   <Phone className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
@@ -184,7 +259,7 @@ export default function Footer() {
                 <span>{settings.openingHours}</span>
               </li>
             </ul>
-          </div>
+          </FooterAccordionGroup>
         </div>
 
         {/* Compact Newsletter + Honest Payment Arrangement Row */}
@@ -207,19 +282,22 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Clean Copyright Bar — no consumer-facing /admin link */}
+        {/* Clean Copyright Bar with language switch — no consumer-facing /admin link */}
         <div className="mt-7 flex flex-col items-start justify-between gap-3 border-t border-ivory/12 pt-5 sm:flex-row sm:items-center">
           <p className="text-[10.5px] text-ivory/55">
             © {new Date().getFullYear()} {settings.storeName || 'PawNest'} — {t('footer.rights')}
           </p>
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className={`inline-flex items-center gap-1 text-[11px] font-medium text-gold-soft hover:text-ivory ${FOCUS_RING}`}
-          >
-            <ArrowUp className="h-3 w-3" aria-hidden="true" />
-            {t('footer.backToTop')}
-          </button>
+          <div className="flex items-center gap-4">
+            <LanguageSwitcher variant="pill" />
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className={`inline-flex items-center gap-1 text-[11px] font-medium text-gold-soft hover:text-ivory ${FOCUS_RING}`}
+            >
+              <ArrowUp className="h-3 w-3" aria-hidden="true" />
+              {t('footer.backToTop')}
+            </button>
+          </div>
         </div>
       </div>
     </footer>

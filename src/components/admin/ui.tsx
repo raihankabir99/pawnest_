@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X, type LucideIcon } from 'lucide-react';
 import { cx } from '../../lib/format';
+import { useLocale } from '../../context/LocaleContext';
 
 type Tone = 'emerald' | 'gold' | 'terracotta' | 'stone' | 'sand';
 
@@ -100,6 +101,7 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const { L } = useLocale();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -153,7 +155,7 @@ export function Modal({
     <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
       <button
         type="button"
-        aria-label="Close dialog"
+        aria-label={L({ en: 'Close dialog', ar: 'إغلاق النافذة' })}
         onClick={onClose}
         className="absolute inset-0 bg-emerald-deep/45 backdrop-blur-[2px]"
       />
@@ -173,7 +175,7 @@ export function Modal({
             <h2 id={titleId} className="text-[15px] font-bold text-emerald">{title}</h2>
             {description && <p className="mt-1 text-[11px] leading-relaxed text-stone">{description}</p>}
           </div>
-          <button type="button" onClick={onClose} className="btn-icon h-8 w-8 shrink-0" aria-label="Close">
+          <button type="button" onClick={onClose} className="btn-icon h-8 w-8 shrink-0" aria-label={L({ en: 'Close', ar: 'إغلاق' })}>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
@@ -235,15 +237,20 @@ export function EmptyState({
 
 export function MiniBars({
   data,
-  emptyLabel = 'No activity in this period',
+  emptyLabel,
 }: {
   data: Array<{ label: string; value: number; caption?: string }>;
   emptyLabel?: string;
 }) {
+  const { L } = useLocale();
   const max = Math.max(1, ...data.map((item) => item.value));
   const total = data.reduce((sum, item) => sum + item.value, 0);
   if (total === 0) {
-    return <p className="px-5 py-8 text-center text-[11px] text-stone">{emptyLabel}</p>;
+    return (
+      <p className="px-5 py-8 text-center text-[11px] text-stone">
+        {emptyLabel ?? L({ en: 'No activity in this period', ar: 'لا يوجد نشاط في هذه الفترة' })}
+      </p>
+    );
   }
   return (
     <div className="flex h-36 items-end gap-1.5 px-5 pb-3 pt-5">

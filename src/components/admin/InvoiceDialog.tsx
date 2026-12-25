@@ -150,7 +150,7 @@ export default function InvoiceDialog({
             {(order.bundleLines ?? []).map((bundle) => (
               <tr key={`bundle-${bundle.bundleId}`} className="border-b border-hairline/70">
                 <td className="py-2 pe-2">
-                  {L({ en: 'Royal bundle', ar: 'الحزمة الملكية' })}
+                  {L({ en: 'Royal bundle', ar: 'الباقة الملكية' })}
                 </td>
                 <td className="py-2 text-center tabular-nums">{bundle.quantity}</td>
                 <td className="py-2 text-end tabular-nums">—</td>
