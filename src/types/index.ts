@@ -410,6 +410,22 @@ export interface HeroCarouselConfig {
   slides: HeroSlide[];
 }
 
+export interface GalleryHeroImage {
+  id: string;
+  image: string;
+  title: Bilingual;
+  alt: Bilingual;
+  visible: boolean;
+  order: number;
+}
+
+export interface GalleryHeroConfig {
+  enabled: boolean;
+  autoplay: boolean;
+  intervalMs: number;
+  images: GalleryHeroImage[];
+}
+
 export interface ShopCategoryConfig {
   id: UnifiedShopSpecies;
   label: Bilingual;
@@ -515,6 +531,7 @@ export interface ProductDiscount {
 
 export interface StorefrontConfig {
   heroCarousel: HeroCarouselConfig;
+  galleryHero: GalleryHeroConfig;
   shopCategories: ShopCategoryConfig[];
   royalBundle: RoyalBundleConfig;
   /** Legacy display-only list. Authoritative promo rules live in promo_codes. */
