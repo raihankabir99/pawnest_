@@ -18,11 +18,12 @@ import {
   saveStorefrontConfig,
   useStorefrontConfig,
 } from '../../lib/storefrontConfig';
-import type { HeroSlide, RoyalBundleConfig, ShopCategoryConfig } from '../../types';
+import type { GalleryHeroConfig, HeroSlide, RoyalBundleConfig, ShopCategoryConfig } from '../../types';
 import { Panel, Pill } from './ui';
 import AdminImageUpload from './AdminImageUpload';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
 import { localizeCause, localizeError } from './adminMessages';
+import GalleryHeroControls from './GalleryHeroControls';
 
 function toLocalDateTimeInput(iso?: string | null): string {
   if (!iso) return '';
@@ -56,6 +57,7 @@ export default function StorefrontControls() {
   const [autoplay, setAutoplay] = useState(config.heroCarousel.autoplay);
   const [intervalMs, setIntervalMs] = useState(config.heroCarousel.intervalMs);
   const [slides, setSlides] = useState<HeroSlide[]>(config.heroCarousel.slides);
+  const [galleryHero, setGalleryHero] = useState<GalleryHeroConfig>(config.galleryHero);
   const [shopCategories, setShopCategories] = useState<ShopCategoryConfig[]>(config.shopCategories);
   const [royalBundle, setRoyalBundle] = useState<RoyalBundleConfig>(config.royalBundle);
   const [offersSectionVisible, setOffersSectionVisible] = useState(
@@ -76,6 +78,7 @@ export default function StorefrontControls() {
     autoplay,
     intervalMs,
     slides,
+    galleryHero,
     shopCategories,
     royalBundle,
     offersSectionVisible,
@@ -87,6 +90,7 @@ export default function StorefrontControls() {
     setAutoplay(config.heroCarousel.autoplay);
     setIntervalMs(config.heroCarousel.intervalMs);
     setSlides(config.heroCarousel.slides);
+    setGalleryHero(config.galleryHero);
     setShopCategories(config.shopCategories);
     setRoyalBundle(config.royalBundle);
     setOffersSectionVisible(config.offersSectionVisible !== false);
@@ -96,6 +100,7 @@ export default function StorefrontControls() {
         autoplay: config.heroCarousel.autoplay,
         intervalMs: config.heroCarousel.intervalMs,
         slides: config.heroCarousel.slides,
+        galleryHero: config.galleryHero,
         shopCategories: config.shopCategories,
         royalBundle: config.royalBundle,
         offersSectionVisible: config.offersSectionVisible !== false,
@@ -219,6 +224,12 @@ export default function StorefrontControls() {
           autoplay,
           intervalMs: Math.max(2500, Math.min(15000, Number(intervalMs) || 5500)),
           slides: [...slides].sort((a, b) => a.order - b.order),
+        },
+        galleryHero: {
+          ...galleryHero,
+          images: galleryHero.images
+            .filter((item) => item.image.trim())
+            .map((item, index) => ({ ...item, order: index + 1 })),
         },
         shopCategories: [...shopCategories].sort((a, b) => a.order - b.order),
         royalBundle: {
@@ -355,6 +366,7 @@ export default function StorefrontControls() {
     setAutoplay(config.heroCarousel.autoplay);
     setIntervalMs(config.heroCarousel.intervalMs);
     setSlides(config.heroCarousel.slides);
+    setGalleryHero(config.galleryHero);
     setShopCategories(config.shopCategories);
     setRoyalBundle(config.royalBundle);
     setOffersSectionVisible(config.offersSectionVisible !== false);
@@ -476,6 +488,13 @@ export default function StorefrontControls() {
           )}
         </div>
       )}
+
+      <GalleryHeroControls
+        value={galleryHero}
+        onChange={setGalleryHero}
+        disabled={saving}
+        onBusyChange={(busy) => setSlideUploading('gallery-hero', busy)}
+      />
 
       {/* Hero Carousel Settings */}
       <Panel

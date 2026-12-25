@@ -6,6 +6,7 @@ import { useCatalog } from '../lib/catalog';
 import { useLocale } from '../context/LocaleContext';
 import { useDocumentMeta } from '../lib/meta';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
+import GalleryPageFlipHero from '../components/gallery/GalleryPageFlipHero';
 
 const PAGE_TITLE: Bilingual = {
   en: 'PawNest Our Gallery | Explore Our Collection',
@@ -159,11 +160,10 @@ export default function Gallery() {
   });
 
   return (
-    <section
-      className="bg-ivory pb-16 pt-7 sm:pb-20 sm:pt-10"
-      aria-label={L(GALLERY_LABEL)}
-    >
-      <div className="container-page">
+    <section aria-label={L(GALLERY_LABEL)}>
+      <GalleryPageFlipHero />
+      <div className="bg-ivory pb-16 pt-7 sm:pb-20 sm:pt-10">
+        <div className="container-page">
         {items.length === 0 ? (
           <div className="mx-auto max-w-md rounded-[22px] border border-hairline bg-white px-6 py-12 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-sand text-gold-ink/70">
@@ -186,6 +186,7 @@ export default function Gallery() {
             ))}
           </div>
         )}
+        </div>
       </div>
     </section>
   );
