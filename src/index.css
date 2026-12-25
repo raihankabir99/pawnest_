@@ -1510,3 +1510,122 @@ html[lang='ar'] .gallery-page-flip-caption-title {
   }
 }
 
+/* ------------------------------------------------------------------
+ * Desktop Homepage Hero — delicate floating botanical outlines.
+ * GPU transform/opacity only, 12–18s staggered cycles, fully static
+ * under prefers-reduced-motion.
+ * ------------------------------------------------------------------ */
+.hero-leaf {
+  will-change: transform, opacity;
+  transform-origin: center center;
+}
+
+@keyframes hero-leaf-drift-a {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(-6px, 8px, 0) rotate(-1.8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(4px, -4px, 0) rotate(1.2deg);
+    opacity: 0.9;
+  }
+}
+
+@keyframes hero-leaf-drift-b {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(7px, -9px, 0) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-4px, 3px, 0) rotate(-1.1deg);
+    opacity: 0.88;
+  }
+}
+
+@keyframes hero-leaf-drift-c {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(-5px, -10px, 0) rotate(-2.2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(5px, 4px, 0) rotate(1.4deg);
+    opacity: 0.84;
+  }
+}
+
+@keyframes hero-leaf-drift-d {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.88;
+  }
+  50% {
+    transform: translate3d(6px, -7px, 0) rotate(1.6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-3px, 5px, 0) rotate(-1deg);
+    opacity: 0.86;
+  }
+}
+
+@keyframes hero-leaf-drift-e {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.86;
+  }
+  50% {
+    transform: translate3d(5px, 7px, 0) rotate(2.1deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-4px, -5px, 0) rotate(-1.3deg);
+    opacity: 0.84;
+  }
+}
+
+.hero-leaf-a {
+  animation: hero-leaf-drift-a 15.5s ease-in-out infinite alternate;
+}
+
+.hero-leaf-b {
+  animation: hero-leaf-drift-b 14s ease-in-out infinite alternate;
+}
+
+.hero-leaf-c {
+  animation: hero-leaf-drift-c 17s ease-in-out infinite alternate;
+}
+
+.hero-leaf-d {
+  animation: hero-leaf-drift-d 13s ease-in-out infinite alternate;
+}
+
+.hero-leaf-e {
+  animation: hero-leaf-drift-e 18s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-leaf,
+  .hero-leaf-a,
+  .hero-leaf-b,
+  .hero-leaf-c,
+  .hero-leaf-d,
+  .hero-leaf-e {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}
+
+

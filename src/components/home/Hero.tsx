@@ -4,8 +4,26 @@ import { MapPin, Sparkles } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
+import { categoryLabels, productById } from '../../data/products';
 import Arrow from '../ui/Arrow';
 import ResponsiveImage from '../ui/ResponsiveImage';
+import HeroBotanicalLeaves from './HeroBotanicalLeaves';
+
+const DEFAULT_HERO_BIRD_IMAGE = '/images/hero-macaw.jpg';
+const DEFAULT_HERO_NUTRITION_IMAGE = '/images/nutrition-bowls.jpg';
+const DEFAULT_HERO_HABITAT_IMAGE = '/images/habitat-tower.jpg';
+
+function isValidImageSrc(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('data:image/')
+  );
+}
 
 export default function Hero() {
   const { t, L, isRTL } = useLocale();
@@ -31,6 +49,20 @@ export default function Hero() {
   const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
   const activeSlide = slides[safeIndex];
   const hasMultipleSlides = slides.length > 1;
+
+  // Desktop Panel 1 always resolves to the Admin-configured Birds slide (never
+  // blindly falling back to activeSlide, which may be aquarium or tortoise).
+  const birdsSlide =
+    slides.find((slide) => slide.speciesKey === 'birds') ??
+    heroCarousel.slides.find((slide) => slide.speciesKey === 'birds');
+  const configuredBirdSrc =
+    birdsSlide && isValidImageSrc(birdsSlide.image) ? birdsSlide.image.trim() : DEFAULT_HERO_BIRD_IMAGE;
+  const [birdFallback, setBirdFallback] = useState(false);
+  const heroBirdSrc = birdFallback ? DEFAULT_HERO_BIRD_IMAGE : configuredBirdSrc;
+  const heroBirdAlt = birdsSlide
+    ? L(birdsSlide.alt)
+    : L({ en: 'Scarlet macaw perched in the PawNest sanctuary', ar: 'ببغاء مكاو سكارليت في ملاذ باونست' });
+  const featuredNutrition = productById('cold-pressed-grey-pellets');
 
   const goToSlide = (index: number) => {
     if (!hasMultipleSlides) return;
@@ -89,7 +121,19 @@ export default function Hero() {
   }, []);
 
   useEffect(() => {
-    if (!hasMultipleSlides || !heroCarousel.autoplay || userStopped || isInteracting || reducedMotion || !tabVisible) {
+    setBirdFallback(false);
+  }, [configuredBirdSrc]);
+
+  useEffect(() => {
+    if (
+      isDesktop ||
+      !hasMultipleSlides ||
+      !heroCarousel.autoplay ||
+      userStopped ||
+      isInteracting ||
+      reducedMotion ||
+      !tabVisible
+    ) {
       return;
     }
 
@@ -99,7 +143,7 @@ export default function Hero() {
     }, delay);
 
     return () => window.clearInterval(timer);
-  }, [hasMultipleSlides, slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, userStopped, isInteracting, reducedMotion, tabVisible]);
+  }, [isDesktop, hasMultipleSlides, slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, userStopped, isInteracting, reducedMotion, tabVisible]);
 
   return (
     <section
@@ -127,20 +171,11 @@ export default function Hero() {
         </div>
       )}
 
-      {/* Desktop atmospheric accents */}
-      <div
-        className="pointer-events-none absolute -top-40 end-[-10%] hidden h-[520px] w-[520px] rounded-full opacity-60 blur-3xl lg:block"
-        style={{ background: 'radial-gradient(circle, rgba(197,160,89,0.18), transparent 68%)' }}
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute bottom-[-18%] start-[-12%] hidden h-[460px] w-[460px] rounded-full opacity-70 blur-3xl lg:block"
-        style={{ background: 'radial-gradient(circle, rgba(14,59,46,0.10), transparent 70%)' }}
-        aria-hidden="true"
-      />
-      <div className="weave pointer-events-none absolute inset-0 hidden opacity-[0.35] lg:block" aria-hidden="true" />
+      {/* Desktop warm ivory surface with subtle botanical outlines */}
+      <HeroBotanicalLeaves />
+      <div className="weave pointer-events-none absolute inset-0 hidden opacity-[0.22] lg:block" aria-hidden="true" />
 
-      <div className="container-page relative grid items-center gap-10 pb-12 pt-9 sm:pb-16 sm:pt-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:pb-20 lg:pt-14">
+      <div className="container-page relative grid items-center gap-10 pb-12 pt-9 sm:pb-16 sm:pt-12 lg:grid-cols-[0.94fr_1.06fr] lg:gap-10 lg:pb-14 lg:pt-10 xl:grid-cols-[0.92fr_1.08fr] xl:gap-14 xl:pb-16 xl:pt-12">
         <div className="min-w-0 animate-fade-up">
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-ivory/92 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur lg:border-gold/45 lg:bg-white/75">
@@ -153,7 +188,7 @@ export default function Hero() {
             </span>
           </div>
 
-          <h1 className="mt-5 font-editorial text-[36px] font-medium leading-[1.06] tracking-[-0.015em] text-ivory drop-shadow-[0_2px_10px_rgba(8,42,32,0.45)] min-[390px]:text-[40px] sm:text-[54px] lg:text-[64px] lg:leading-[1.03] lg:text-emerald lg:drop-shadow-none">
+          <h1 className="mt-5 font-editorial text-[36px] font-medium leading-[1.06] tracking-[-0.015em] text-ivory drop-shadow-[0_2px_10px_rgba(8,42,32,0.45)] min-[390px]:text-[40px] sm:text-[54px] lg:text-[50px] lg:leading-[1.03] lg:text-emerald lg:drop-shadow-none xl:text-[64px]">
             {t('hero.titleLine1')}
             <span className="mt-1 block italic text-gold-soft lg:text-terracotta">{t('hero.titleLine2')}</span>
             <span className="mt-1 block text-ivory/95 lg:text-ink">{t('hero.titleAccent')}</span>
@@ -219,88 +254,113 @@ export default function Hero() {
           </div>
         </div>
 
-        {/* Desktop framed hero showcase & slide caption card */}
+        {/* Desktop three-image asymmetric editorial composition */}
         <div
           className="relative hidden animate-fade-up [animation-delay:120ms] lg:block"
-          onMouseEnter={() => setIsInteracting(true)}
-          onMouseLeave={() => setIsInteracting(false)}
-          onFocus={() => setIsInteracting(true)}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              setIsInteracting(false);
-            }
-          }}
-          aria-roledescription="carousel"
-          aria-label={L({ en: 'Featured species showcase', ar: 'معرض الأنواع المختارة' })}
+          aria-label={L({ en: 'Featured species, nutrition, and habitats', ar: 'الأنواع والتغذية والموائل المختارة' })}
         >
-          <div className="relative overflow-hidden rounded-t-[230px] rounded-b-[26px] border border-hairline bg-sand shadow-card">
-            <div className="aspect-[4/5]">
-              {activeSlide && isDesktop && (
-                <ResponsiveImage
-                  key={activeSlide.id}
-                  src={activeSlide.image}
-                  alt={L(activeSlide.alt)}
-                  priority={safeIndex === 0}
-                  sizes="(min-width: 1280px) 580px, 46vw"
-                  className="h-full w-full object-cover transition-opacity duration-200"
-                />
-              )}
-            </div>
-            <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-emerald-deep/45 via-emerald-deep/10 to-transparent"
-              aria-hidden="true"
-            />
-            <div className="pointer-events-none absolute inset-0 rounded-t-[230px] ring-1 ring-inset ring-white/20" aria-hidden="true" />
-          </div>
-
-          {activeSlide && (
-            <div className="absolute bottom-3.5 start-3.5 z-10 w-[252px] rounded-2xl border border-gold/25 bg-ivory/95 p-3.5 shadow-card backdrop-blur-md">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
-                {L(activeSlide.badge)}
-              </p>
-              <p className="mt-1 text-[13px] font-bold leading-snug text-ink">
-                {L(activeSlide.title)}
-              </p>
-              <p className="mt-0.5 text-[10.5px] leading-snug text-stone">
-                {L(activeSlide.specLabel)} · {L(activeSlide.specDetail)}
-              </p>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline pt-2">
+          {isDesktop && (
+            <div className="grid grid-cols-12 items-start gap-y-4 pt-3 xl:gap-y-5 xl:pt-4">
+              {/* Panel 1 — Main Bird (largest, upper-right visual focus) */}
+              <div className="relative z-10 col-span-7 col-start-6 row-start-1">
                 <Link
-                  to={activeSlide.ctaHref || '/shop'}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1 text-[10px] font-semibold text-gold-soft transition hover:bg-emerald-deep"
+                  to="/birds"
+                  className="absolute -top-3 start-4 z-30 inline-flex items-center rounded-full border border-hairline bg-ivory/95 px-3.5 py-1.5 text-[10.5px] font-semibold leading-none text-ink shadow-[0_8px_20px_-10px_rgba(8,42,32,0.28)] backdrop-blur-sm transition hover:border-gold/50 hover:bg-white hover:text-emerald xl:px-4 xl:text-[11px]"
                 >
-                  <span>{L(activeSlide.ctaLabel)}</span>
-                  <Arrow className="h-3 w-3" />
+                  {L(categoryLabels['rare-parrots'])}
                 </Link>
-                {hasMultipleSlides && (
-                  <span className="text-[10px] font-semibold tabular-nums text-stone" aria-live="polite">
-                    {safeIndex + 1}/{slides.length}
-                  </span>
-                )}
+                <figure className="overflow-hidden rounded-[24px] border border-white/85 bg-sand shadow-[0_26px_54px_-28px_rgba(8,42,32,0.34)] ring-1 ring-gold/15 xl:rounded-[28px]">
+                  <div className="aspect-[11/10]">
+                    <ResponsiveImage
+                      src={heroBirdSrc}
+                      alt={heroBirdAlt}
+                      priority
+                      sizes="(min-width: 1280px) 380px, 32vw"
+                      className="h-full w-full object-cover object-[50%_22%]"
+                      onError={() => {
+                        if (!birdFallback) setBirdFallback(true);
+                      }}
+                    />
+                  </div>
+                </figure>
               </div>
-            </div>
-          )}
 
-          {hasMultipleSlides && (
-            <div className="absolute bottom-3.5 end-3.5 z-10 flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/80 p-1.5 backdrop-blur-md">
-              <button
-                type="button"
-                onClick={() => goToSlide(safeIndex - 1)}
-                aria-label={L({ en: 'Previous banner', ar: 'الشريحة السابقة' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
-              >
-                <span className="inline-flex rotate-180">
-                  <Arrow className="h-3.5 w-3.5" />
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => goToSlide(safeIndex + 1)}
-                aria-label={L({ en: 'Next banner', ar: 'الشريحة التالية' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
-              >
-                <Arrow className="h-3.5 w-3.5" />
-              </button>
+              {/* Panel 2 — Pet Food / Nutrition (medium, middle-left) */}
+              <div className="relative z-20 col-span-5 col-start-1 row-start-1 -mb-10 -me-5 self-end xl:-mb-14 xl:-me-8">
+                <Link
+                  to="/shop?category=food-nutrition"
+                  className="absolute -top-3 start-4 z-30 inline-flex items-center rounded-full border border-hairline bg-ivory/95 px-3.5 py-1.5 text-[10.5px] font-semibold leading-none text-ink shadow-[0_8px_20px_-10px_rgba(8,42,32,0.28)] backdrop-blur-sm transition hover:border-gold/50 hover:bg-white hover:text-emerald xl:px-4 xl:text-[11px]"
+                >
+                  {L(categoryLabels['food-nutrition'])}
+                </Link>
+                <figure className="overflow-hidden rounded-[22px] border border-white/85 bg-sand shadow-[0_24px_48px_-24px_rgba(8,42,32,0.28)] ring-1 ring-gold/15 xl:rounded-[26px]">
+                  <div className="aspect-[6/5]">
+                    <ResponsiveImage
+                      src={DEFAULT_HERO_NUTRITION_IMAGE}
+                      alt={L({
+                        en: 'Curated bird pellets, seeds, nuts, and dried fruit bowls',
+                        ar: 'تشكيلة مختارة من الحبيبات والبذور والمكسرات والفواكه المجففة للطيور',
+                      })}
+                      sizes="(min-width: 1280px) 360px, 30vw"
+                      className="h-full w-full object-cover object-[42%_50%]"
+                    />
+                  </div>
+                </figure>
+              </div>
+
+              {/* Panel 3 — Habitat / Accessories (large secondary, lower-right) */}
+              <div className="relative z-10 col-span-6 col-start-7 row-start-2">
+                <Link
+                  to="/shop?category=cages-habitats"
+                  className="absolute -top-3 start-4 z-30 inline-flex items-center rounded-full border border-hairline bg-ivory/95 px-3.5 py-1.5 text-[10.5px] font-semibold leading-none text-ink shadow-[0_8px_20px_-10px_rgba(8,42,32,0.28)] backdrop-blur-sm transition hover:border-gold/50 hover:bg-white hover:text-emerald xl:px-4 xl:text-[11px]"
+                >
+                  {L(categoryLabels['cages-habitats'])}
+                </Link>
+                <figure className="overflow-hidden rounded-[22px] border border-white/85 bg-sand shadow-[0_22px_48px_-26px_rgba(8,42,32,0.30)] ring-1 ring-gold/15 xl:rounded-[26px]">
+                  <div className="aspect-[4/3]">
+                    <ResponsiveImage
+                      src={DEFAULT_HERO_HABITAT_IMAGE}
+                      alt={L({
+                        en: 'Deep emerald domed bird habitat with brass finial and natural wood perches',
+                        ar: 'مسكن طيور زمردي مقبب بقمة نحاسية ومجاثم خشبية طبيعية',
+                      })}
+                      sizes="(min-width: 1280px) 420px, 34vw"
+                      className="h-full w-full object-cover object-center"
+                    />
+                  </div>
+                </figure>
+              </div>
+
+              {/* Floating Featured Food & Nutrition card — sourced directly from site catalog */}
+              {featuredNutrition && (
+                <div className="relative z-30 col-span-7 col-start-1 row-start-2 -me-4 mb-1 self-end rounded-[20px] border border-hairline bg-ivory/95 p-2.5 shadow-[0_24px_52px_-24px_rgba(8,42,32,0.30)] backdrop-blur-md xl:-me-6 xl:mb-2 xl:p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[14px] bg-sand ring-1 ring-hairline xl:h-[78px] xl:w-[78px]">
+                      <ResponsiveImage
+                        src={featuredNutrition.images[0]}
+                        alt={L(featuredNutrition.name)}
+                        sizes="96px"
+                        className="h-full w-full object-cover object-[42%_34%]"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-medium leading-tight text-stone xl:text-[11px]">
+                        {L(categoryLabels['food-nutrition'])}:
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-[12px] font-semibold leading-snug text-ink xl:text-[13px]">
+                        {L(featuredNutrition.name)}
+                      </p>
+                      <Link
+                        to={`/product/${featuredNutrition.id}`}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1.5 text-[10.5px] font-semibold leading-none text-ivory transition hover:bg-emerald-deep xl:px-3.5 xl:text-[11px]"
+                      >
+                        <span>{L({ en: 'Shop Nutrition', ar: 'تسوق التغذية' })}</span>
+                        <Arrow className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
