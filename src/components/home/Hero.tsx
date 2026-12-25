@@ -10,6 +10,7 @@ import ResponsiveImage from '../ui/ResponsiveImage';
 import HeroBotanicalLeaves from './HeroBotanicalLeaves';
 
 const DEFAULT_HERO_BIRD_IMAGE = '/images/hero-macaw.jpg';
+const DEFAULT_HERO_BIRD_MOBILE_IMAGE = '/images/hero-macaw-mobile.jpg';
 const DEFAULT_HERO_NUTRITION_IMAGE = '/images/nutrition-bowls.jpg';
 const DEFAULT_HERO_HABITAT_IMAGE = '/images/habitat-tower.jpg';
 
@@ -49,6 +50,11 @@ export default function Hero() {
   const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
   const activeSlide = slides[safeIndex];
   const hasMultipleSlides = slides.length > 1;
+  const activeMobileImage =
+    activeSlide && isValidImageSrc(activeSlide.mobileImage)
+      ? activeSlide.mobileImage.trim()
+      : activeSlide?.image ?? '';
+  const hasLightMobileHero = !isDesktop && activeMobileImage === DEFAULT_HERO_BIRD_MOBILE_IMAGE;
 
   // Desktop Panel 1 always resolves to the Admin-configured Birds slide (never
   // blindly falling back to activeSlide, which may be aquarium or tortoise).
@@ -152,22 +158,45 @@ export default function Hero() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Mobile borderless background slide with subtle dark scrim for readable contrast */}
+      {/* Mobile/Tablet borderless background slide with contrast veil tuned to the active image */}
       {activeSlide && !isDesktop && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden="true">
           <ResponsiveImage
-            key={`mobile-${activeSlide.id}`}
-            src={activeSlide.image}
+            key={`mobile-${activeSlide.id}-${activeMobileImage}`}
+            src={activeMobileImage}
             alt=""
             ariaHidden
             priority={safeIndex === 0}
             sizes="100vw"
-            className="h-full w-full object-cover object-center transition-opacity duration-200"
+            className={`h-full w-full object-cover transition-opacity duration-200 ${
+              hasLightMobileHero ? 'object-[70%_62%] sm:object-[66%_56%]' : 'object-center'
+            }`}
           />
-          <div
-            className="absolute inset-0 bg-gradient-to-b from-emerald-deep/75 via-emerald-deep/55 to-emerald-deep/80"
-            aria-hidden="true"
-          />
+          {hasLightMobileHero ? (
+            <>
+              <div
+                className="absolute inset-0 bg-gradient-to-b from-ivory/90 via-ivory/40 to-ivory/15"
+                aria-hidden="true"
+              />
+              <div
+                className={`absolute inset-0 ${
+                  isRTL
+                    ? 'bg-gradient-to-l from-ivory/80 via-ivory/35 to-transparent'
+                    : 'bg-gradient-to-r from-ivory/80 via-ivory/35 to-transparent'
+                }`}
+                aria-hidden="true"
+              />
+              <div
+                className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-ivory/95 via-ivory/75 to-transparent sm:h-60"
+                aria-hidden="true"
+              />
+            </>
+          ) : (
+            <div
+              className="absolute inset-0 bg-gradient-to-b from-emerald-deep/75 via-emerald-deep/55 to-emerald-deep/80"
+              aria-hidden="true"
+            />
+          )}
         </div>
       )}
 
@@ -178,30 +207,62 @@ export default function Hero() {
       <div className="container-page relative grid items-center gap-10 pb-12 pt-9 sm:pb-16 sm:pt-12 lg:grid-cols-[0.94fr_1.06fr] lg:gap-10 lg:pb-14 lg:pt-10 xl:grid-cols-[0.92fr_1.08fr] xl:gap-14 xl:pb-16 xl:pt-12">
         <div className="min-w-0 animate-fade-up">
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-ivory/92 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur lg:border-gold/45 lg:bg-white/75">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-ivory/95 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur lg:border-gold/45 lg:bg-white/75">
               <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
               {t('hero.locationBadge')}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/65 px-3 py-1.5 text-[10.5px] font-medium text-ivory/95 backdrop-blur-sm lg:border-hairline lg:bg-white/65 lg:text-stone lg:backdrop-blur-none">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10.5px] font-medium lg:border-hairline lg:bg-white/65 lg:text-stone lg:backdrop-blur-none ${
+                hasLightMobileHero
+                  ? 'border-hairline bg-ivory/85 text-stone backdrop-blur-sm'
+                  : 'border-ivory/25 bg-emerald-deep/65 text-ivory/95 backdrop-blur-sm'
+              }`}
+            >
               <Sparkles className="h-3 w-3 shrink-0 text-gold" aria-hidden="true" />
               {t('hero.since')}
             </span>
           </div>
 
-          <h1 className="mt-5 font-editorial text-[36px] font-medium leading-[1.06] tracking-[-0.015em] text-ivory drop-shadow-[0_2px_10px_rgba(8,42,32,0.45)] min-[390px]:text-[40px] sm:text-[54px] lg:text-[50px] lg:leading-[1.03] lg:text-emerald lg:drop-shadow-none xl:text-[64px]">
+          <h1
+            className={`mt-5 font-editorial text-[36px] font-medium leading-[1.06] tracking-[-0.015em] min-[390px]:text-[40px] sm:text-[54px] lg:text-[50px] lg:leading-[1.03] lg:text-emerald lg:drop-shadow-none xl:text-[64px] ${
+              hasLightMobileHero
+                ? 'text-emerald drop-shadow-none'
+                : 'text-ivory drop-shadow-[0_2px_10px_rgba(8,42,32,0.45)]'
+            }`}
+          >
             {t('hero.titleLine1')}
-            <span className="mt-1 block italic text-gold-soft lg:text-terracotta">{t('hero.titleLine2')}</span>
-            <span className="mt-1 block text-ivory/95 lg:text-ink">{t('hero.titleAccent')}</span>
+            <span
+              className={`mt-1 block italic lg:text-terracotta ${
+                hasLightMobileHero ? 'text-terracotta' : 'text-gold-soft'
+              }`}
+            >
+              {t('hero.titleLine2')}
+            </span>
+            <span
+              className={`mt-1 block lg:text-ink ${
+                hasLightMobileHero ? 'text-ink' : 'text-ivory/95'
+              }`}
+            >
+              {t('hero.titleAccent')}
+            </span>
           </h1>
 
-          <p className="mt-4 max-w-xl text-pretty text-[13px] leading-[1.85] text-ivory/90 sm:mt-5 sm:text-[14.5px] sm:leading-[1.9] lg:text-stone">
+          <p
+            className={`mt-4 max-w-xl text-pretty text-[13px] leading-[1.85] sm:mt-5 sm:max-w-lg sm:text-[14.5px] sm:leading-[1.9] lg:max-w-xl lg:text-stone ${
+              hasLightMobileHero ? 'font-medium text-ink/90' : 'text-ivory/90'
+            }`}
+          >
             {t('hero.subtitle')}
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
             <Link
               to="/shop"
-              className="btn-primary group min-h-[44px] max-lg:bg-gold max-lg:text-emerald-deep max-lg:hover:bg-gold-soft"
+              className={`btn-primary group min-h-[44px] ${
+                hasLightMobileHero
+                  ? ''
+                  : 'max-lg:bg-gold max-lg:text-emerald-deep max-lg:hover:bg-gold-soft'
+              }`}
             >
               {t('common.shopSupplies')}
               <span className="transition-transform duration-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">
@@ -210,31 +271,60 @@ export default function Hero() {
             </Link>
             <Link
               to="/birds"
-              className="btn-outline min-h-[44px] max-lg:border-ivory/50 max-lg:bg-emerald-deep/40 max-lg:text-ivory max-lg:backdrop-blur-sm max-lg:hover:border-ivory max-lg:hover:bg-ivory max-lg:hover:text-emerald-deep"
+              className={`btn-outline min-h-[44px] ${
+                hasLightMobileHero
+                  ? 'max-lg:border-emerald/35 max-lg:bg-ivory/90 max-lg:text-emerald max-lg:backdrop-blur-sm max-lg:hover:bg-emerald max-lg:hover:text-ivory'
+                  : 'max-lg:border-ivory/50 max-lg:bg-emerald-deep/40 max-lg:text-ivory max-lg:backdrop-blur-sm max-lg:hover:border-ivory max-lg:hover:bg-ivory max-lg:hover:text-emerald-deep'
+              }`}
             >
               {t('common.exploreBirds')}
             </Link>
           </div>
 
-          <div className="mt-8 max-w-lg border-t border-ivory/20 pt-5 sm:mt-9 lg:border-hairline">
+          <div
+            className={`mt-8 max-w-lg border-t pt-5 sm:mt-9 lg:border-hairline ${
+              hasLightMobileHero ? 'border-emerald/15' : 'border-ivory/20'
+            }`}
+          >
             <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
               <div className="min-w-0">
                 <dt className="sr-only">{t('hero.statBirds')}</dt>
                 <dd>
-                  <span className="block text-[21px] font-bold leading-none tabular-nums text-gold-soft sm:text-[26px] lg:text-emerald">
+                  <span
+                    className={`block text-[21px] font-bold leading-none tabular-nums sm:text-[26px] lg:text-emerald ${
+                      hasLightMobileHero ? 'text-emerald' : 'text-gold-soft'
+                    }`}
+                  >
                     24
                   </span>
-                  <span className="mt-1.5 block text-[10.5px] leading-snug text-ivory/85 lg:text-stone">
+                  <span
+                    className={`mt-1.5 block text-[10.5px] leading-snug lg:text-stone ${
+                      hasLightMobileHero ? 'font-medium text-ink/80' : 'text-ivory/85'
+                    }`}
+                  >
                     {t('hero.statBirds')}
                   </span>
                 </dd>
               </div>
-              <div className="order-last col-span-2 min-w-0 border-t border-ivory/15 pt-3 sm:order-none sm:col-span-1 sm:border-e sm:border-s sm:border-t-0 sm:border-ivory/20 sm:px-5 sm:pt-0 lg:border-hairline">
+              <div
+                className={`order-last col-span-2 min-w-0 border-t pt-3 sm:order-none sm:col-span-1 sm:border-e sm:border-s sm:border-t-0 sm:px-5 sm:pt-0 lg:border-hairline ${
+                  hasLightMobileHero ? 'border-emerald/15 sm:border-emerald/15' : 'border-ivory/15 sm:border-ivory/20'
+                }`}
+              >
                 <dt className="sr-only">{t('hero.statClients')}</dt>
-                <dd className="text-balance text-[12px] font-semibold leading-relaxed text-gold-soft sm:text-center lg:text-emerald">
+                <dd
+                  className={`text-balance text-[12px] font-semibold leading-relaxed sm:text-center lg:text-emerald ${
+                    hasLightMobileHero ? 'text-emerald' : 'text-gold-soft'
+                  }`}
+                >
                   <span className="sm:hidden">{t('hero.statClients')}</span>
                   <span className="hidden items-center justify-center gap-1.5 text-[18px] font-bold leading-none sm:inline-flex">
-                    <MapPin className="h-5 w-5 shrink-0 text-gold-soft lg:text-gold-ink" aria-hidden="true" />
+                    <MapPin
+                      className={`h-5 w-5 shrink-0 lg:text-gold-ink ${
+                        hasLightMobileHero ? 'text-gold-ink' : 'text-gold-soft'
+                      }`}
+                      aria-hidden="true"
+                    />
                     <span>{L({ en: 'Al Ahsa', ar: 'الأحساء' })}</span>
                   </span>
                 </dd>
@@ -242,10 +332,18 @@ export default function Hero() {
               <div className="min-w-0">
                 <dt className="sr-only">{t('hero.statYears')}</dt>
                 <dd>
-                  <span className="block text-[21px] font-bold leading-none tabular-nums text-gold-soft sm:text-[26px] lg:text-emerald">
+                  <span
+                    className={`block text-[21px] font-bold leading-none tabular-nums sm:text-[26px] lg:text-emerald ${
+                      hasLightMobileHero ? 'text-emerald' : 'text-gold-soft'
+                    }`}
+                  >
                     12
                   </span>
-                  <span className="mt-1.5 block text-[10.5px] leading-snug text-ivory/85 lg:text-stone">
+                  <span
+                    className={`mt-1.5 block text-[10.5px] leading-snug lg:text-stone ${
+                      hasLightMobileHero ? 'font-medium text-ink/80' : 'text-ivory/85'
+                    }`}
+                  >
                     {t('hero.statYears')}
                   </span>
                 </dd>
@@ -366,8 +464,16 @@ export default function Hero() {
         </div>
 
         {hasMultipleSlides && (
-          <div className="flex items-center justify-between gap-3 border-t border-ivory/15 pt-3 lg:hidden">
-            <span className="truncate text-[11px] font-medium text-ivory/90">
+          <div
+            className={`flex items-center justify-between gap-3 border-t pt-3 lg:hidden ${
+              hasLightMobileHero ? 'border-emerald/15' : 'border-ivory/15'
+            }`}
+          >
+            <span
+              className={`truncate text-[11px] font-medium ${
+                hasLightMobileHero ? 'text-emerald' : 'text-ivory/90'
+              }`}
+            >
               {activeSlide ? L(activeSlide.title) : ''}
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -375,20 +481,33 @@ export default function Hero() {
                 type="button"
                 onClick={() => goToSlide(safeIndex - 1)}
                 aria-label={L({ en: 'Previous banner', ar: 'الشريحة السابقة' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
+                className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                  hasLightMobileHero
+                    ? 'border-emerald/25 bg-ivory/85 text-emerald backdrop-blur-sm'
+                    : 'border-ivory/25 bg-emerald-deep/65 text-ivory'
+                }`}
               >
                 <span className="inline-flex rotate-180">
                   <Arrow className="h-3 w-3" />
                 </span>
               </button>
-              <span className="min-w-[28px] text-center text-[10.5px] font-semibold tabular-nums text-gold-soft" aria-live="polite">
+              <span
+                className={`min-w-[36px] text-center text-[10.5px] font-semibold tabular-nums ${
+                  hasLightMobileHero ? 'rounded-full bg-ivory/85 px-2 py-0.5 text-emerald' : 'text-gold-soft'
+                }`}
+                aria-live="polite"
+              >
                 {safeIndex + 1}/{slides.length}
               </span>
               <button
                 type="button"
                 onClick={() => goToSlide(safeIndex + 1)}
                 aria-label={L({ en: 'Next banner', ar: 'الشريحة التالية' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
+                className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                  hasLightMobileHero
+                    ? 'border-emerald/25 bg-ivory/85 text-emerald backdrop-blur-sm'
+                    : 'border-ivory/25 bg-emerald-deep/65 text-ivory'
+                }`}
               >
                 <Arrow className="h-3 w-3" />
               </button>

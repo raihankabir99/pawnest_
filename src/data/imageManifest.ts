@@ -102,6 +102,14 @@ export const imageManifest: Record<string, ImageMeta> = {
       800
     ]
   },
+  "/images/hero-macaw-mobile.jpg": {
+    "width": 896,
+    "height": 1200,
+    "widths": [
+      480,
+      800
+    ]
+  },
   "/images/hero-macaw.jpg": {
     "width": 880,
     "height": 1184,

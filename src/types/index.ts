@@ -395,6 +395,8 @@ export interface HeroSlide {
   title: Bilingual;
   subtitle: Bilingual;
   image: string;
+  /** Optional portrait background used below 1024px; falls back to `image` when omitted. */
+  mobileImage?: string;
   alt: Bilingual;
   ctaLabel: Bilingual;
   ctaHref: string;

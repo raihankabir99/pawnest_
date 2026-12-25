@@ -25,6 +25,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
       ar: 'رمادي أفريقي ومكاو وكوكاتو بمعلومات عناية واضحة وزيارات تعريفية في المعرض.',
     },
     image: '/images/hero-macaw.jpg',
+    mobileImage: '/images/hero-macaw-mobile.jpg',
     alt: {
       en: 'A blue-and-gold macaw on a brass perch in the PawNest studio',
       ar: 'مكاو أزرق وذهبي على مجثم نحاسي في استوديو PawNest',
@@ -228,14 +229,20 @@ export function mergeWithDefaults(raw: Partial<StorefrontConfig> | null | undefi
 
   const slides = Array.isArray(raw.heroCarousel?.slides)
     ? raw.heroCarousel.slides
-        .map((slide, index) => ({
-          ...DEFAULT_HERO_SLIDES[index % DEFAULT_HERO_SLIDES.length],
-          ...slide,
-          order: typeof slide.order === 'number' ? slide.order : index + 1,
-          visible: slide.visible !== false,
-        }))
+        .map((slide, index) => {
+          const { mobileImage: _defaultMobile, ...fallbackRest } =
+            DEFAULT_HERO_SLIDES.find((item) => item.id === slide.id) ??
+            DEFAULT_HERO_SLIDES[index % DEFAULT_HERO_SLIDES.length];
+          return {
+            ...fallbackRest,
+            ...slide,
+            ...(typeof slide.mobileImage === 'string' ? { mobileImage: slide.mobileImage } : {}),
+            order: typeof slide.order === 'number' ? slide.order : index + 1,
+            visible: slide.visible !== false,
+          };
+        })
         .sort((a, b) => a.order - b.order)
-    : DEFAULT_HERO_SLIDES;
+    : DEFAULT_STOREFRONT_CONFIG.heroCarousel.slides;
 
   const shopCategories = Array.isArray(raw.shopCategories)
     ? raw.shopCategories

@@ -534,11 +534,35 @@ export default function StorefrontControls() {
           {slides.map((slide, index) => (
             <div key={slide.id} className="grid gap-3 p-4 lg:grid-cols-[120px_1fr]">
               <div className="space-y-2">
-                <img
-                  src={slide.image}
-                  alt={slide.title.en}
-                  className="h-24 w-full rounded-xl border border-hairline object-cover"
-                />
+                <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+                  <div>
+                    <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-stone">
+                      {L({ en: 'Desktop', ar: 'سطح المكتب' })}
+                    </p>
+                    <img
+                      src={slide.image}
+                      alt={slide.title.en}
+                      className="h-20 w-full rounded-xl border border-hairline object-cover"
+                    />
+                  </div>
+                  <div>
+                    <p className="mb-1 flex items-center justify-between gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-stone">
+                      <span>{L({ en: 'Mobile', ar: 'الجوال' })}</span>
+                      {!(slide.mobileImage ?? '').trim() && (
+                        <span className="rounded bg-sand px-1 py-0.5 text-[8.5px] font-semibold tracking-normal text-gold-ink">
+                          {L({ en: 'Fallback', ar: 'احتياطي' })}
+                        </span>
+                      )}
+                    </p>
+                    <img
+                      src={(slide.mobileImage ?? '').trim() || slide.image}
+                      alt={`${slide.title.en} — mobile preview`}
+                      className={`h-24 w-full rounded-xl border object-cover ${
+                        (slide.mobileImage ?? '').trim() ? 'border-emerald/35' : 'border-dashed border-hairline opacity-85'
+                      }`}
+                    />
+                  </div>
+                </div>
                 <div className="flex items-center justify-between gap-2 text-[10.5px]">
                   <label className="flex cursor-pointer items-center gap-1 font-medium text-ink">
                     <input
@@ -599,9 +623,9 @@ export default function StorefrontControls() {
                     className="input-field !py-1.5 text-[11.5px]"
                   />
                 </label>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 grid gap-4 md:grid-cols-2">
                   <AdminImageUpload
-                    label={L({ en: 'Hero slide image', ar: 'صورة شريحة الواجهة' })}
+                    label={L({ en: 'Desktop / default hero image', ar: 'صورة الواجهة الافتراضية / سطح المكتب' })}
                     value={slide.image}
                     onChange={(url) => updateSlide(index, { image: url })}
                     folder="storefront/hero"
@@ -609,10 +633,34 @@ export default function StorefrontControls() {
                     disabled={saving}
                     onBusyChange={(busy) => setSlideUploading(slide.id, busy)}
                     hint={L({
-                      en: 'Shown in the homepage hero carousel.',
-                      ar: 'تظهر في واجهة الصفحة الرئيسية.',
+                      en: 'Shown on desktop (>= 1024px) and as the mobile fallback.',
+                      ar: 'تظهر على سطح المكتب (≥ 1024px) وكصورة احتياطية للجوال.',
                     })}
                   />
+                  <div className="space-y-1.5">
+                    <AdminImageUpload
+                      label={L({ en: 'Mobile / tablet hero image (optional)', ar: 'صورة الواجهة للجوال والأجهزة اللوحية (اختياري)' })}
+                      value={slide.mobileImage ?? ''}
+                      onChange={(url) => updateSlide(index, { mobileImage: url })}
+                      folder="storefront/hero"
+                      alt={`${slide.alt.en || slide.title.en} (mobile)`}
+                      disabled={saving}
+                      previewClassName="h-36 w-[112px]"
+                      onBusyChange={(busy) => setSlideUploading(`${slide.id}-mobile`, busy)}
+                      hint={L({
+                        en: 'Portrait 3:4 recommended for viewports below 1024px.',
+                        ar: 'يُفضّل قياس عمودي 3:4 للشاشات الأصغر من 1024px.',
+                      })}
+                    />
+                    {!(slide.mobileImage ?? '').trim() && (
+                      <p className="rounded-lg border border-gold/35 bg-gold/10 px-2.5 py-1.5 text-[10px] leading-snug text-gold-ink">
+                        {L({
+                          en: 'No separate mobile image — currently falling back to the desktop/default image.',
+                          ar: 'لا توجد صورة مخصصة للجوال — تُستخدم حاليًا الصورة الافتراضية / سطح المكتب.',
+                        })}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <label className="block">
                   <span className="field-label">{L({ en: 'Alt text (EN)', ar: 'النص البديل (بالإنجليزية)' })}</span>
