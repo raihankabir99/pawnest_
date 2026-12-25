@@ -365,7 +365,7 @@ export default function BotView() {
                           {L({ en: 'Keywords', ar: 'الكلمات المفتاحية' })}: {entry.keywords.join(' · ') || L({ en: 'none', ar: 'لا شيء' })}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-col-reverse gap-1.5 sm:flex-row sm:items-center sm:gap-1.5">
                         <button
                           type="button"
                           onClick={() => toggleBotEntry(entry.id)}
@@ -723,7 +723,7 @@ export default function BotView() {
                   <button
                     type="button"
                     onClick={() => openFromMiss(group.query, group.path, group.key)}
-                    className="btn-outline px-3 py-1.5 text-[10.5px]"
+                    className="btn-outline shrink-0 px-3 py-1.5 text-[10.5px]"
                   >
                     <Plus className="h-3 w-3" aria-hidden="true" />{' '}
                     {L({ en: 'Turn into answer', ar: 'تحويل إلى رد' })}
