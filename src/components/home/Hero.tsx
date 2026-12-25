@@ -24,6 +24,9 @@ export default function Hero() {
   const [tabVisible, setTabVisible] = useState(() =>
     typeof document === 'undefined' ? true : document.visibilityState === 'visible',
   );
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
+  );
 
   const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
   const activeSlide = slides[safeIndex];
@@ -67,15 +70,20 @@ export default function Hero() {
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const desktopMedia = window.matchMedia('(min-width: 1024px)');
     const onMotionChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    const onDesktopChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
     const onVisibilityChange = () => setTabVisible(document.visibilityState === 'visible');
 
     setReducedMotion(media.matches);
+    setIsDesktop(desktopMedia.matches);
     media.addEventListener('change', onMotionChange);
+    desktopMedia.addEventListener('change', onDesktopChange);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       media.removeEventListener('change', onMotionChange);
+      desktopMedia.removeEventListener('change', onDesktopChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
@@ -101,16 +109,16 @@ export default function Hero() {
       onTouchEnd={handleTouchEnd}
     >
       {/* Mobile borderless background slide with subtle dark scrim for readable contrast */}
-      {activeSlide && (
+      {activeSlide && !isDesktop && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden="true">
           <ResponsiveImage
             key={`mobile-${activeSlide.id}`}
             src={activeSlide.image}
             alt=""
             ariaHidden
-            priority
+            priority={safeIndex === 0}
             sizes="100vw"
-            className="h-full w-full object-cover object-center transition-opacity duration-500"
+            className="h-full w-full object-cover object-center transition-opacity duration-200"
           />
           <div
             className="absolute inset-0 bg-gradient-to-b from-emerald-deep/75 via-emerald-deep/55 to-emerald-deep/80"
@@ -227,14 +235,14 @@ export default function Hero() {
         >
           <div className="relative overflow-hidden rounded-t-[230px] rounded-b-[26px] border border-hairline bg-sand shadow-card">
             <div className="aspect-[4/5]">
-              {activeSlide && (
+              {activeSlide && isDesktop && (
                 <ResponsiveImage
                   key={activeSlide.id}
                   src={activeSlide.image}
                   alt={L(activeSlide.alt)}
-                  priority
-                  sizes="620px"
-                  className="h-full w-full object-cover transition-opacity duration-500"
+                  priority={safeIndex === 0}
+                  sizes="(min-width: 1280px) 580px, 46vw"
+                  className="h-full w-full object-cover transition-opacity duration-200"
                 />
               )}
             </div>

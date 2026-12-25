@@ -4,6 +4,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { categories } from '../../data/categories';
 import Arrow from '../ui/Arrow';
 import ResponsiveCarousel from '../ui/ResponsiveCarousel';
+import ResponsiveImage from '../ui/ResponsiveImage';
 import SectionHeading from '../ui/SectionHeading';
 
 const CATEGORY_EDITORIAL: Record<
@@ -100,12 +101,12 @@ export default function CategoryBento() {
               to={href}
               className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-[22px] border border-hairline bg-emerald-deep sm:aspect-[4/4.3]"
             >
-              <img
+              <ResponsiveImage
                 src={image}
                 alt={t(labelKey)}
-                loading="lazy"
-                decoding="async"
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1100ms] ease-out group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                priority={false}
+                sizes="(min-width: 1024px) 24vw, (min-width: 640px) 46vw, 66vw"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
               />
               <div
                 className="absolute inset-0"
@@ -127,7 +128,7 @@ export default function CategoryBento() {
                 </p>
                 <span className="mt-3 inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-gold-soft">
                   {t('categories.exploreSection')}
-                  <Arrow className="h-3 w-3 transition-transform duration-300 group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
+                  <Arrow className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
                 </span>
               </div>
             </Link>

@@ -102,14 +102,13 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
 ];
 
 const DEFAULT_GALLERY_HERO_IMAGES: GalleryHeroImage[] = [
-  ['canary', 'Canary', 'كناري', '/gallery-hero/canary.jpg'],
-  ['macaw', 'Macaw', 'مكاو', '/gallery-hero/macaw.jpg'],
-  ['african-grey', 'African Grey', 'الببغاء الرمادي الأفريقي', '/gallery-hero/african-grey.jpg'],
-  ['conure', 'Conure', 'كونيور', '/gallery-hero/conure.jpg'],
-  ['indian-ringneck', 'Indian Ringneck', 'الدرة الهندية', '/gallery-hero/indian-ringneck.jpg'],
-  ['cockatiel', 'Cockatiel', 'كوكاتيل', '/gallery-hero/cockatiel.jpg'],
-  ['budgie', 'Budgie', 'بادجي', '/gallery-hero/budgie.jpg'],
-  ['zebra-finch', 'Zebra Finch', 'زيبرا فينش', '/gallery-hero/zebra-finch.jpg'],
+  ['macaw', 'Scarlet Macaw', 'مكاو سكارليت', '/images/hero-macaw.jpg'],
+  ['african-grey', 'African Grey', 'الببغاء الرمادي الأفريقي', '/images/bird-grey.jpg'],
+  ['sun-conure', 'Sun Conure', 'كونيور الشمس', '/images/bird-conure.jpg'],
+  ['umbrella-cockatoo', 'Umbrella Cockatoo', 'كوكاتو المظلة', '/images/bird-cockatoo.jpg'],
+  ['blue-fronted-amazon', 'Blue-Fronted Amazon', 'أمازون أزرق الجبهة', '/images/bird-amazon.jpg'],
+  ['cockatiel', 'Cockatiel', 'كوكاتيل', '/images/bird-cockatiel.jpg'],
+  ['senegal-parrot', 'Senegal Parrot', 'ببغاء السنغال', '/images/bird-senegal.jpg'],
 ].map(([id, en, ar, image], index) => ({
   id,
   image,

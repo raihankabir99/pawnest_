@@ -74,7 +74,7 @@ function ProductCard({ product }: { product: Product }) {
   return (
     <article
       data-mascot-hover="true"
-      className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-300 hover:-translate-y-0.5 hover:border-gold/45 hover:shadow-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-gold/45 hover:shadow-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <div className="relative aspect-[3/4] overflow-hidden bg-sand sm:aspect-[4/5]">
         <Link
@@ -86,14 +86,14 @@ function ProductCard({ product }: { product: Product }) {
             src={product.images[0]}
             alt={productName}
             sizes="(min-width: 1280px) 300px, (min-width: 640px) 45vw, 46vw"
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           {secondaryImage && (
             <ResponsiveImage
               src={secondaryImage}
               alt=""
               sizes="(min-width: 1280px) 300px, (min-width: 640px) 45vw, 46vw"
-              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 motion-reduce:transition-none"
+              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none"
             />
           )}
         </Link>

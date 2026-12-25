@@ -7,6 +7,7 @@ import { useLocale } from '../context/LocaleContext';
 import { useDocumentMeta } from '../lib/meta';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import GalleryPageFlipHero from '../components/gallery/GalleryPageFlipHero';
+import GalleryBotanicalAccents from '../components/gallery/GalleryBotanicalAccents';
 
 const PAGE_TITLE: Bilingual = {
   en: 'PawNest Our Gallery | Explore Our Collection',
@@ -80,7 +81,7 @@ function GalleryTile({ item, priority }: { item: GalleryItem; priority: boolean 
       to={`/product/${product.id}`}
       aria-label={name}
       data-mascot-hover="true"
-      className="group relative block aspect-[4/5] overflow-hidden rounded-[22px] border border-hairline bg-sand transition duration-500 hover:border-gold/45 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 motion-reduce:transition-none"
+      className="group relative block aspect-[4/5] overflow-hidden rounded-[22px] border border-hairline bg-sand transition-[border-color,box-shadow] duration-200 hover:border-gold/45 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 motion-reduce:transition-none"
     >
       {failed ? (
         <span className="flex h-full w-full items-center justify-center bg-sand text-gold-ink/70">
@@ -92,8 +93,8 @@ function GalleryTile({ item, priority }: { item: GalleryItem; priority: boolean 
           alt=""
           ariaHidden
           priority={priority}
-          sizes="(min-width: 1280px) 300px, (min-width: 768px) 30vw, 46vw"
-          className="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.05] group-focus-visible:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100"
+          sizes="(min-width: 1280px) 24vw, (min-width: 768px) 32vw, 48vw"
+          className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.05] group-focus-visible:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100"
           onError={() => setFailed(true)}
         />
       )}
@@ -101,7 +102,7 @@ function GalleryTile({ item, priority }: { item: GalleryItem; priority: boolean 
       {/* Quiet wash and a centered Eye cue; no text sits on the photograph. */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-emerald-deep/25 opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+        className="pointer-events-none absolute inset-0 bg-emerald-deep/25 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
       />
       <span
         aria-hidden="true"
@@ -109,7 +110,7 @@ function GalleryTile({ item, priority }: { item: GalleryItem; priority: boolean 
       >
         <span
           aria-hidden="true"
-          className="flex h-11 w-11 scale-95 items-center justify-center rounded-full border border-ivory/50 bg-ivory/95 text-emerald opacity-0 shadow-[0_18px_40px_-20px_rgba(8,42,32,0.65)] transition duration-300 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100 motion-reduce:transition-none"
+          className="flex h-11 w-11 scale-95 items-center justify-center rounded-full border border-ivory/50 bg-ivory/95 text-emerald opacity-0 shadow-[0_18px_40px_-20px_rgba(8,42,32,0.65)] transition-[transform,opacity] duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100 motion-reduce:transition-none"
         >
           <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
         </span>
@@ -162,10 +163,11 @@ export default function Gallery() {
   return (
     <section aria-label={L(GALLERY_LABEL)}>
       <GalleryPageFlipHero />
-      <div className="bg-ivory pb-16 pt-7 sm:pb-20 sm:pt-10">
-        <div className="container-page">
+      <div className="relative overflow-hidden bg-ivory pb-6 pt-4 sm:pb-8 sm:pt-5 lg:pb-10 lg:pt-6">
+        <GalleryBotanicalAccents variant="grid" />
+        <div className="container-page relative z-[1]">
         {items.length === 0 ? (
-          <div className="mx-auto max-w-md rounded-[22px] border border-hairline bg-white px-6 py-12 text-center">
+          <div className="mx-auto max-w-md rounded-[22px] border border-hairline bg-white px-6 py-8 text-center sm:py-10">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-sand text-gold-ink/70">
               <ImageOff className="h-5 w-5" aria-hidden="true" />
             </span>
@@ -180,9 +182,9 @@ export default function Gallery() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
-            {items.map((item, index) => (
-              <GalleryTile key={`${item.product.id}-${item.image}`} item={item} priority={index < 2} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            {items.map((item) => (
+              <GalleryTile key={`${item.product.id}-${item.image}`} item={item} priority={false} />
             ))}
           </div>
         )}
