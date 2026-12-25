@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
 
 function useReducedMotion(): boolean {
@@ -45,9 +45,34 @@ export default function GalleryPageFlipHero() {
   const current = images[index] ?? images[0];
   const next = images[(index + 1) % images.length];
   const previous = images[(index - 1 + images.length) % images.length];
+  const tunnelImages = images
+    .map((image, imageIndex) => ({ image, depth: (imageIndex - index + images.length) % images.length }))
+    .filter(({ depth }) => depth > 0 && depth <= 6)
+    .map(({ image, depth }) => {
+      const side = depth % 2 === 0 ? 1 : -1;
+      return {
+        image,
+        depth,
+        style: {
+          '--tunnel-x': `${side * (190 + depth * 34)}px`,
+          '--tunnel-y': `${(depth % 3 - 1) * 34}px`,
+          '--tunnel-z': `${-depth * 105}px`,
+          '--tunnel-scale': `${Math.max(0.48, 1 - depth * 0.085)}`,
+          '--tunnel-opacity': `${Math.max(0.16, 0.7 - depth * 0.085)}`,
+          '--tunnel-rotate': `${side * (depth % 3 === 0 ? 5 : 9)}deg`,
+        } as CSSProperties,
+      };
+    });
 
   return (
     <section className={`gallery-page-flip-hero ${flipping ? 'is-flipping' : ''}`} aria-label="PawNest bird gallery hero">
+      <div className="gallery-page-flip-tunnel" aria-hidden="true">
+        {tunnelImages.map(({ image, depth, style }) => (
+          <div key={`${image.id}-${depth}`} className="gallery-page-flip-tunnel-card" style={style}>
+            <img src={image.image} alt="" />
+          </div>
+        ))}
+      </div>
       <div className="gallery-page-flip-orbit gallery-page-flip-orbit-left" aria-hidden="true">
         <img src={previous.image} alt="" />
       </div>
