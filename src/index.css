@@ -1169,7 +1169,7 @@ input[type='range'].range-gold::-moz-range-thumb {
 
 .gallery-page-flip-hero {
   position: relative;
-  display: grid;
+  display: none;
   min-height: min(82svh, 820px);
   place-items: center;
   overflow: hidden;
@@ -1204,6 +1204,7 @@ input[type='range'].range-gold::-moz-range-thumb {
 @keyframes gallery-page-turn { 0% { transform:rotateY(0deg); } 100% { transform:rotateY(-180deg); } }
 @media (max-width:767px) {
   .gallery-page-flip-hero {
+    display: grid;
     min-height: calc(100svh - 3.5rem);
     padding: max(1rem, env(safe-area-inset-top)) .25rem max(2.8rem, env(safe-area-inset-bottom));
     background:
