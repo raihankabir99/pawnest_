@@ -45,30 +45,37 @@ export default function GalleryPageFlipHero() {
   const current = images[index] ?? images[0];
   const next = images[(index + 1) % images.length];
   const previous = images[(index - 1 + images.length) % images.length];
-  const tunnelImages = images
-    .map((image, imageIndex) => ({ image, depth: (imageIndex - index + images.length) % images.length }))
-    .filter(({ depth }) => depth > 0 && depth <= 6)
-    .map(({ image, depth }) => {
-      const side = depth % 2 === 0 ? 1 : -1;
+  const stackImages = images
+    .map((image, imageIndex) => {
+      const forward = (imageIndex - index + images.length) % images.length;
+      const signedDistance = forward <= images.length / 2 ? forward : forward - images.length;
+      return { image, signedDistance };
+    })
+    .filter(({ signedDistance }) => Math.abs(signedDistance) <= 3)
+    .map(({ image, signedDistance }) => {
+      const distance = Math.abs(signedDistance);
+      const side = signedDistance === 0 ? 0 : signedDistance > 0 ? 1 : -1;
+      const x = signedDistance === 0 ? 0 : side * (distance === 1 ? 250 : distance === 2 ? 390 : 500);
       return {
         image,
-        depth,
+        distance,
         style: {
-          '--tunnel-x': `${side * (190 + depth * 34)}px`,
-          '--tunnel-y': `${(depth % 3 - 1) * 34}px`,
-          '--tunnel-z': `${-depth * 105}px`,
-          '--tunnel-scale': `${Math.max(0.48, 1 - depth * 0.085)}`,
-          '--tunnel-opacity': `${Math.max(0.16, 0.7 - depth * 0.085)}`,
-          '--tunnel-rotate': `${side * (depth % 3 === 0 ? 5 : 9)}deg`,
+          '--stack-x': `${x}px`,
+          '--stack-y': `${signedDistance === 0 ? 0 : side > 0 ? -18 * distance : 24 * distance}px`,
+          '--stack-z': `${-distance * 130}px`,
+          '--stack-scale': `${[1, .78, .6, .46][distance]}`,
+          '--stack-opacity': `${[1, .86, .58, .3][distance]}`,
+          '--stack-rotate': `${side * [0, 6, 10, 14][distance]}deg`,
+          '--stack-blur': `${[0, .5, 1.5, 3][distance]}px`,
         } as CSSProperties,
       };
     });
 
   return (
     <section className={`gallery-page-flip-hero ${flipping ? 'is-flipping' : ''}`} aria-label="PawNest bird gallery hero">
-      <div className="gallery-page-flip-tunnel" aria-hidden="true">
-        {tunnelImages.map(({ image, depth, style }) => (
-          <div key={`${image.id}-${depth}`} className="gallery-page-flip-tunnel-card" style={style}>
+      <div className="gallery-page-flip-stack" aria-live="polite">
+        {stackImages.map(({ image, distance, style }) => (
+          <div key={`${image.id}-${distance}`} className="gallery-page-flip-stack-card" style={style}>
             <img src={image.image} alt="" />
           </div>
         ))}
