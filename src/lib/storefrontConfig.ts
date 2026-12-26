@@ -9,6 +9,7 @@ import type {
   StorefrontConfig,
 } from '../types';
 import { STORAGE_KEYS, driver } from './persistence';
+import { dedupeValidMobileImages, sanitizeMobileImageMeta } from './mobileHeroImages.mjs';
 import { normaliseBundleIncludes } from './promotions';
 import { supabase } from './supabase';
 
@@ -26,6 +27,13 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     },
     image: '/images/hero-macaw.jpg',
     mobileImage: '/images/hero-macaw-mobile.jpg',
+    mobileImages: [
+      '/images/hero-macaw-mobile.jpg',
+      '/images/hero-cockatoo-mobile.jpg',
+      '/images/hero-scarlet-macaw-palm-mobile.jpg',
+      '/images/hero-blue-gold-macaw-mobile.jpg',
+      '/images/hero-cockatoo-palm-mobile.jpg',
+    ],
     alt: {
       en: 'A blue-and-gold macaw on a brass perch in the PawNest studio',
       ar: 'مكاو أزرق وذهبي على مجثم نحاسي في استوديو PawNest',
@@ -48,6 +56,15 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     },
     image: '/images/hero-aquarium.jpg',
     mobileImage: '/images/hero-aquarium-mobile.jpg',
+    mobileImages: [
+      '/images/hero-aquarium-mobile.jpg',
+      '/images/hero-aquarium-fish-mobile.jpg',
+      '/images/hero-aquarium-coral-mobile.jpg',
+      '/images/hero-aquarium-discus-mobile.jpg',
+    ],
+    mobileImageMeta: {
+      '/images/hero-aquarium-coral-mobile.jpg': { tone: 'dark' },
+    },
     alt: {
       en: 'Rimless planted freshwater aquarium on an oak and brass cabinet in a sunlit salon',
       ar: 'حوض أسماك مزروع بزجاج صافٍ على خزانة بلوط ونحاس في صالون مضيء',
@@ -70,6 +87,10 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     },
     image: '/images/hero-tortoise.jpg',
     mobileImage: '/images/hero-tortoise-mobile.jpg',
+    mobileImages: [
+      '/images/hero-tortoise-mobile.jpg',
+      '/images/hero-tortoise-palm-mobile.jpg',
+    ],
     alt: {
       en: 'Greek tortoise resting inside a glass and solid oak sunlit terrarium with sandstone',
       ar: 'سلحفاة داخل حوض زجاج وبلوط صلب مع حجر رملي مضاء بالشمس',
@@ -92,6 +113,10 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     },
     image: '/images/hero-accessories.jpg',
     mobileImage: '/images/hero-accessories-mobile.jpg',
+    mobileImages: [
+      '/images/hero-accessories-mobile.jpg',
+      '/images/hero-accessories-perch-mobile.jpg',
+    ],
     alt: {
       en: 'Curated brass perches, ceramic bowls, olive wood blocks, and palm rope accessories',
       ar: 'مجاثم نحاسية وأطباق سيراميك وقطع خشب زيتون وحبال نخيل مختارة',
@@ -233,13 +258,28 @@ export function mergeWithDefaults(raw: Partial<StorefrontConfig> | null | undefi
   const slides = Array.isArray(raw.heroCarousel?.slides)
     ? raw.heroCarousel.slides
         .map((slide, index) => {
-          const { mobileImage: _defaultMobile, ...fallbackRest } =
+          const {
+            mobileImage: _defaultMobile,
+            mobileImages: _defaultMobileImages,
+            mobileImageMeta: _defaultMobileMeta,
+            ...fallbackRest
+          } =
             DEFAULT_HERO_SLIDES.find((item) => item.id === slide.id) ??
             DEFAULT_HERO_SLIDES[index % DEFAULT_HERO_SLIDES.length];
+          const hasExplicitMobileImages = Array.isArray(slide.mobileImages);
+          const cleanedMobileImages = hasExplicitMobileImages
+            ? dedupeValidMobileImages(slide.mobileImages)
+            : undefined;
+          const cleanedMeta =
+            slide.mobileImageMeta && typeof slide.mobileImageMeta === 'object'
+              ? sanitizeMobileImageMeta(slide.mobileImageMeta)
+              : undefined;
           return {
             ...fallbackRest,
             ...slide,
             ...(typeof slide.mobileImage === 'string' ? { mobileImage: slide.mobileImage } : {}),
+            ...(hasExplicitMobileImages ? { mobileImages: cleanedMobileImages } : {}),
+            ...(cleanedMeta && Object.keys(cleanedMeta).length > 0 ? { mobileImageMeta: cleanedMeta } : {}),
             order: typeof slide.order === 'number' ? slide.order : index + 1,
             visible: slide.visible !== false,
           };

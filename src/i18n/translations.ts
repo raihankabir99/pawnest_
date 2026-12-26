@@ -113,6 +113,9 @@ const dict: Record<string, Leaf> = {
     subtitle: {
       en: 'Health-documented rare parrots, architectural habitats built like furniture, and gourmet nutrition prepared with care — from the heart of the Al Hofuf oasis.',
     },
+    mobileSubtitle: {
+      en: 'Documented rare parrots, furniture-grade habitats, and gourmet nutrition — curated in Al\u00A0Hofuf.',
+    },
     locationBadge: { en: 'Al Hofuf · Al Ahsa' },
     specTitle: { en: 'Quick spec' },
     specBird: { en: 'African Grey · Congo' },

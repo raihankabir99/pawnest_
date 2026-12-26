@@ -388,6 +388,22 @@ export interface ProductQuestion {
   createdAt: string;
 }
 
+export type MobileHeroTone = 'light' | 'dark';
+
+export type MobileHeroFocalPreset =
+  | 'center'
+  | 'lower-right'
+  | 'lower-left'
+  | 'lower-center'
+  | 'upper-center'
+  | 'subject-right'
+  | 'subject-left';
+
+export interface MobileHeroImageMeta {
+  tone?: MobileHeroTone;
+  focal?: MobileHeroFocalPreset;
+}
+
 export interface HeroSlide {
   id: string;
   speciesKey: 'birds' | 'aquarium-fish' | 'tortoises' | 'accessories';
@@ -397,6 +413,10 @@ export interface HeroSlide {
   image: string;
   /** Optional portrait background used below 1024px; falls back to `image` when omitted. */
   mobileImage?: string;
+  /** Optional ordered portrait gallery used below 1024px; first valid entry is primary. */
+  mobileImages?: string[];
+  /** Optional per-image overlay tone and focal position overrides keyed by image URL/path. */
+  mobileImageMeta?: Record<string, MobileHeroImageMeta>;
   alt: Bilingual;
   ctaLabel: Bilingual;
   ctaHref: string;

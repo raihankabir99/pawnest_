@@ -24,6 +24,8 @@ import AdminImageUpload from './AdminImageUpload';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
 import { localizeCause, localizeError } from './adminMessages';
 import GalleryHeroControls from './GalleryHeroControls';
+import MobileHeroImagesEditor from './MobileHeroImagesEditor';
+import { resolveSlideMobileFrames } from '../../lib/mobileHeroImages.mjs';
 
 function toLocalDateTimeInput(iso?: string | null): string {
   if (!iso) return '';
@@ -548,17 +550,25 @@ export default function StorefrontControls() {
                   <div>
                     <p className="mb-1 flex items-center justify-between gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-stone">
                       <span>{L({ en: 'Mobile', ar: 'الجوال' })}</span>
-                      {!(slide.mobileImage ?? '').trim() && (
+                      {resolveSlideMobileFrames(slide)[0] &&
+                      resolveSlideMobileFrames(slide)[0] !== slide.image ? (
+                        <span className="rounded bg-emerald-mist px-1 py-0.5 text-[8.5px] font-semibold tracking-normal text-emerald">
+                          {resolveSlideMobileFrames(slide).length}
+                        </span>
+                      ) : (
                         <span className="rounded bg-sand px-1 py-0.5 text-[8.5px] font-semibold tracking-normal text-gold-ink">
                           {L({ en: 'Fallback', ar: 'احتياطي' })}
                         </span>
                       )}
                     </p>
                     <img
-                      src={(slide.mobileImage ?? '').trim() || slide.image}
+                      src={resolveSlideMobileFrames(slide)[0] || slide.image}
                       alt={`${slide.title.en} — mobile preview`}
                       className={`h-24 w-full rounded-xl border object-cover ${
-                        (slide.mobileImage ?? '').trim() ? 'border-emerald/35' : 'border-dashed border-hairline opacity-85'
+                        resolveSlideMobileFrames(slide)[0] &&
+                        resolveSlideMobileFrames(slide)[0] !== slide.image
+                          ? 'border-emerald/35'
+                          : 'border-dashed border-hairline opacity-85'
                       }`}
                     />
                   </div>
@@ -623,7 +633,7 @@ export default function StorefrontControls() {
                     className="input-field !py-1.5 text-[11.5px]"
                   />
                 </label>
-                <div className="sm:col-span-2 grid gap-4 md:grid-cols-2">
+                <div className="sm:col-span-2 space-y-3">
                   <AdminImageUpload
                     label={L({ en: 'Desktop / default hero image', ar: 'صورة الواجهة الافتراضية / سطح المكتب' })}
                     value={slide.image}
@@ -637,30 +647,12 @@ export default function StorefrontControls() {
                       ar: 'تظهر على سطح المكتب (≥ 1024px) وكصورة احتياطية للجوال.',
                     })}
                   />
-                  <div className="space-y-1.5">
-                    <AdminImageUpload
-                      label={L({ en: 'Mobile / tablet hero image (optional)', ar: 'صورة الواجهة للجوال والأجهزة اللوحية (اختياري)' })}
-                      value={slide.mobileImage ?? ''}
-                      onChange={(url) => updateSlide(index, { mobileImage: url })}
-                      folder="storefront/hero"
-                      alt={`${slide.alt.en || slide.title.en} (mobile)`}
-                      disabled={saving}
-                      previewClassName="h-36 w-[112px]"
-                      onBusyChange={(busy) => setSlideUploading(`${slide.id}-mobile`, busy)}
-                      hint={L({
-                        en: 'Portrait 3:4 recommended for viewports below 1024px.',
-                        ar: 'يُفضّل قياس عمودي 3:4 للشاشات الأصغر من 1024px.',
-                      })}
-                    />
-                    {!(slide.mobileImage ?? '').trim() && (
-                      <p className="rounded-lg border border-gold/35 bg-gold/10 px-2.5 py-1.5 text-[10px] leading-snug text-gold-ink">
-                        {L({
-                          en: 'No separate mobile image — currently falling back to the desktop/default image.',
-                          ar: 'لا توجد صورة مخصصة للجوال — تُستخدم حاليًا الصورة الافتراضية / سطح المكتب.',
-                        })}
-                      </p>
-                    )}
-                  </div>
+                  <MobileHeroImagesEditor
+                    slide={slide}
+                    disabled={saving}
+                    onChange={(patch) => updateSlide(index, patch)}
+                    onBusyChange={setSlideUploading}
+                  />
                 </div>
                 <label className="block">
                   <span className="field-label">{L({ en: 'Alt text (EN)', ar: 'النص البديل (بالإنجليزية)' })}</span>

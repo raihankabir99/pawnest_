@@ -94,12 +94,40 @@ export const imageManifest: Record<string, ImageMeta> = {
       800
     ]
   },
+  "/images/hero-accessories-perch-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
+    ]
+  },
   "/images/hero-accessories.jpg": {
     "width": 896,
     "height": 1200,
     "widths": [
       480,
       800
+    ]
+  },
+  "/images/hero-aquarium-coral-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
+    ]
+  },
+  "/images/hero-aquarium-discus-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
+    ]
+  },
+  "/images/hero-aquarium-fish-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
     ]
   },
   "/images/hero-aquarium-mobile.jpg": {
@@ -118,12 +146,26 @@ export const imageManifest: Record<string, ImageMeta> = {
       800
     ]
   },
+  "/images/hero-blue-gold-macaw-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
+    ]
+  },
   "/images/hero-cockatoo-mobile.jpg": {
     "width": 1080,
     "height": 1999,
     "widths": [
       480,
       800
+    ]
+  },
+  "/images/hero-cockatoo-palm-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
     ]
   },
   "/images/hero-macaw-mobile.jpg": {
@@ -142,12 +184,26 @@ export const imageManifest: Record<string, ImageMeta> = {
       800
     ]
   },
+  "/images/hero-scarlet-macaw-palm-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
+    ]
+  },
   "/images/hero-tortoise-mobile.jpg": {
     "width": 1080,
     "height": 1999,
     "widths": [
       480,
       800
+    ]
+  },
+  "/images/hero-tortoise-palm-mobile.jpg": {
+    "width": 768,
+    "height": 1376,
+    "widths": [
+      480
     ]
   },
   "/images/hero-tortoise.jpg": {

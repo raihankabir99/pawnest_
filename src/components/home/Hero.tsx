@@ -7,44 +7,19 @@ import { useStorefrontConfig } from '../../lib/storefrontConfig';
 import { categoryLabels, productById } from '../../data/products';
 import Arrow from '../ui/Arrow';
 import ResponsiveImage from '../ui/ResponsiveImage';
+import {
+  getMobileFallbackCandidates,
+  isValidHeroImageSrc,
+  resolveMobileImageObjectClass,
+  resolveMobileImageTone,
+  resolveMobileLightScrimClass,
+  resolveSlideMobileFrames,
+} from '../../lib/mobileHeroImages.mjs';
 import HeroBotanicalLeaves from './HeroBotanicalLeaves';
 
 const DEFAULT_HERO_BIRD_IMAGE = '/images/hero-macaw.jpg';
-/** Dedicated portrait backgrounds below 1024px. Any of these gets the light
- * ivory layout; other images keep the dark emerald veil. */
-const MOBILE_HERO_LIGHT_IMAGES = new Set<string>([
-  '/images/hero-macaw-mobile.jpg',
-  '/images/hero-cockatoo-mobile.jpg',
-  '/images/hero-aquarium-mobile.jpg',
-  '/images/hero-tortoise-mobile.jpg',
-  '/images/hero-accessories-mobile.jpg',
-]);
-
-/** Focal point tuned per portrait so the subject clears the copy and stats. */
-const MOBILE_HERO_OBJECT_CLASS: Record<string, string> = {
-  '/images/hero-macaw-mobile.jpg': 'object-[50%_50%] sm:object-[48%_50%]',
-  '/images/hero-cockatoo-mobile.jpg': 'object-[50%_50%] sm:object-[52%_50%]',
-  '/images/hero-aquarium-mobile.jpg': 'object-[50%_50%] sm:object-[50%_55%]',
-  '/images/hero-tortoise-mobile.jpg': 'object-[50%_50%] sm:object-[50%_62%]',
-  '/images/hero-accessories-mobile.jpg': 'object-[50%_50%] sm:object-[50%_55%]',
-};
-/** The Birds slide shows the macaw first, then the cockatoo portrait on its next
- * turn, so both photos appear in the same slide. */
-const BIRDS_MOBILE_FRAMES = ['/images/hero-macaw-mobile.jpg', '/images/hero-cockatoo-mobile.jpg'];
 const DEFAULT_HERO_NUTRITION_IMAGE = '/images/nutrition-bowls.jpg';
 const DEFAULT_HERO_HABITAT_IMAGE = '/images/habitat-tower.jpg';
-
-function isValidImageSrc(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  return (
-    trimmed.startsWith('/') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('data:image/')
-  );
-}
 
 export default function Hero() {
   const { t, L, isRTL } = useLocale();
@@ -70,28 +45,52 @@ export default function Hero() {
   const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
   const activeSlide = slides[safeIndex];
   const hasMultipleSlides = slides.length > 1;
-  const configuredMobileImage =
-    activeSlide && isValidImageSrc(activeSlide.mobileImage)
-      ? activeSlide.mobileImage.trim()
-      : activeSlide?.image ?? '';
+  const slideMobileFrames = resolveSlideMobileFrames(activeSlide);
+  const mobileCandidates = getMobileFallbackCandidates(slideMobileFrames, activeSlide?.image);
 
-  // Alternate the two bird portraits each time the Birds slide comes around.
-  const [birdsFrame, setBirdsFrame] = useState(0);
+  // Rotate each slide's mobile portrait collection when that slide comes back
+  // around on the existing single carousel timer (never adds a second timer).
+  const [slideFrameCounts, setSlideFrameCounts] = useState<Record<string, number>>(() =>
+    activeSlide?.id ? { [activeSlide.id]: 0 } : {},
+  );
+  const [failedMobileSrcs, setFailedMobileSrcs] = useState<string[]>([]);
   const prevSlideIdRef = useRef<string | null>(activeSlide?.id ?? null);
+
   useEffect(() => {
     const id = activeSlide?.id ?? null;
-    if (id === 'slide-birds' && prevSlideIdRef.current !== 'slide-birds') {
-      setBirdsFrame((frame) => (frame + 1) % BIRDS_MOBILE_FRAMES.length);
+    if (id && prevSlideIdRef.current !== id) {
+      setSlideFrameCounts((prev) => ({
+        ...prev,
+        [id]: prev[id] === undefined ? 0 : prev[id] + 1,
+      }));
     }
     prevSlideIdRef.current = id;
   }, [activeSlide?.id]);
 
-  const birdsAlternateImage =
-    activeSlide?.id === 'slide-birds' && configuredMobileImage === BIRDS_MOBILE_FRAMES[0]
-      ? BIRDS_MOBILE_FRAMES[birdsFrame]
-      : null;
-  const activeMobileImage = birdsAlternateImage ?? configuredMobileImage;
-  const hasLightMobileHero = !isDesktop && MOBILE_HERO_LIGHT_IMAGES.has(activeMobileImage);
+  useEffect(() => {
+    setFailedMobileSrcs([]);
+  }, [heroCarousel.slides]);
+
+  const activeFrameOffset =
+    activeSlide && slideMobileFrames.length > 0
+      ? (slideFrameCounts[activeSlide.id] ?? 0) % slideMobileFrames.length
+      : 0;
+  const rotatedMobileCandidates =
+    mobileCandidates.length > 1 && activeFrameOffset > 0
+      ? [
+          ...slideMobileFrames.slice(activeFrameOffset),
+          ...slideMobileFrames.slice(0, activeFrameOffset),
+          ...mobileCandidates.slice(slideMobileFrames.length),
+        ]
+      : mobileCandidates;
+  const activeMobileImage =
+    rotatedMobileCandidates.find((src) => !failedMobileSrcs.includes(src)) ??
+    activeSlide?.image ??
+    '';
+  const activeMobileObjectClass = resolveMobileImageObjectClass(activeMobileImage, activeSlide);
+  const activeMobileLightScrimClass = resolveMobileLightScrimClass(activeMobileImage);
+  const hasLightMobileHero =
+    !isDesktop && resolveMobileImageTone(activeMobileImage, activeSlide) === 'light';
 
   // Desktop Panel 1 always resolves to the Admin-configured Birds slide (never
   // blindly falling back to activeSlide, which may be aquarium or tortoise).
@@ -99,7 +98,7 @@ export default function Hero() {
     slides.find((slide) => slide.speciesKey === 'birds') ??
     heroCarousel.slides.find((slide) => slide.speciesKey === 'birds');
   const configuredBirdSrc =
-    birdsSlide && isValidImageSrc(birdsSlide.image) ? birdsSlide.image.trim() : DEFAULT_HERO_BIRD_IMAGE;
+    birdsSlide && isValidHeroImageSrc(birdsSlide.image) ? birdsSlide.image.trim() : DEFAULT_HERO_BIRD_IMAGE;
   const [birdFallback, setBirdFallback] = useState(false);
   const heroBirdSrc = birdFallback ? DEFAULT_HERO_BIRD_IMAGE : configuredBirdSrc;
   const heroBirdAlt = birdsSlide
@@ -205,15 +204,17 @@ export default function Hero() {
             ariaHidden
             priority={safeIndex === 0}
             sizes="100vw"
-            className={`h-full w-full object-cover transition-opacity duration-200 ${
-              hasLightMobileHero
-                ? MOBILE_HERO_OBJECT_CLASS[activeMobileImage] ?? 'object-center'
-                : 'object-center'
-            }`}
+            className={`h-full w-full object-cover transition-opacity duration-200 ${activeMobileObjectClass}`}
+            onError={() => {
+              if (!activeMobileImage) return;
+              setFailedMobileSrcs((prev) =>
+                prev.includes(activeMobileImage) ? prev : [...prev, activeMobileImage],
+              );
+            }}
           />
           {hasLightMobileHero ? (
             <div
-              className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(243,240,230,0.92)_0%,rgba(243,240,230,0.30)_48%,rgba(243,240,230,0.82)_100%)]"
+              className={`absolute inset-0 ${activeMobileLightScrimClass}`}
               aria-hidden="true"
             />
           ) : (
@@ -275,13 +276,20 @@ export default function Hero() {
           </h1>
 
           <p
-            className={`mt-4 max-w-xl text-pretty text-[13px] leading-[1.85] sm:mt-5 sm:text-[14.5px] sm:leading-[1.9] lg:max-w-xl lg:text-stone max-lg:max-w-[50%] max-lg:text-start max-lg:text-[12.5px] max-lg:leading-[1.75] rtl:max-lg:ms-auto sm:max-lg:max-w-[46%] sm:max-lg:text-[14px] ${
+            className={`mt-4 max-w-xl text-pretty text-[13px] leading-[1.85] sm:mt-5 sm:text-[14.5px] sm:leading-[1.9] lg:max-w-xl lg:text-stone max-lg:max-w-[50%] max-lg:text-start max-lg:text-[12.5px] max-lg:leading-[1.75] ltr:max-lg:mt-4 ltr:max-lg:max-w-[52%] ltr:max-lg:border-s-2 ltr:max-lg:ps-3 ltr:max-lg:text-[12.5px] ltr:max-lg:leading-[1.55] ltr:max-lg:tracking-[-0.005em] min-[390px]:ltr:max-lg:text-[13px] min-[390px]:ltr:max-lg:leading-[1.58] rtl:max-lg:ms-auto sm:max-lg:max-w-[46%] sm:max-lg:text-[14px] sm:ltr:max-lg:max-w-[46%] sm:ltr:max-lg:ps-3.5 sm:ltr:max-lg:text-[14px] sm:ltr:max-lg:leading-relaxed ${
               hasLightMobileHero
-                ? 'font-medium text-ink/90 max-lg:font-semibold max-lg:text-[#1f3a2e]'
-                : 'text-ivory/90'
+                ? 'font-medium text-ink/90 max-lg:font-semibold max-lg:text-[#1f3a2e] ltr:max-lg:border-[#b6954c]/75 ltr:max-lg:text-[#1a3328]'
+                : 'text-ivory/90 ltr:max-lg:border-gold-soft/75 ltr:max-lg:text-ivory/95'
             }`}
           >
-            {t('hero.subtitle')}
+            {!isRTL ? (
+              <>
+                <span className="lg:hidden">{t('hero.mobileSubtitle')}</span>
+                <span className="hidden lg:inline">{t('hero.subtitle')}</span>
+              </>
+            ) : (
+              t('hero.subtitle')
+            )}
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-2.5 max-lg:justify-center sm:gap-3">
