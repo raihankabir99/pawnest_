@@ -47,6 +47,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
       ar: 'أحواض زجاجية صافية، وفلاتر هادئة، وإضاءة متوازنة للمجالس.',
     },
     image: '/images/hero-aquarium.jpg',
+    mobileImage: '/images/hero-aquarium-mobile.jpg',
     alt: {
       en: 'Rimless planted freshwater aquarium on an oak and brass cabinet in a sunlit salon',
       ar: 'حوض أسماك مزروع بزجاج صافٍ على خزانة بلوط ونحاس في صالون مضيء',
@@ -68,6 +69,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
       ar: 'مصابيح UVB مدروسة ومخابئ طبيعية ومناطق حرارة متوازنة تدوم طويلًا.',
     },
     image: '/images/hero-tortoise.jpg',
+    mobileImage: '/images/hero-tortoise-mobile.jpg',
     alt: {
       en: 'Greek tortoise resting inside a glass and solid oak sunlit terrarium with sandstone',
       ar: 'سلحفاة داخل حوض زجاج وبلوط صلب مع حجر رملي مضاء بالشمس',
@@ -89,6 +91,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
       ar: 'مستلزمات متناغمة للطيور وأحواض الأسماك وموائل السلاحف.',
     },
     image: '/images/hero-accessories.jpg',
+    mobileImage: '/images/hero-accessories-mobile.jpg',
     alt: {
       en: 'Curated brass perches, ceramic bowls, olive wood blocks, and palm rope accessories',
       ar: 'مجاثم نحاسية وأطباق سيراميك وقطع خشب زيتون وحبال نخيل مختارة',

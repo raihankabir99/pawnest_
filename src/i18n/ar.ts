@@ -239,6 +239,10 @@ export const arDict: Record<string, string> = {
 
   'footer.tagline':
     'بوتيك للطيور النادرة في قلب الأحساء — ببغاوات وبيوت معمارية وتغذية فاخرة.',
+  'footer.followTitle': 'تابعوا PawNest',
+  'footer.followTiktok': 'PawNest على تيك توك',
+  'footer.followSnapchat': 'PawNest على سناب شات',
+  'footer.followInstagram': 'PawNest على إنستغرام',
   'footer.shopTitle': 'المتجر',
   'footer.careTitle': 'العناية',
   'footer.boutiqueTitle': 'البوتيك',

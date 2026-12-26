@@ -13,6 +13,7 @@ import {
   type NewsletterSettings,
 } from '../../lib/newsletter';
 import NewsletterForm from './NewsletterForm';
+import BrandMark from '../brand/BrandMark';
 
 const HIDDEN_PREFIXES = ['/admin', '/unsubscribe', '/cart'];
 
@@ -147,9 +148,15 @@ export default function NewsletterPopup() {
           </button>
         </div>
 
+        <div className="mt-2 flex justify-center">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gold/35 bg-[#f8f6f0]/90 shadow-[0_6px_16px_-10px_rgba(8,42,32,0.25)]">
+            <BrandMark className="h-9 w-9" />
+          </span>
+        </div>
+
         <h2
           id={titleId}
-          className="mt-2 font-editorial text-[30px] font-semibold leading-[1.08] tracking-tight text-emerald sm:text-[34px]"
+          className="mt-3 font-editorial text-[30px] font-semibold leading-[1.08] tracking-tight text-emerald sm:text-[34px]"
         >
           {t('newsletter.popupTitle')}
         </h2>

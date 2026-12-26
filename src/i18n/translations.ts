@@ -316,6 +316,10 @@ const dict: Record<string, Leaf> = {
     tagline: {
       en: 'A rare-aviculture boutique in the heart of Al Ahsa — parrots, architectural habitats and gourmet nutrition.',
     },
+    followTitle: { en: 'Follow PawNest' },
+    followTiktok: { en: 'PawNest on TikTok' },
+    followSnapchat: { en: 'PawNest on Snapchat' },
+    followInstagram: { en: 'PawNest on Instagram' },
     shopTitle: { en: 'Shop' },
     careTitle: { en: 'Care' },
     boutiqueTitle: { en: 'Boutique' },

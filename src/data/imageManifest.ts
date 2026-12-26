@@ -86,9 +86,25 @@ export const imageManifest: Record<string, ImageMeta> = {
       800
     ]
   },
+  "/images/hero-accessories-mobile.jpg": {
+    "width": 1080,
+    "height": 1999,
+    "widths": [
+      480,
+      800
+    ]
+  },
   "/images/hero-accessories.jpg": {
     "width": 896,
     "height": 1200,
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "/images/hero-aquarium-mobile.jpg": {
+    "width": 1080,
+    "height": 1999,
     "widths": [
       480,
       800
@@ -102,9 +118,17 @@ export const imageManifest: Record<string, ImageMeta> = {
       800
     ]
   },
+  "/images/hero-cockatoo-mobile.jpg": {
+    "width": 1080,
+    "height": 1999,
+    "widths": [
+      480,
+      800
+    ]
+  },
   "/images/hero-macaw-mobile.jpg": {
-    "width": 896,
-    "height": 1200,
+    "width": 1080,
+    "height": 1999,
     "widths": [
       480,
       800
@@ -113,6 +137,14 @@ export const imageManifest: Record<string, ImageMeta> = {
   "/images/hero-macaw.jpg": {
     "width": 880,
     "height": 1184,
+    "widths": [
+      480,
+      800
+    ]
+  },
+  "/images/hero-tortoise-mobile.jpg": {
+    "width": 1080,
+    "height": 1999,
     "widths": [
       480,
       800

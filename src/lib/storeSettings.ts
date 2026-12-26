@@ -31,11 +31,11 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   address: SHOWROOM.address.full,
   openingHours: 'Mon–Thu & Sat–Sun 9:00 AM – 11:30 AM, 4:00 PM – 11:00 PM · Friday 4:00 PM – 11:00 PM',
   socialLinks: {
-    instagram: '',
-    tiktok: '',
+    instagram: 'https://www.instagram.com/birds995/',
+    tiktok: 'https://www.tiktok.com/@birds9995',
     x: '',
     facebook: '',
-    snapchat: '',
+    snapchat: 'https://www.snapchat.com/@birds_99',
   },
   seoTitle: 'PawNest · Rare parrot boutique in Al Hofuf, Al Ahsa',
   seoDescription: 'Health-documented rare parrots, architectural habitats and premium nutrition from the Al Hofuf oasis.',
@@ -63,11 +63,22 @@ function mergeSettings(raw: Partial<StoreSettings> | null | undefined): StoreSet
     address: text(raw.address, DEFAULT_STORE_SETTINGS.address),
     openingHours: text(raw.openingHours, DEFAULT_STORE_SETTINGS.openingHours),
     socialLinks: {
-      instagram: typeof social.instagram === 'string' ? social.instagram.trim() : '',
-      tiktok: typeof social.tiktok === 'string' ? social.tiktok.trim() : '',
+      // Missing keys use the shipped official profiles; an explicit empty
+      // value stays empty so the owner can still hide a profile in Admin.
+      instagram:
+        typeof social.instagram === 'string'
+          ? social.instagram.trim()
+          : DEFAULT_STORE_SETTINGS.socialLinks.instagram,
+      tiktok:
+        typeof social.tiktok === 'string'
+          ? social.tiktok.trim()
+          : DEFAULT_STORE_SETTINGS.socialLinks.tiktok,
       x: typeof social.x === 'string' ? social.x.trim() : '',
       facebook: typeof social.facebook === 'string' ? social.facebook.trim() : '',
-      snapchat: typeof social.snapchat === 'string' ? social.snapchat.trim() : '',
+      snapchat:
+        typeof social.snapchat === 'string'
+          ? social.snapchat.trim()
+          : DEFAULT_STORE_SETTINGS.socialLinks.snapchat,
     },
     seoTitle: text(raw.seoTitle, DEFAULT_STORE_SETTINGS.seoTitle),
     seoDescription: text(raw.seoDescription, DEFAULT_STORE_SETTINGS.seoDescription),

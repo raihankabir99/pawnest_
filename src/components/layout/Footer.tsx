@@ -19,10 +19,26 @@ import { usePublishedLegalPolicies } from '../../lib/legalStore';
 import NewsletterForm from '../newsletter/NewsletterForm';
 import BrandMark from '../brand/BrandMark';
 import WhatsAppIcon from '../ui/WhatsAppIcon';
+import { InstagramIcon, SnapchatIcon, TikTokIcon } from '../ui/SocialIcons';
 import LanguageSwitcher from './LanguageSwitcher';
 
 const FOCUS_RING =
   'rounded-sm transition hover:text-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-emerald';
+
+const SOCIAL_ICON_LINK =
+  'inline-flex h-11 w-11 items-center justify-center rounded-full border border-ivory/20 bg-ivory/5 text-gold-soft transition hover:border-gold/60 hover:bg-gold/10 hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-emerald motion-reduce:transition-none';
+
+/** Only direct http(s) profile links are rendered; other schemes are ignored. */
+function safeExternalUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 type FooterGroupId = 'explore' | 'support' | 'legal' | 'contact';
 
@@ -92,7 +108,11 @@ export default function Footer() {
   const whatsappHref = settings.whatsapp.replace(/\D/g, '')
     ? `https://wa.me/${toWhatsAppNumber(settings.whatsapp)}?text=${encodeURIComponent(waMessages.general())}`
     : waLink(waMessages.general());
-  const socialLinks = Object.entries(settings.socialLinks).filter(([, url]) => Boolean(url.trim()));
+  const tiktokUrl = safeExternalUrl(settings.socialLinks.tiktok);
+  const snapchatUrl = safeExternalUrl(settings.socialLinks.snapchat);
+  const instagramUrl = safeExternalUrl(settings.socialLinks.instagram);
+  const xUrl = safeExternalUrl(settings.socialLinks.x);
+  const facebookUrl = safeExternalUrl(settings.socialLinks.facebook);
 
   return (
     <footer className="bg-emerald text-ivory">
@@ -116,19 +136,76 @@ export default function Footer() {
             <p className="mt-3.5 max-w-xs text-[12px] leading-relaxed text-ivory/70">
               {t('footer.tagline')}
             </p>
-            {socialLinks.length > 0 && (
-              <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-ivory/75">
-                {socialLinks.map(([key, url]) => (
-                  <a
-                    key={key}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`capitalize underline-offset-4 hover:underline ${FOCUS_RING}`}
+            {(tiktokUrl || snapchatUrl || instagramUrl || xUrl || facebookUrl) && (
+              <div className="mt-4">
+                <h3 id="footer-follow-title" className="eyebrow !text-gold-soft">
+                  {t('footer.followTitle')}
+                </h3>
+                {(tiktokUrl || snapchatUrl || instagramUrl) && (
+                  <div
+                    className="mt-2 flex flex-wrap items-center gap-2"
+                    role="group"
+                    aria-labelledby="footer-follow-title"
                   >
-                    {key === 'x' ? 'X' : key}
-                  </a>
-                ))}
+                    {tiktokUrl && (
+                      <a
+                        href={tiktokUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t('footer.followTiktok')}
+                        className={SOCIAL_ICON_LINK}
+                      >
+                        <TikTokIcon className="h-[18px] w-[18px]" />
+                      </a>
+                    )}
+                    {snapchatUrl && (
+                      <a
+                        href={snapchatUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t('footer.followSnapchat')}
+                        className={SOCIAL_ICON_LINK}
+                      >
+                        <SnapchatIcon className="h-[18px] w-[18px]" />
+                      </a>
+                    )}
+                    {instagramUrl && (
+                      <a
+                        href={instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t('footer.followInstagram')}
+                        className={SOCIAL_ICON_LINK}
+                      >
+                        <InstagramIcon className="h-[18px] w-[18px]" />
+                      </a>
+                    )}
+                  </div>
+                )}
+                {(xUrl || facebookUrl) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-ivory/75">
+                    {xUrl && (
+                      <a
+                        href={xUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`underline-offset-4 hover:underline ${FOCUS_RING}`}
+                      >
+                        X
+                      </a>
+                    )}
+                    {facebookUrl && (
+                      <a
+                        href={facebookUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`underline-offset-4 hover:underline ${FOCUS_RING}`}
+                      >
+                        Facebook
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
