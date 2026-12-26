@@ -18,11 +18,12 @@ import {
   saveStorefrontConfig,
   useStorefrontConfig,
 } from '../../lib/storefrontConfig';
-import type { HeroSlide, RoyalBundleConfig, ShopCategoryConfig } from '../../types';
+import type { GalleryHeroConfig, HeroSlide, RoyalBundleConfig, ShopCategoryConfig } from '../../types';
 import { Panel, Pill } from './ui';
 import AdminImageUpload from './AdminImageUpload';
 import ConfirmDialog, { type DialogRequest } from './ConfirmDialog';
 import { localizeCause, localizeError } from './adminMessages';
+import GalleryHeroControls from './GalleryHeroControls';
 
 function toLocalDateTimeInput(iso?: string | null): string {
   if (!iso) return '';
@@ -56,6 +57,7 @@ export default function StorefrontControls() {
   const [autoplay, setAutoplay] = useState(config.heroCarousel.autoplay);
   const [intervalMs, setIntervalMs] = useState(config.heroCarousel.intervalMs);
   const [slides, setSlides] = useState<HeroSlide[]>(config.heroCarousel.slides);
+  const [galleryHero, setGalleryHero] = useState<GalleryHeroConfig>(config.galleryHero);
   const [shopCategories, setShopCategories] = useState<ShopCategoryConfig[]>(config.shopCategories);
   const [royalBundle, setRoyalBundle] = useState<RoyalBundleConfig>(config.royalBundle);
   const [offersSectionVisible, setOffersSectionVisible] = useState(
@@ -76,6 +78,7 @@ export default function StorefrontControls() {
     autoplay,
     intervalMs,
     slides,
+    galleryHero,
     shopCategories,
     royalBundle,
     offersSectionVisible,
@@ -87,6 +90,7 @@ export default function StorefrontControls() {
     setAutoplay(config.heroCarousel.autoplay);
     setIntervalMs(config.heroCarousel.intervalMs);
     setSlides(config.heroCarousel.slides);
+    setGalleryHero(config.galleryHero);
     setShopCategories(config.shopCategories);
     setRoyalBundle(config.royalBundle);
     setOffersSectionVisible(config.offersSectionVisible !== false);
@@ -96,6 +100,7 @@ export default function StorefrontControls() {
         autoplay: config.heroCarousel.autoplay,
         intervalMs: config.heroCarousel.intervalMs,
         slides: config.heroCarousel.slides,
+        galleryHero: config.galleryHero,
         shopCategories: config.shopCategories,
         royalBundle: config.royalBundle,
         offersSectionVisible: config.offersSectionVisible !== false,
@@ -219,6 +224,12 @@ export default function StorefrontControls() {
           autoplay,
           intervalMs: Math.max(2500, Math.min(15000, Number(intervalMs) || 5500)),
           slides: [...slides].sort((a, b) => a.order - b.order),
+        },
+        galleryHero: {
+          ...galleryHero,
+          images: galleryHero.images
+            .filter((item) => item.image.trim())
+            .map((item, index) => ({ ...item, order: index + 1 })),
         },
         shopCategories: [...shopCategories].sort((a, b) => a.order - b.order),
         royalBundle: {
@@ -355,6 +366,7 @@ export default function StorefrontControls() {
     setAutoplay(config.heroCarousel.autoplay);
     setIntervalMs(config.heroCarousel.intervalMs);
     setSlides(config.heroCarousel.slides);
+    setGalleryHero(config.galleryHero);
     setShopCategories(config.shopCategories);
     setRoyalBundle(config.royalBundle);
     setOffersSectionVisible(config.offersSectionVisible !== false);
@@ -477,6 +489,13 @@ export default function StorefrontControls() {
         </div>
       )}
 
+      <GalleryHeroControls
+        value={galleryHero}
+        onChange={setGalleryHero}
+        disabled={saving}
+        onBusyChange={(busy) => setSlideUploading('gallery-hero', busy)}
+      />
+
       {/* Hero Carousel Settings */}
       <Panel
         title={L({ en: 'Homepage Hero Carousel (4 Slides)', ar: 'واجهة الصفحة الرئيسية (4 شرائح)' })}
@@ -515,11 +534,35 @@ export default function StorefrontControls() {
           {slides.map((slide, index) => (
             <div key={slide.id} className="grid gap-3 p-4 lg:grid-cols-[120px_1fr]">
               <div className="space-y-2">
-                <img
-                  src={slide.image}
-                  alt={slide.title.en}
-                  className="h-24 w-full rounded-xl border border-hairline object-cover"
-                />
+                <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+                  <div>
+                    <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-stone">
+                      {L({ en: 'Desktop', ar: 'سطح المكتب' })}
+                    </p>
+                    <img
+                      src={slide.image}
+                      alt={slide.title.en}
+                      className="h-20 w-full rounded-xl border border-hairline object-cover"
+                    />
+                  </div>
+                  <div>
+                    <p className="mb-1 flex items-center justify-between gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-stone">
+                      <span>{L({ en: 'Mobile', ar: 'الجوال' })}</span>
+                      {!(slide.mobileImage ?? '').trim() && (
+                        <span className="rounded bg-sand px-1 py-0.5 text-[8.5px] font-semibold tracking-normal text-gold-ink">
+                          {L({ en: 'Fallback', ar: 'احتياطي' })}
+                        </span>
+                      )}
+                    </p>
+                    <img
+                      src={(slide.mobileImage ?? '').trim() || slide.image}
+                      alt={`${slide.title.en} — mobile preview`}
+                      className={`h-24 w-full rounded-xl border object-cover ${
+                        (slide.mobileImage ?? '').trim() ? 'border-emerald/35' : 'border-dashed border-hairline opacity-85'
+                      }`}
+                    />
+                  </div>
+                </div>
                 <div className="flex items-center justify-between gap-2 text-[10.5px]">
                   <label className="flex cursor-pointer items-center gap-1 font-medium text-ink">
                     <input
@@ -580,9 +623,9 @@ export default function StorefrontControls() {
                     className="input-field !py-1.5 text-[11.5px]"
                   />
                 </label>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 grid gap-4 md:grid-cols-2">
                   <AdminImageUpload
-                    label={L({ en: 'Hero slide image', ar: 'صورة شريحة الواجهة' })}
+                    label={L({ en: 'Desktop / default hero image', ar: 'صورة الواجهة الافتراضية / سطح المكتب' })}
                     value={slide.image}
                     onChange={(url) => updateSlide(index, { image: url })}
                     folder="storefront/hero"
@@ -590,10 +633,34 @@ export default function StorefrontControls() {
                     disabled={saving}
                     onBusyChange={(busy) => setSlideUploading(slide.id, busy)}
                     hint={L({
-                      en: 'Shown in the homepage hero carousel.',
-                      ar: 'تظهر في واجهة الصفحة الرئيسية.',
+                      en: 'Shown on desktop (>= 1024px) and as the mobile fallback.',
+                      ar: 'تظهر على سطح المكتب (≥ 1024px) وكصورة احتياطية للجوال.',
                     })}
                   />
+                  <div className="space-y-1.5">
+                    <AdminImageUpload
+                      label={L({ en: 'Mobile / tablet hero image (optional)', ar: 'صورة الواجهة للجوال والأجهزة اللوحية (اختياري)' })}
+                      value={slide.mobileImage ?? ''}
+                      onChange={(url) => updateSlide(index, { mobileImage: url })}
+                      folder="storefront/hero"
+                      alt={`${slide.alt.en || slide.title.en} (mobile)`}
+                      disabled={saving}
+                      previewClassName="h-36 w-[112px]"
+                      onBusyChange={(busy) => setSlideUploading(`${slide.id}-mobile`, busy)}
+                      hint={L({
+                        en: 'Portrait 3:4 recommended for viewports below 1024px.',
+                        ar: 'يُفضّل قياس عمودي 3:4 للشاشات الأصغر من 1024px.',
+                      })}
+                    />
+                    {!(slide.mobileImage ?? '').trim() && (
+                      <p className="rounded-lg border border-gold/35 bg-gold/10 px-2.5 py-1.5 text-[10px] leading-snug text-gold-ink">
+                        {L({
+                          en: 'No separate mobile image — currently falling back to the desktop/default image.',
+                          ar: 'لا توجد صورة مخصصة للجوال — تُستخدم حاليًا الصورة الافتراضية / سطح المكتب.',
+                        })}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <label className="block">
                   <span className="field-label">{L({ en: 'Alt text (EN)', ar: 'النص البديل (بالإنجليزية)' })}</span>

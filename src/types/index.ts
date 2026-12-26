@@ -395,6 +395,8 @@ export interface HeroSlide {
   title: Bilingual;
   subtitle: Bilingual;
   image: string;
+  /** Optional portrait background used below 1024px; falls back to `image` when omitted. */
+  mobileImage?: string;
   alt: Bilingual;
   ctaLabel: Bilingual;
   ctaHref: string;
@@ -408,6 +410,22 @@ export interface HeroCarouselConfig {
   autoplay: boolean;
   intervalMs: number;
   slides: HeroSlide[];
+}
+
+export interface GalleryHeroImage {
+  id: string;
+  image: string;
+  title: Bilingual;
+  alt: Bilingual;
+  visible: boolean;
+  order: number;
+}
+
+export interface GalleryHeroConfig {
+  enabled: boolean;
+  autoplay: boolean;
+  intervalMs: number;
+  images: GalleryHeroImage[];
 }
 
 export interface ShopCategoryConfig {
@@ -515,6 +533,7 @@ export interface ProductDiscount {
 
 export interface StorefrontConfig {
   heroCarousel: HeroCarouselConfig;
+  galleryHero: GalleryHeroConfig;
   shopCategories: ShopCategoryConfig[];
   royalBundle: RoyalBundleConfig;
   /** Legacy display-only list. Authoritative promo rules live in promo_codes. */

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  GalleryHeroImage,
   HeroCarouselConfig,
   HeroSlide,
   PromoCodeRule,
@@ -24,6 +25,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
       ar: 'رمادي أفريقي ومكاو وكوكاتو بمعلومات عناية واضحة وزيارات تعريفية في المعرض.',
     },
     image: '/images/hero-macaw.jpg',
+    mobileImage: '/images/hero-macaw-mobile.jpg',
     alt: {
       en: 'A blue-and-gold macaw on a brass perch in the PawNest studio',
       ar: 'مكاو أزرق وذهبي على مجثم نحاسي في استوديو PawNest',
@@ -100,6 +102,23 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   },
 ];
 
+const DEFAULT_GALLERY_HERO_IMAGES: GalleryHeroImage[] = [
+  ['macaw', 'Scarlet Macaw', 'مكاو سكارليت', '/images/hero-macaw.jpg'],
+  ['african-grey', 'African Grey', 'الببغاء الرمادي الأفريقي', '/images/bird-grey.jpg'],
+  ['sun-conure', 'Sun Conure', 'كونيور الشمس', '/images/bird-conure.jpg'],
+  ['umbrella-cockatoo', 'Umbrella Cockatoo', 'كوكاتو المظلة', '/images/bird-cockatoo.jpg'],
+  ['blue-fronted-amazon', 'Blue-Fronted Amazon', 'أمازون أزرق الجبهة', '/images/bird-amazon.jpg'],
+  ['cockatiel', 'Cockatiel', 'كوكاتيل', '/images/bird-cockatiel.jpg'],
+  ['senegal-parrot', 'Senegal Parrot', 'ببغاء السنغال', '/images/bird-senegal.jpg'],
+].map(([id, en, ar, image], index) => ({
+  id,
+  image,
+  title: { en, ar },
+  alt: { en: `${en} at PawNest`, ar: `${ar} في PawNest` },
+  visible: true,
+  order: index + 1,
+}));
+
 const DEFAULT_SHOP_CATEGORIES: ShopCategoryConfig[] = [
   { id: 'all', label: { en: 'All Products', ar: 'جميع المنتجات' }, visible: true, order: 1 },
   { id: 'birds', label: { en: 'Birds', ar: 'الطيور' }, visible: true, order: 2 },
@@ -175,6 +194,12 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     intervalMs: 5500,
     slides: DEFAULT_HERO_SLIDES,
   },
+  galleryHero: {
+    enabled: true,
+    autoplay: true,
+    intervalMs: 4800,
+    images: DEFAULT_GALLERY_HERO_IMAGES,
+  },
   shopCategories: DEFAULT_SHOP_CATEGORIES,
   royalBundle: DEFAULT_ROYAL_BUNDLE,
   promoCodes: DEFAULT_PROMO_CODES,
@@ -204,14 +229,20 @@ export function mergeWithDefaults(raw: Partial<StorefrontConfig> | null | undefi
 
   const slides = Array.isArray(raw.heroCarousel?.slides)
     ? raw.heroCarousel.slides
-        .map((slide, index) => ({
-          ...DEFAULT_HERO_SLIDES[index % DEFAULT_HERO_SLIDES.length],
-          ...slide,
-          order: typeof slide.order === 'number' ? slide.order : index + 1,
-          visible: slide.visible !== false,
-        }))
+        .map((slide, index) => {
+          const { mobileImage: _defaultMobile, ...fallbackRest } =
+            DEFAULT_HERO_SLIDES.find((item) => item.id === slide.id) ??
+            DEFAULT_HERO_SLIDES[index % DEFAULT_HERO_SLIDES.length];
+          return {
+            ...fallbackRest,
+            ...slide,
+            ...(typeof slide.mobileImage === 'string' ? { mobileImage: slide.mobileImage } : {}),
+            order: typeof slide.order === 'number' ? slide.order : index + 1,
+            visible: slide.visible !== false,
+          };
+        })
         .sort((a, b) => a.order - b.order)
-    : DEFAULT_HERO_SLIDES;
+    : DEFAULT_STOREFRONT_CONFIG.heroCarousel.slides;
 
   const shopCategories = Array.isArray(raw.shopCategories)
     ? raw.shopCategories
@@ -240,6 +271,22 @@ export function mergeWithDefaults(raw: Partial<StorefrontConfig> | null | undefi
   };
 
   const promoCodes = Array.isArray(raw.promoCodes) ? raw.promoCodes : DEFAULT_PROMO_CODES;
+  const galleryImages = Array.isArray(raw.galleryHero?.images)
+    ? raw.galleryHero.images
+        .filter((item) => item && typeof item.image === 'string' && item.image.trim())
+        .map((item, index) => {
+          const fallback = DEFAULT_GALLERY_HERO_IMAGES[index % DEFAULT_GALLERY_HERO_IMAGES.length];
+          return {
+            ...fallback,
+            ...item,
+            order: typeof item.order === 'number' ? item.order : index + 1,
+            visible: item.visible !== false,
+            title: item.title?.en ? item.title : fallback.title,
+            alt: item.alt?.en ? item.alt : fallback.alt,
+          };
+        })
+        .sort((a, b) => a.order - b.order)
+    : DEFAULT_GALLERY_HERO_IMAGES;
 
   return {
     heroCarousel: {
@@ -248,6 +295,12 @@ export function mergeWithDefaults(raw: Partial<StorefrontConfig> | null | undefi
         numberOr(raw.heroCarousel?.intervalMs, DEFAULT_STOREFRONT_CONFIG.heroCarousel.intervalMs) ||
         5500,
       slides,
+    },
+    galleryHero: {
+      enabled: raw.galleryHero?.enabled !== false,
+      autoplay: raw.galleryHero?.autoplay !== false,
+      intervalMs: Math.max(2800, Math.min(15000, numberOr(raw.galleryHero?.intervalMs, 4800))),
+      images: galleryImages,
     },
     shopCategories,
     royalBundle,

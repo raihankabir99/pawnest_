@@ -4,8 +4,27 @@ import { MapPin, Sparkles } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { CAROUSEL_AUTOPLAY_MS } from '../../lib/carouselConfig.mjs';
 import { useStorefrontConfig } from '../../lib/storefrontConfig';
+import { categoryLabels, productById } from '../../data/products';
 import Arrow from '../ui/Arrow';
 import ResponsiveImage from '../ui/ResponsiveImage';
+import HeroBotanicalLeaves from './HeroBotanicalLeaves';
+
+const DEFAULT_HERO_BIRD_IMAGE = '/images/hero-macaw.jpg';
+const DEFAULT_HERO_BIRD_MOBILE_IMAGE = '/images/hero-macaw-mobile.jpg';
+const DEFAULT_HERO_NUTRITION_IMAGE = '/images/nutrition-bowls.jpg';
+const DEFAULT_HERO_HABITAT_IMAGE = '/images/habitat-tower.jpg';
+
+function isValidImageSrc(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('data:image/')
+  );
+}
 
 export default function Hero() {
   const { t, L, isRTL } = useLocale();
@@ -24,10 +43,32 @@ export default function Hero() {
   const [tabVisible, setTabVisible] = useState(() =>
     typeof document === 'undefined' ? true : document.visibilityState === 'visible',
   );
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
+  );
 
   const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
   const activeSlide = slides[safeIndex];
   const hasMultipleSlides = slides.length > 1;
+  const activeMobileImage =
+    activeSlide && isValidImageSrc(activeSlide.mobileImage)
+      ? activeSlide.mobileImage.trim()
+      : activeSlide?.image ?? '';
+  const hasLightMobileHero = !isDesktop && activeMobileImage === DEFAULT_HERO_BIRD_MOBILE_IMAGE;
+
+  // Desktop Panel 1 always resolves to the Admin-configured Birds slide (never
+  // blindly falling back to activeSlide, which may be aquarium or tortoise).
+  const birdsSlide =
+    slides.find((slide) => slide.speciesKey === 'birds') ??
+    heroCarousel.slides.find((slide) => slide.speciesKey === 'birds');
+  const configuredBirdSrc =
+    birdsSlide && isValidImageSrc(birdsSlide.image) ? birdsSlide.image.trim() : DEFAULT_HERO_BIRD_IMAGE;
+  const [birdFallback, setBirdFallback] = useState(false);
+  const heroBirdSrc = birdFallback ? DEFAULT_HERO_BIRD_IMAGE : configuredBirdSrc;
+  const heroBirdAlt = birdsSlide
+    ? L(birdsSlide.alt)
+    : L({ en: 'Scarlet macaw perched in the PawNest sanctuary', ar: 'ببغاء مكاو سكارليت في ملاذ باونست' });
+  const featuredNutrition = productById('cold-pressed-grey-pellets');
 
   const goToSlide = (index: number) => {
     if (!hasMultipleSlides) return;
@@ -67,21 +108,38 @@ export default function Hero() {
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const desktopMedia = window.matchMedia('(min-width: 1024px)');
     const onMotionChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    const onDesktopChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
     const onVisibilityChange = () => setTabVisible(document.visibilityState === 'visible');
 
     setReducedMotion(media.matches);
+    setIsDesktop(desktopMedia.matches);
     media.addEventListener('change', onMotionChange);
+    desktopMedia.addEventListener('change', onDesktopChange);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       media.removeEventListener('change', onMotionChange);
+      desktopMedia.removeEventListener('change', onDesktopChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
   useEffect(() => {
-    if (!hasMultipleSlides || !heroCarousel.autoplay || userStopped || isInteracting || reducedMotion || !tabVisible) {
+    setBirdFallback(false);
+  }, [configuredBirdSrc]);
+
+  useEffect(() => {
+    if (
+      isDesktop ||
+      !hasMultipleSlides ||
+      !heroCarousel.autoplay ||
+      userStopped ||
+      isInteracting ||
+      reducedMotion ||
+      !tabVisible
+    ) {
       return;
     }
 
@@ -91,7 +149,7 @@ export default function Hero() {
     }, delay);
 
     return () => window.clearInterval(timer);
-  }, [hasMultipleSlides, slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, userStopped, isInteracting, reducedMotion, tabVisible]);
+  }, [isDesktop, hasMultipleSlides, slides.length, heroCarousel.autoplay, heroCarousel.intervalMs, userStopped, isInteracting, reducedMotion, tabVisible]);
 
   return (
     <section
@@ -100,65 +158,111 @@ export default function Hero() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Mobile borderless background slide with subtle dark scrim for readable contrast */}
-      {activeSlide && (
+      {/* Mobile/Tablet borderless background slide with contrast veil tuned to the active image */}
+      {activeSlide && !isDesktop && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden="true">
           <ResponsiveImage
-            key={`mobile-${activeSlide.id}`}
-            src={activeSlide.image}
+            key={`mobile-${activeSlide.id}-${activeMobileImage}`}
+            src={activeMobileImage}
             alt=""
             ariaHidden
-            priority
+            priority={safeIndex === 0}
             sizes="100vw"
-            className="h-full w-full object-cover object-center transition-opacity duration-500"
+            className={`h-full w-full object-cover transition-opacity duration-200 ${
+              hasLightMobileHero ? 'object-[70%_62%] sm:object-[66%_56%]' : 'object-center'
+            }`}
           />
-          <div
-            className="absolute inset-0 bg-gradient-to-b from-emerald-deep/75 via-emerald-deep/55 to-emerald-deep/80"
-            aria-hidden="true"
-          />
+          {hasLightMobileHero ? (
+            <>
+              <div
+                className="absolute inset-0 bg-gradient-to-b from-ivory/90 via-ivory/40 to-ivory/15"
+                aria-hidden="true"
+              />
+              <div
+                className={`absolute inset-0 ${
+                  isRTL
+                    ? 'bg-gradient-to-l from-ivory/80 via-ivory/35 to-transparent'
+                    : 'bg-gradient-to-r from-ivory/80 via-ivory/35 to-transparent'
+                }`}
+                aria-hidden="true"
+              />
+              <div
+                className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-ivory/95 via-ivory/75 to-transparent sm:h-60"
+                aria-hidden="true"
+              />
+            </>
+          ) : (
+            <div
+              className="absolute inset-0 bg-gradient-to-b from-emerald-deep/75 via-emerald-deep/55 to-emerald-deep/80"
+              aria-hidden="true"
+            />
+          )}
         </div>
       )}
 
-      {/* Desktop atmospheric accents */}
-      <div
-        className="pointer-events-none absolute -top-40 end-[-10%] hidden h-[520px] w-[520px] rounded-full opacity-60 blur-3xl lg:block"
-        style={{ background: 'radial-gradient(circle, rgba(197,160,89,0.18), transparent 68%)' }}
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute bottom-[-18%] start-[-12%] hidden h-[460px] w-[460px] rounded-full opacity-70 blur-3xl lg:block"
-        style={{ background: 'radial-gradient(circle, rgba(14,59,46,0.10), transparent 70%)' }}
-        aria-hidden="true"
-      />
-      <div className="weave pointer-events-none absolute inset-0 hidden opacity-[0.35] lg:block" aria-hidden="true" />
+      {/* Desktop warm ivory surface with subtle botanical outlines */}
+      <HeroBotanicalLeaves />
+      <div className="weave pointer-events-none absolute inset-0 hidden opacity-[0.22] lg:block" aria-hidden="true" />
 
-      <div className="container-page relative grid items-center gap-10 pb-12 pt-9 sm:pb-16 sm:pt-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14 lg:pb-20 lg:pt-14">
+      <div className="container-page relative grid items-center gap-10 pb-12 pt-9 sm:pb-16 sm:pt-12 lg:grid-cols-[0.94fr_1.06fr] lg:gap-10 lg:pb-14 lg:pt-10 xl:grid-cols-[0.92fr_1.08fr] xl:gap-14 xl:pb-16 xl:pt-12">
         <div className="min-w-0 animate-fade-up">
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-ivory/92 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur lg:border-gold/45 lg:bg-white/75">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/55 bg-ivory/95 px-3 py-1.5 text-[10.5px] font-semibold text-gold-ink backdrop-blur lg:border-gold/45 lg:bg-white/75">
               <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
               {t('hero.locationBadge')}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/65 px-3 py-1.5 text-[10.5px] font-medium text-ivory/95 backdrop-blur-sm lg:border-hairline lg:bg-white/65 lg:text-stone lg:backdrop-blur-none">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10.5px] font-medium lg:border-hairline lg:bg-white/65 lg:text-stone lg:backdrop-blur-none ${
+                hasLightMobileHero
+                  ? 'border-hairline bg-ivory/85 text-stone backdrop-blur-sm'
+                  : 'border-ivory/25 bg-emerald-deep/65 text-ivory/95 backdrop-blur-sm'
+              }`}
+            >
               <Sparkles className="h-3 w-3 shrink-0 text-gold" aria-hidden="true" />
               {t('hero.since')}
             </span>
           </div>
 
-          <h1 className="mt-5 font-editorial text-[36px] font-medium leading-[1.06] tracking-[-0.015em] text-ivory drop-shadow-[0_2px_10px_rgba(8,42,32,0.45)] min-[390px]:text-[40px] sm:text-[54px] lg:text-[64px] lg:leading-[1.03] lg:text-emerald lg:drop-shadow-none">
+          <h1
+            className={`mt-5 font-editorial text-[36px] font-medium leading-[1.06] tracking-[-0.015em] min-[390px]:text-[40px] sm:text-[54px] lg:text-[50px] lg:leading-[1.03] lg:text-emerald lg:drop-shadow-none xl:text-[64px] ${
+              hasLightMobileHero
+                ? 'text-emerald drop-shadow-none'
+                : 'text-ivory drop-shadow-[0_2px_10px_rgba(8,42,32,0.45)]'
+            }`}
+          >
             {t('hero.titleLine1')}
-            <span className="mt-1 block italic text-gold-soft lg:text-terracotta">{t('hero.titleLine2')}</span>
-            <span className="mt-1 block text-ivory/95 lg:text-ink">{t('hero.titleAccent')}</span>
+            <span
+              className={`mt-1 block italic lg:text-terracotta ${
+                hasLightMobileHero ? 'text-terracotta' : 'text-gold-soft'
+              }`}
+            >
+              {t('hero.titleLine2')}
+            </span>
+            <span
+              className={`mt-1 block lg:text-ink ${
+                hasLightMobileHero ? 'text-ink' : 'text-ivory/95'
+              }`}
+            >
+              {t('hero.titleAccent')}
+            </span>
           </h1>
 
-          <p className="mt-4 max-w-xl text-pretty text-[13px] leading-[1.85] text-ivory/90 sm:mt-5 sm:text-[14.5px] sm:leading-[1.9] lg:text-stone">
+          <p
+            className={`mt-4 max-w-xl text-pretty text-[13px] leading-[1.85] sm:mt-5 sm:max-w-lg sm:text-[14.5px] sm:leading-[1.9] lg:max-w-xl lg:text-stone ${
+              hasLightMobileHero ? 'font-medium text-ink/90' : 'text-ivory/90'
+            }`}
+          >
             {t('hero.subtitle')}
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
             <Link
               to="/shop"
-              className="btn-primary group min-h-[44px] max-lg:bg-gold max-lg:text-emerald-deep max-lg:hover:bg-gold-soft"
+              className={`btn-primary group min-h-[44px] ${
+                hasLightMobileHero
+                  ? ''
+                  : 'max-lg:bg-gold max-lg:text-emerald-deep max-lg:hover:bg-gold-soft'
+              }`}
             >
               {t('common.shopSupplies')}
               <span className="transition-transform duration-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">
@@ -167,31 +271,60 @@ export default function Hero() {
             </Link>
             <Link
               to="/birds"
-              className="btn-outline min-h-[44px] max-lg:border-ivory/50 max-lg:bg-emerald-deep/40 max-lg:text-ivory max-lg:backdrop-blur-sm max-lg:hover:border-ivory max-lg:hover:bg-ivory max-lg:hover:text-emerald-deep"
+              className={`btn-outline min-h-[44px] ${
+                hasLightMobileHero
+                  ? 'max-lg:border-emerald/35 max-lg:bg-ivory/90 max-lg:text-emerald max-lg:backdrop-blur-sm max-lg:hover:bg-emerald max-lg:hover:text-ivory'
+                  : 'max-lg:border-ivory/50 max-lg:bg-emerald-deep/40 max-lg:text-ivory max-lg:backdrop-blur-sm max-lg:hover:border-ivory max-lg:hover:bg-ivory max-lg:hover:text-emerald-deep'
+              }`}
             >
               {t('common.exploreBirds')}
             </Link>
           </div>
 
-          <div className="mt-8 max-w-lg border-t border-ivory/20 pt-5 sm:mt-9 lg:border-hairline">
+          <div
+            className={`mt-8 max-w-lg border-t pt-5 sm:mt-9 lg:border-hairline ${
+              hasLightMobileHero ? 'border-emerald/15' : 'border-ivory/20'
+            }`}
+          >
             <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
               <div className="min-w-0">
                 <dt className="sr-only">{t('hero.statBirds')}</dt>
                 <dd>
-                  <span className="block text-[21px] font-bold leading-none tabular-nums text-gold-soft sm:text-[26px] lg:text-emerald">
+                  <span
+                    className={`block text-[21px] font-bold leading-none tabular-nums sm:text-[26px] lg:text-emerald ${
+                      hasLightMobileHero ? 'text-emerald' : 'text-gold-soft'
+                    }`}
+                  >
                     24
                   </span>
-                  <span className="mt-1.5 block text-[10.5px] leading-snug text-ivory/85 lg:text-stone">
+                  <span
+                    className={`mt-1.5 block text-[10.5px] leading-snug lg:text-stone ${
+                      hasLightMobileHero ? 'font-medium text-ink/80' : 'text-ivory/85'
+                    }`}
+                  >
                     {t('hero.statBirds')}
                   </span>
                 </dd>
               </div>
-              <div className="order-last col-span-2 min-w-0 border-t border-ivory/15 pt-3 sm:order-none sm:col-span-1 sm:border-e sm:border-s sm:border-t-0 sm:border-ivory/20 sm:px-5 sm:pt-0 lg:border-hairline">
+              <div
+                className={`order-last col-span-2 min-w-0 border-t pt-3 sm:order-none sm:col-span-1 sm:border-e sm:border-s sm:border-t-0 sm:px-5 sm:pt-0 lg:border-hairline ${
+                  hasLightMobileHero ? 'border-emerald/15 sm:border-emerald/15' : 'border-ivory/15 sm:border-ivory/20'
+                }`}
+              >
                 <dt className="sr-only">{t('hero.statClients')}</dt>
-                <dd className="text-balance text-[12px] font-semibold leading-relaxed text-gold-soft sm:text-center lg:text-emerald">
+                <dd
+                  className={`text-balance text-[12px] font-semibold leading-relaxed sm:text-center lg:text-emerald ${
+                    hasLightMobileHero ? 'text-emerald' : 'text-gold-soft'
+                  }`}
+                >
                   <span className="sm:hidden">{t('hero.statClients')}</span>
                   <span className="hidden items-center justify-center gap-1.5 text-[18px] font-bold leading-none sm:inline-flex">
-                    <MapPin className="h-5 w-5 shrink-0 text-gold-soft lg:text-gold-ink" aria-hidden="true" />
+                    <MapPin
+                      className={`h-5 w-5 shrink-0 lg:text-gold-ink ${
+                        hasLightMobileHero ? 'text-gold-ink' : 'text-gold-soft'
+                      }`}
+                      aria-hidden="true"
+                    />
                     <span>{L({ en: 'Al Ahsa', ar: 'الأحساء' })}</span>
                   </span>
                 </dd>
@@ -199,10 +332,18 @@ export default function Hero() {
               <div className="min-w-0">
                 <dt className="sr-only">{t('hero.statYears')}</dt>
                 <dd>
-                  <span className="block text-[21px] font-bold leading-none tabular-nums text-gold-soft sm:text-[26px] lg:text-emerald">
+                  <span
+                    className={`block text-[21px] font-bold leading-none tabular-nums sm:text-[26px] lg:text-emerald ${
+                      hasLightMobileHero ? 'text-emerald' : 'text-gold-soft'
+                    }`}
+                  >
                     12
                   </span>
-                  <span className="mt-1.5 block text-[10.5px] leading-snug text-ivory/85 lg:text-stone">
+                  <span
+                    className={`mt-1.5 block text-[10.5px] leading-snug lg:text-stone ${
+                      hasLightMobileHero ? 'font-medium text-ink/80' : 'text-ivory/85'
+                    }`}
+                  >
                     {t('hero.statYears')}
                   </span>
                 </dd>
@@ -211,95 +352,128 @@ export default function Hero() {
           </div>
         </div>
 
-        {/* Desktop framed hero showcase & slide caption card */}
+        {/* Desktop three-image asymmetric editorial composition */}
         <div
           className="relative hidden animate-fade-up [animation-delay:120ms] lg:block"
-          onMouseEnter={() => setIsInteracting(true)}
-          onMouseLeave={() => setIsInteracting(false)}
-          onFocus={() => setIsInteracting(true)}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              setIsInteracting(false);
-            }
-          }}
-          aria-roledescription="carousel"
-          aria-label={L({ en: 'Featured species showcase', ar: 'معرض الأنواع المختارة' })}
+          aria-label={L({ en: 'Featured species, nutrition, and habitats', ar: 'الأنواع والتغذية والموائل المختارة' })}
         >
-          <div className="relative overflow-hidden rounded-t-[230px] rounded-b-[26px] border border-hairline bg-sand shadow-card">
-            <div className="aspect-[4/5]">
-              {activeSlide && (
-                <ResponsiveImage
-                  key={activeSlide.id}
-                  src={activeSlide.image}
-                  alt={L(activeSlide.alt)}
-                  priority
-                  sizes="620px"
-                  className="h-full w-full object-cover transition-opacity duration-500"
-                />
-              )}
-            </div>
-            <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-emerald-deep/45 via-emerald-deep/10 to-transparent"
-              aria-hidden="true"
-            />
-            <div className="pointer-events-none absolute inset-0 rounded-t-[230px] ring-1 ring-inset ring-white/20" aria-hidden="true" />
-          </div>
-
-          {activeSlide && (
-            <div className="absolute bottom-3.5 start-3.5 z-10 w-[252px] rounded-2xl border border-gold/25 bg-ivory/95 p-3.5 shadow-card backdrop-blur-md">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
-                {L(activeSlide.badge)}
-              </p>
-              <p className="mt-1 text-[13px] font-bold leading-snug text-ink">
-                {L(activeSlide.title)}
-              </p>
-              <p className="mt-0.5 text-[10.5px] leading-snug text-stone">
-                {L(activeSlide.specLabel)} · {L(activeSlide.specDetail)}
-              </p>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline pt-2">
+          {isDesktop && (
+            <div className="grid grid-cols-12 items-start gap-y-4 pt-3 xl:gap-y-5 xl:pt-4">
+              {/* Panel 1 — Main Bird (largest, upper-right visual focus) */}
+              <div className="relative z-10 col-span-7 col-start-6 row-start-1">
                 <Link
-                  to={activeSlide.ctaHref || '/shop'}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1 text-[10px] font-semibold text-gold-soft transition hover:bg-emerald-deep"
+                  to="/birds"
+                  className="absolute -top-3 start-4 z-30 inline-flex items-center rounded-full border border-hairline bg-ivory/95 px-3.5 py-1.5 text-[10.5px] font-semibold leading-none text-ink shadow-[0_8px_20px_-10px_rgba(8,42,32,0.28)] backdrop-blur-sm transition hover:border-gold/50 hover:bg-white hover:text-emerald xl:px-4 xl:text-[11px]"
                 >
-                  <span>{L(activeSlide.ctaLabel)}</span>
-                  <Arrow className="h-3 w-3" />
+                  {L(categoryLabels['rare-parrots'])}
                 </Link>
-                {hasMultipleSlides && (
-                  <span className="text-[10px] font-semibold tabular-nums text-stone" aria-live="polite">
-                    {safeIndex + 1}/{slides.length}
-                  </span>
-                )}
+                <figure className="overflow-hidden rounded-[24px] border border-white/85 bg-sand shadow-[0_26px_54px_-28px_rgba(8,42,32,0.34)] ring-1 ring-gold/15 xl:rounded-[28px]">
+                  <div className="aspect-[11/10]">
+                    <ResponsiveImage
+                      src={heroBirdSrc}
+                      alt={heroBirdAlt}
+                      priority
+                      sizes="(min-width: 1280px) 380px, 32vw"
+                      className="h-full w-full object-cover object-[50%_22%]"
+                      onError={() => {
+                        if (!birdFallback) setBirdFallback(true);
+                      }}
+                    />
+                  </div>
+                </figure>
               </div>
-            </div>
-          )}
 
-          {hasMultipleSlides && (
-            <div className="absolute bottom-3.5 end-3.5 z-10 flex items-center gap-1.5 rounded-full border border-ivory/25 bg-emerald-deep/80 p-1.5 backdrop-blur-md">
-              <button
-                type="button"
-                onClick={() => goToSlide(safeIndex - 1)}
-                aria-label={L({ en: 'Previous banner', ar: 'الشريحة السابقة' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
-              >
-                <span className="inline-flex rotate-180">
-                  <Arrow className="h-3.5 w-3.5" />
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => goToSlide(safeIndex + 1)}
-                aria-label={L({ en: 'Next banner', ar: 'الشريحة التالية' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/15 hover:text-gold-soft"
-              >
-                <Arrow className="h-3.5 w-3.5" />
-              </button>
+              {/* Panel 2 — Pet Food / Nutrition (medium, middle-left) */}
+              <div className="relative z-20 col-span-5 col-start-1 row-start-1 -mb-10 -me-5 self-end xl:-mb-14 xl:-me-8">
+                <Link
+                  to="/shop?category=food-nutrition"
+                  className="absolute -top-3 start-4 z-30 inline-flex items-center rounded-full border border-hairline bg-ivory/95 px-3.5 py-1.5 text-[10.5px] font-semibold leading-none text-ink shadow-[0_8px_20px_-10px_rgba(8,42,32,0.28)] backdrop-blur-sm transition hover:border-gold/50 hover:bg-white hover:text-emerald xl:px-4 xl:text-[11px]"
+                >
+                  {L(categoryLabels['food-nutrition'])}
+                </Link>
+                <figure className="overflow-hidden rounded-[22px] border border-white/85 bg-sand shadow-[0_24px_48px_-24px_rgba(8,42,32,0.28)] ring-1 ring-gold/15 xl:rounded-[26px]">
+                  <div className="aspect-[6/5]">
+                    <ResponsiveImage
+                      src={DEFAULT_HERO_NUTRITION_IMAGE}
+                      alt={L({
+                        en: 'Curated bird pellets, seeds, nuts, and dried fruit bowls',
+                        ar: 'تشكيلة مختارة من الحبيبات والبذور والمكسرات والفواكه المجففة للطيور',
+                      })}
+                      sizes="(min-width: 1280px) 360px, 30vw"
+                      className="h-full w-full object-cover object-[42%_50%]"
+                    />
+                  </div>
+                </figure>
+              </div>
+
+              {/* Panel 3 — Habitat / Accessories (large secondary, lower-right) */}
+              <div className="relative z-10 col-span-6 col-start-7 row-start-2">
+                <Link
+                  to="/shop?category=cages-habitats"
+                  className="absolute -top-3 start-4 z-30 inline-flex items-center rounded-full border border-hairline bg-ivory/95 px-3.5 py-1.5 text-[10.5px] font-semibold leading-none text-ink shadow-[0_8px_20px_-10px_rgba(8,42,32,0.28)] backdrop-blur-sm transition hover:border-gold/50 hover:bg-white hover:text-emerald xl:px-4 xl:text-[11px]"
+                >
+                  {L(categoryLabels['cages-habitats'])}
+                </Link>
+                <figure className="overflow-hidden rounded-[22px] border border-white/85 bg-sand shadow-[0_22px_48px_-26px_rgba(8,42,32,0.30)] ring-1 ring-gold/15 xl:rounded-[26px]">
+                  <div className="aspect-[4/3]">
+                    <ResponsiveImage
+                      src={DEFAULT_HERO_HABITAT_IMAGE}
+                      alt={L({
+                        en: 'Deep emerald domed bird habitat with brass finial and natural wood perches',
+                        ar: 'مسكن طيور زمردي مقبب بقمة نحاسية ومجاثم خشبية طبيعية',
+                      })}
+                      sizes="(min-width: 1280px) 420px, 34vw"
+                      className="h-full w-full object-cover object-center"
+                    />
+                  </div>
+                </figure>
+              </div>
+
+              {/* Floating Featured Food & Nutrition card — sourced directly from site catalog */}
+              {featuredNutrition && (
+                <div className="relative z-30 col-span-7 col-start-1 row-start-2 -me-4 mb-1 self-end rounded-[20px] border border-hairline bg-ivory/95 p-2.5 shadow-[0_24px_52px_-24px_rgba(8,42,32,0.30)] backdrop-blur-md xl:-me-6 xl:mb-2 xl:p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[14px] bg-sand ring-1 ring-hairline xl:h-[78px] xl:w-[78px]">
+                      <ResponsiveImage
+                        src={featuredNutrition.images[0]}
+                        alt={L(featuredNutrition.name)}
+                        sizes="96px"
+                        className="h-full w-full object-cover object-[42%_34%]"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-medium leading-tight text-stone xl:text-[11px]">
+                        {L(categoryLabels['food-nutrition'])}:
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-[12px] font-semibold leading-snug text-ink xl:text-[13px]">
+                        {L(featuredNutrition.name)}
+                      </p>
+                      <Link
+                        to={`/product/${featuredNutrition.id}`}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1.5 text-[10.5px] font-semibold leading-none text-ivory transition hover:bg-emerald-deep xl:px-3.5 xl:text-[11px]"
+                      >
+                        <span>{L({ en: 'Shop Nutrition', ar: 'تسوق التغذية' })}</span>
+                        <Arrow className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
 
         {hasMultipleSlides && (
-          <div className="flex items-center justify-between gap-3 border-t border-ivory/15 pt-3 lg:hidden">
-            <span className="truncate text-[11px] font-medium text-ivory/90">
+          <div
+            className={`flex items-center justify-between gap-3 border-t pt-3 lg:hidden ${
+              hasLightMobileHero ? 'border-emerald/15' : 'border-ivory/15'
+            }`}
+          >
+            <span
+              className={`truncate text-[11px] font-medium ${
+                hasLightMobileHero ? 'text-emerald' : 'text-ivory/90'
+              }`}
+            >
               {activeSlide ? L(activeSlide.title) : ''}
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -307,20 +481,33 @@ export default function Hero() {
                 type="button"
                 onClick={() => goToSlide(safeIndex - 1)}
                 aria-label={L({ en: 'Previous banner', ar: 'الشريحة السابقة' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
+                className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                  hasLightMobileHero
+                    ? 'border-emerald/25 bg-ivory/85 text-emerald backdrop-blur-sm'
+                    : 'border-ivory/25 bg-emerald-deep/65 text-ivory'
+                }`}
               >
                 <span className="inline-flex rotate-180">
                   <Arrow className="h-3 w-3" />
                 </span>
               </button>
-              <span className="min-w-[28px] text-center text-[10.5px] font-semibold tabular-nums text-gold-soft" aria-live="polite">
+              <span
+                className={`min-w-[36px] text-center text-[10.5px] font-semibold tabular-nums ${
+                  hasLightMobileHero ? 'rounded-full bg-ivory/85 px-2 py-0.5 text-emerald' : 'text-gold-soft'
+                }`}
+                aria-live="polite"
+              >
                 {safeIndex + 1}/{slides.length}
               </span>
               <button
                 type="button"
                 onClick={() => goToSlide(safeIndex + 1)}
                 aria-label={L({ en: 'Next banner', ar: 'الشريحة التالية' })}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-ivory/25 bg-emerald-deep/65 text-ivory"
+                className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                  hasLightMobileHero
+                    ? 'border-emerald/25 bg-ivory/85 text-emerald backdrop-blur-sm'
+                    : 'border-ivory/25 bg-emerald-deep/65 text-ivory'
+                }`}
               >
                 <Arrow className="h-3 w-3" />
               </button>

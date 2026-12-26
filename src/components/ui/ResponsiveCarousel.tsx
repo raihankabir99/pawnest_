@@ -116,6 +116,7 @@ export default function ResponsiveCarousel({
   }>({ active: false, startX: 0, startScrollLeft: 0, moved: false });
   // Track programmatic scroll so autoplay itself never triggers sticky `userStopped`.
   const programmaticScrollRef = useRef(false);
+  const scrollRafRef = useRef<number | null>(null);
 
   const items = useMemo(() => Children.toArray(children), [children]);
   const count = items.length;
@@ -195,8 +196,15 @@ export default function ResponsiveCarousel({
     measure();
     const track = trackRef.current;
     if (!track) return;
+    const scheduleMeasure = () => {
+      if (scrollRafRef.current !== null) return;
+      scrollRafRef.current = window.requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        measure();
+      });
+    };
     const onScroll = () => {
-      measure();
+      scheduleMeasure();
       if (!programmaticScrollRef.current && dragStateRef.current.moved) {
         stopAutoplayForSession();
       }
@@ -204,14 +212,18 @@ export default function ResponsiveCarousel({
     track.addEventListener('scroll', onScroll, { passive: true });
     let resizeObserver: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(measure);
+      resizeObserver = new ResizeObserver(scheduleMeasure);
       resizeObserver.observe(track);
     }
-    window.addEventListener('resize', measure, { passive: true });
+    window.addEventListener('resize', scheduleMeasure, { passive: true });
     return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
       track.removeEventListener('scroll', onScroll);
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', scheduleMeasure);
     };
   }, [measure, stopAutoplayForSession]);
 
@@ -449,7 +461,7 @@ export default function ResponsiveCarousel({
                     aria-label={L({ en: `Go to slide ${index + 1}`, ar: `الانتقال إلى الشريحة ${index + 1}` })}
                     aria-current={active ? 'true' : undefined}
                     onClick={() => scrollToPosition(index, false)}
-                    className={`h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                    className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                       active
                         ? dark
                           ? 'w-6 bg-gold'

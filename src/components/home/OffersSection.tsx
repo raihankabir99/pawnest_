@@ -311,7 +311,8 @@ export default function OffersSection() {
                   <ResponsiveImage
                     src={bundle.image}
                     alt={L(bundle.name)}
-                    sizes="(min-width: 1024px) 380px, 100vw"
+                    priority={false}
+                    sizes="(min-width: 1024px) 380px, (min-width: 768px) 46vw, 82vw"
                     className="h-full w-full object-cover"
                   />
                   <div

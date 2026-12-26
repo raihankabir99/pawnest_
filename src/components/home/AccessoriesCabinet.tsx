@@ -98,14 +98,15 @@ export default function AccessoriesCabinet() {
                 <Link
                   key={shelf.group}
                   to={shelf.href}
-                  className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-300 hover:border-gold/55 hover:shadow-card"
+                  className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition-[border-color,box-shadow] duration-200 hover:border-gold/55 hover:shadow-card"
                 >
                 <div className="relative aspect-[16/10] overflow-hidden bg-sand">
                   <ResponsiveImage
                     src={shelf.image}
                     alt={L(shelf.title)}
-                    sizes="(min-width: 1024px) 380px, 100vw"
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                    priority={false}
+                    sizes="(min-width: 1024px) 32vw, (min-width: 640px) 46vw, 82vw"
+                    className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                   />
                   <span className="absolute start-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-ivory/92 px-3 py-1 text-[10px] font-semibold text-emerald shadow-sm backdrop-blur">
                     <Icon className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />

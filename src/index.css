@@ -1182,3 +1182,450 @@ input[type='range'].range-gold::-moz-range-thumb {
     padding: 0;
   }
 }
+
+/* ------------------------------------------------------------------
+ * Our Gallery — Interactive 3D Fanned-Arc Hero (Option A: Ivory/Sand)
+ * Active foreground card stays strictly filter:none with zero
+ * continuous breathing/float/gloss animation so feathers remain sharp.
+ * ------------------------------------------------------------------ */
+.gallery-page-flip-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(0.875rem, 2vw, 1.5rem) 1rem clamp(0.875rem, 2vw, 1.5rem);
+  background:
+    radial-gradient(62% 58% at 50% 44%, rgba(255, 253, 248, 0.96), transparent 72%),
+    radial-gradient(48% 52% at 18% 22%, rgba(197, 160, 89, 0.14), transparent 68%),
+    radial-gradient(50% 56% at 84% 78%, rgba(14, 59, 46, 0.08), transparent 68%),
+    linear-gradient(180deg, #f3ede2 0%, #f8f5ee 62%, #faf8f5 100%);
+  border-bottom: 1px solid rgba(197, 160, 89, 0.18);
+  outline: none;
+}
+
+.gallery-page-flip-hero:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(197, 160, 89, 0.55);
+}
+
+/* Delicate editorial brass orbital rings on the backdrop layer only. */
+.gallery-page-flip-hero::before,
+.gallery-page-flip-hero::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  z-index: 0;
+}
+
+.gallery-page-flip-hero::before {
+  width: min(86vw, 980px);
+  height: min(62vw, 460px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -56%) rotate(-5deg);
+  border: 1px solid rgba(197, 160, 89, 0.16);
+}
+
+.gallery-page-flip-hero::after {
+  width: min(68vw, 720px);
+  height: min(48vw, 340px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -52%) rotate(6deg);
+  border: 1px solid rgba(14, 59, 46, 0.07);
+}
+
+.gallery-page-flip-stage {
+  --arc-step-1: 112px;
+  --arc-step-2: 185px;
+  --arc-step-3: 245px;
+  --card-w: min(72vw, 272px);
+  --drag-x: 0px;
+  --parallax-x: 0;
+  --parallax-y: 0;
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1320px;
+  height: calc(var(--card-w) * 1.25 + 24px);
+  perspective: 1400px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.gallery-page-flip-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.gallery-page-flip-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--card-w);
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem;
+  background: transparent;
+  appearance: none;
+  transform-style: preserve-3d;
+  opacity: var(--arc-opacity);
+  transform:
+    translate(-50%, -50%)
+    translate3d(
+      calc(var(--arc-x, 0px) + var(--drag-x) * var(--drag-factor, 0.35)),
+      var(--arc-y, 0px),
+      var(--arc-z, 0px)
+    )
+    rotateY(var(--arc-rot-y, 0deg))
+    rotateZ(var(--arc-rot-z, 0deg))
+    scale(var(--arc-scale, 1));
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gallery-page-flip-stage.is-dragging .gallery-page-flip-card {
+  transition: opacity 150ms ease;
+}
+
+.gallery-page-flip-card[style*='--arc-depth: 0'] {
+  --arc-x: 0px;
+  --drag-factor: 1;
+}
+.gallery-page-flip-card[style*='--arc-depth: 1'] {
+  --arc-x: calc(var(--arc-side) * var(--arc-step-1));
+  --drag-factor: 0.48;
+}
+.gallery-page-flip-card[style*='--arc-depth: 2'] {
+  --arc-x: calc(var(--arc-side) * var(--arc-step-2));
+  --drag-factor: 0.25;
+}
+.gallery-page-flip-card[style*='--arc-depth: 3'] {
+  --arc-x: calc(var(--arc-side) * var(--arc-step-3));
+  --drag-factor: 0.12;
+}
+
+/* Sharp foreground guarantee: NO blur, NO saturation reduction, NO drop-shadow filter. */
+.gallery-page-flip-card.is-active {
+  filter: none;
+  cursor: default;
+  border-radius: 1.5rem;
+  box-shadow:
+    0 34px 68px -28px rgba(8, 42, 32, 0.38),
+    0 14px 28px -18px rgba(8, 42, 32, 0.22);
+}
+
+.gallery-page-flip-card.is-flanking {
+  cursor: pointer;
+  filter: blur(var(--arc-blur, 1px)) saturate(0.92);
+  box-shadow: 0 24px 48px -26px rgba(8, 42, 32, 0.32);
+}
+
+.gallery-page-flip-card.is-hidden {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.gallery-page-flip-card:focus-visible {
+  outline: 2px solid #c5a059;
+  outline-offset: 4px;
+}
+
+.gallery-page-flip-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: #ede6d9;
+}
+
+.gallery-page-flip-card.is-active .gallery-page-flip-frame {
+  border: 1px solid rgba(197, 160, 89, 0.38);
+}
+
+.gallery-page-flip-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: none;
+  pointer-events: none;
+}
+
+.gallery-page-flip-fallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: #efe8da;
+}
+
+/* Soft scrim only on the bottom strip for caption legibility; never touches bird face. */
+.gallery-page-flip-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.14rem;
+  padding: 2.85rem 1.15rem 1rem;
+  text-align: start;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 28, 21, 0) 0%,
+    rgba(6, 28, 21, 0.56) 58%,
+    rgba(6, 28, 21, 0.86) 100%
+  );
+}
+
+.gallery-page-flip-caption-eyebrow {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f0dfb4;
+}
+
+.gallery-page-flip-caption-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+  font-weight: 600;
+  line-height: 1.12;
+  color: #faf8f5;
+}
+
+html[lang='ar'] .gallery-page-flip-caption-eyebrow {
+  letter-spacing: normal;
+}
+
+html[lang='ar'] .gallery-page-flip-caption-title {
+  font-family: 'Cairo', 'Noto Naskh Arabic', system-ui, sans-serif;
+  font-size: clamp(1rem, 2vw, 1.2rem);
+}
+
+/* Subtle pointer parallax on fine-pointer desktop only (never on mobile touch). */
+@media (hover: hover) and (pointer: fine) {
+  .gallery-page-flip-card.is-active {
+    transform:
+      translate(-50%, -50%)
+      translate3d(
+        calc(var(--drag-x) + var(--parallax-x) * 8px),
+        calc(var(--parallax-y) * 5px),
+        0px
+      )
+      rotateY(calc(var(--parallax-x) * -4.5deg))
+      rotateX(calc(var(--parallax-y) * 3deg))
+      scale(1);
+  }
+
+  .gallery-page-flip-card.is-flanking:hover {
+    filter: blur(0.25px) saturate(1);
+    opacity: 0.96;
+  }
+}
+
+/* Mobile (< 768px): focused portrait card with clean adjacent peeks, far cards hidden to prevent clutter. */
+@media (max-width: 767px) {
+  .gallery-page-flip-hero {
+    padding: 0.75rem 0.5rem 0.75rem;
+  }
+  .gallery-page-flip-stage {
+    --arc-step-1: min(38vw, 152px);
+    --arc-step-2: min(56vw, 220px);
+    --card-w: min(68vw, 256px);
+    height: calc(var(--card-w) * 1.25 + 16px);
+  }
+  .gallery-page-flip-card.is-far {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .gallery-page-flip-card.is-adjacent {
+    opacity: 0.54;
+    filter: blur(1px) saturate(0.92);
+    transform:
+      translate(-50%, -50%)
+      translate3d(
+        calc(var(--arc-side) * var(--arc-step-1) + var(--drag-x) * 0.48),
+        var(--arc-y, -12px),
+        var(--arc-z, -115px)
+      )
+      rotateY(var(--arc-rot-y, 0deg))
+      rotateZ(var(--arc-rot-z, 0deg))
+      scale(0.72);
+  }
+}
+
+/* Tablet (768px - 1023px): balanced 5-card fanned arc. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .gallery-page-flip-stage {
+    --arc-step-1: 185px;
+    --arc-step-2: 310px;
+    --arc-step-3: 410px;
+    --card-w: 288px;
+    height: 392px;
+  }
+  .gallery-page-flip-card[style*='--arc-depth: 3'] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* Desktop (>= 1024px): full 7-card 3D fanned arc inspired by the reference video. */
+@media (min-width: 1024px) {
+  .gallery-page-flip-stage {
+    --arc-step-1: 235px;
+    --arc-step-2: 395px;
+    --arc-step-3: 525px;
+    --card-w: 332px;
+    height: 452px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .gallery-page-flip-stage {
+    --arc-step-1: 268px;
+    --arc-step-2: 452px;
+    --arc-step-3: 598px;
+    --card-w: 356px;
+    height: 484px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-page-flip-card {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Desktop Homepage Hero — delicate floating botanical outlines.
+ * GPU transform/opacity only, 12–18s staggered cycles, fully static
+ * under prefers-reduced-motion.
+ * ------------------------------------------------------------------ */
+.hero-leaf {
+  will-change: transform, opacity;
+  transform-origin: center center;
+}
+
+@keyframes hero-leaf-drift-a {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(-6px, 8px, 0) rotate(-1.8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(4px, -4px, 0) rotate(1.2deg);
+    opacity: 0.9;
+  }
+}
+
+@keyframes hero-leaf-drift-b {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(7px, -9px, 0) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-4px, 3px, 0) rotate(-1.1deg);
+    opacity: 0.88;
+  }
+}
+
+@keyframes hero-leaf-drift-c {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(-5px, -10px, 0) rotate(-2.2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(5px, 4px, 0) rotate(1.4deg);
+    opacity: 0.84;
+  }
+}
+
+@keyframes hero-leaf-drift-d {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.88;
+  }
+  50% {
+    transform: translate3d(6px, -7px, 0) rotate(1.6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-3px, 5px, 0) rotate(-1deg);
+    opacity: 0.86;
+  }
+}
+
+@keyframes hero-leaf-drift-e {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.86;
+  }
+  50% {
+    transform: translate3d(5px, 7px, 0) rotate(2.1deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-4px, -5px, 0) rotate(-1.3deg);
+    opacity: 0.84;
+  }
+}
+
+.hero-leaf-a {
+  animation: hero-leaf-drift-a 15.5s ease-in-out infinite alternate;
+}
+
+.hero-leaf-b {
+  animation: hero-leaf-drift-b 14s ease-in-out infinite alternate;
+}
+
+.hero-leaf-c {
+  animation: hero-leaf-drift-c 17s ease-in-out infinite alternate;
+}
+
+.hero-leaf-d {
+  animation: hero-leaf-drift-d 13s ease-in-out infinite alternate;
+}
+
+.hero-leaf-e {
+  animation: hero-leaf-drift-e 18s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-leaf,
+  .hero-leaf-a,
+  .hero-leaf-b,
+  .hero-leaf-c,
+  .hero-leaf-d,
+  .hero-leaf-e {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}
+
+

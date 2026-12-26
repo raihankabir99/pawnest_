@@ -9,6 +9,7 @@ import { formatSAR } from '../../lib/format';
 import { collectHighlightedProductIds, selectDistinctCategoryProducts } from '../../lib/homepageSelection.mjs';
 import Arrow from '../ui/Arrow';
 import ResponsiveCarousel from '../ui/ResponsiveCarousel';
+import ResponsiveImage from '../ui/ResponsiveImage';
 import SectionHeading from '../ui/SectionHeading';
 
 export default function HabitatShowcase() {
@@ -41,15 +42,15 @@ export default function HabitatShowcase() {
           {curated.map((product) => (
             <article
               key={product.id}
-              className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition duration-500 hover:border-gold/40 hover:shadow-card"
+              className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-hairline bg-white transition-[border-color,box-shadow] duration-200 hover:border-gold/40 hover:shadow-card"
             >
               <Link to={`/product/${product.id}`} className="relative aspect-[4/3] overflow-hidden bg-sand">
-                <img
+                <ResponsiveImage
                   src={product.images[0]}
                   alt={L(product.name)}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover transition-transform duration-[900ms] group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                  priority={false}
+                  sizes="(min-width: 1024px) 32vw, (min-width: 640px) 46vw, 82vw"
+                  className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 />
                 <span
                   className={`absolute end-3 top-3 rounded-full px-2.5 py-1 text-[9.5px] font-semibold backdrop-blur ${

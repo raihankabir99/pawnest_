@@ -38,7 +38,7 @@ function BirdCard({ bird, compact = false }: { bird: Bird; compact?: boolean }) 
               src={bird.images[0]}
               alt={bird.latinName ? `${L(bird.name)} — ${bird.latinName}` : L(bird.name)}
               sizes="(min-width: 1024px) 24vw, (min-width: 768px) 31vw, 46vw"
-              className="h-full w-full object-cover object-[50%_20%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.05] sm:object-center"
+              className="h-full w-full object-cover object-[50%_20%] transition-transform duration-200 ease-out group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:object-center"
             />
           </Link>
 
